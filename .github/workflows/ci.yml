@@ -224,7 +224,7 @@ jobs:
     # .github/renovate.json5 matches the `# renovate:` comment above each.
     env:
       # renovate: datasource=pypi depName=reqstool
-      REQSTOOL_VERSION: 1.0.1
+      REQSTOOL_VERSION: 1.1.0
       # renovate: datasource=npm depName=@fission-ai/openspec
       OPENSPEC_VERSION: 2.2.0
     steps:
