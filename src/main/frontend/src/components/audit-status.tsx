@@ -20,7 +20,7 @@ const LABEL: Record<AuditStatus, string> = {
 function icon(status: AuditStatus) {
   switch (status) {
     case "clear":
-      return <CircleCheck className="size-3.5 text-primary" aria-hidden />;
+      return <CircleCheck className="size-3.5 text-primary-text" aria-hidden />;
     case "warn":
       return <TriangleAlert className="size-3.5 text-muted-foreground" aria-hidden />;
     case "blocked":

@@ -230,7 +230,7 @@ function Webhooks() {
       return (
         <Link
           to="/integrations/sinks"
-          className="font-medium text-primary underline-offset-4 hover:underline"
+          className="font-medium text-primary-text underline-offset-4 hover:underline"
         >
           {found.auditSink} · audit sink
         </Link>

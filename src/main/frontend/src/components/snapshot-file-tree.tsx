@@ -59,7 +59,7 @@ function FindingsMarker({ findings }: { findings: readonly FileFinding[] }) {
   if (!highest) return null;
   const strong = highest === "high" || highest === "critical";
   return (
-    <span className={`shrink-0 font-sans text-xs ${strong ? "text-destructive" : "text-primary"}`}>
+    <span className={`shrink-0 font-sans text-xs ${strong ? "text-destructive" : "text-primary-text"}`}>
       {findingsMarkerText(findings)}
     </span>
   );
@@ -141,9 +141,9 @@ export function SnapshotFileTree({
                 <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
               )}
               {expanded.has(path) ? (
-                <FolderOpen className="size-3.5 shrink-0 text-primary" aria-hidden />
+                <FolderOpen className="size-3.5 shrink-0 text-primary-text" aria-hidden />
               ) : (
-                <Folder className="size-3.5 shrink-0 text-primary" aria-hidden />
+                <Folder className="size-3.5 shrink-0 text-primary-text" aria-hidden />
               )}
               <span className="min-w-0 flex-1 truncate font-medium">
                 <VisibleText text={name} />

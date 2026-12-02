@@ -62,7 +62,7 @@ export function SystemTokensPage() {
           A system access token acts with the scopes it was given and outlives the session that
           minted it, so only administrators create, rotate or revoke one. Your own tokens, for your
           git clients, are under{" "}
-          <Link to="/security/tokens" className="font-medium text-primary underline-offset-4 hover:underline">
+          <Link to="/security/tokens" className="font-medium text-primary-text underline-offset-4 hover:underline">
             Security
           </Link>
           .
@@ -171,7 +171,7 @@ function SystemTokens() {
         </p>
         <p className="text-sm text-muted-foreground">
           These are not your own tokens. A token for your git client is a{" "}
-          <Link to="/security/tokens" className="font-medium text-primary underline-offset-4 hover:underline">
+          <Link to="/security/tokens" className="font-medium text-primary-text underline-offset-4 hover:underline">
             personal access token
           </Link>
           , under Security.

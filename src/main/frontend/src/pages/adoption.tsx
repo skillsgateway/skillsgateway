@@ -52,7 +52,7 @@ export function AdoptionMarketplaceCard({ entry }: { entry: MarketplaceAdoption 
   return (
     <div className="rounded-lg border p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Store className="size-4 text-primary" aria-hidden />
+        <Store className="size-4 text-primary-text" aria-hidden />
         <span className="font-medium">{entry.marketplace}</span>
         {entry.servedSha ? (
           <Badge>serving</Badge>

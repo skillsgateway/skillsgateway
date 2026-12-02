@@ -228,7 +228,7 @@ function LedgerTable({ rows }: { rows: AuditRow[] }) {
           return (
             <Link
               to={`/marketplaces/${encodeURIComponent(value)}`}
-              className="text-xs font-medium text-primary hover:underline"
+              className="text-xs font-medium text-primary-text hover:underline"
             >
               {value}
             </Link>
@@ -425,7 +425,7 @@ function AuditLedger() {
             —{" "}
             <Link
               to="/integrations/sinks"
-              className="font-medium text-primary underline-offset-4 hover:underline"
+              className="font-medium text-primary-text underline-offset-4 hover:underline"
             >
               Audit sinks
             </Link>

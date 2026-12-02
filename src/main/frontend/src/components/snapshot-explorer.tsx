@@ -52,7 +52,7 @@ export function DiffText({ diff }: { diff: string }) {
       {diff.split("\n").map((line, i) => {
         const kind =
           line.startsWith("+") && !line.startsWith("+++")
-            ? "text-primary"
+            ? "text-primary-text"
             : line.startsWith("-") && !line.startsWith("---")
               ? "text-destructive"
               : line.startsWith("@@")
