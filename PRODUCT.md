@@ -1,14 +1,11 @@
 # Product
 
-<!-- impeccable:product-schema 1 -->
-
 <!--
-Written by `/impeccable init` against an existing codebase, without an interactive
-product interview: the session that produced it ran unattended. Every fact below is
-grounded in this repository (`docs/manual/architecture.md`, `docs/manual/`, `docs/decisions/`,
-`docs/reqstool/`, and the code itself) or in the written brief that commissioned it.
-Nothing here is invented. Where the repository does not answer a question, the
-section says so rather than filling the gap.
+Product context for portal design decisions: who uses the console and what it must
+never do. Grounded in this repository (`docs/manual/`, `docs/decisions/`,
+`docs/reqstool/`, the code); where the repository does not answer a question, the
+section says so rather than filling the gap. `DESIGN.md` is the design system built
+on it.
 -->
 
 ## Platform

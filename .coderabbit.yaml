@@ -16,9 +16,6 @@ reviews:
     - "!src/main/frontend/openapi.json"
     # Archived OpenSpec changes are history; the live specs are reviewed.
     - "!openspec/changes/archive/**"
-    # Vendored third-party skills, updated by .github/workflows/impeccable-update.yml.
-    - "!.claude/skills/impeccable/**"
-    - "!.impeccable/**"
     - "!**/*.svg"
 
   path_instructions:
