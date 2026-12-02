@@ -26,8 +26,17 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          # Paged by hand: a portal change with its baselines easily lists several hundred files, and
+          # the visual/baselines/ entries sort after src/, so a short read would miss them.
+          files=""
+          page=1
+          while :; do
+            batch=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" --jq '.[] | "\(.status) \(.filename)"')
+            [ -z "$batch" ] && break
+            files="$files$(echo "$batch" | grep -v '^removed ' | cut -d' ' -f2- || true)"$'\n'
+            page=$((page + 1))
+          done
           # Portal source only: tests, stories, MSW fixtures and generated API types show nothing new.
-          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | select(.status != "removed") | .filename')
           portal=$(echo "$files" \
             | grep -E '^src/main/frontend/src/' \
             | grep -vE '\.(test|stories)\.tsx?$|^src/main/frontend/src/test/|^src/main/frontend/src/api/types\.gen\.ts$' \
