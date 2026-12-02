@@ -249,11 +249,23 @@ $ cd src/main/frontend
 $ corepack enable pnpm
 $ pnpm install
 $ pnpm dev           # proxies /api and /actuator to localhost:8080
+$ pnpm lint          # oxlint, then the token lint
 $ pnpm test          # jsdom unit tests
 $ pnpm test:stories  # Storybook story tests in real chromium
 $ pnpm test:visual   # visual regression of every story (needs Docker or Podman)
 $ pnpm storybook
 ```
+
+### The token lint
+
+`pnpm lint` ends with `pnpm lint:tokens`, which keeps the portal on the design tokens
+in `src/index.css` (`DESIGN.md` says which to use). Outside shadcn's vendored
+`src/components/ui/` it refuses Tailwind palette colors (`bg-red-500`, `text-white`),
+arbitrary colors (`bg-[#1a1a1a]`), and one-off spacing or type sizes (`pb-[7px]`,
+`text-[11px]`). Everywhere it refuses `text-primary` for text, which fails contrast in
+dark mode: use `text-primary-text`. The fix is a token, new or existing. A line that
+truly needs a raw value says why in a comment containing `token-lint-allow`, on that
+line or the one above. The build runs `pnpm lint`, so CI enforces it.
 
 ### Story checks: accessibility and visual regression
 

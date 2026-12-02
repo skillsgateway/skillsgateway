@@ -15,6 +15,12 @@ the verification harness are decided there; this skill is the working style.
   with `pnpm dlx shadcn@latest add <name>`.
 - Theme tokens live in `src/main/frontend/src/index.css` (light + `.dark` blocks). Accent is
   violet/purple (`--primary`). Never hardcode colors where a token exists.
+- `pnpm lint:tokens` (part of `pnpm lint`, so of the build) refuses, outside the vendored
+  `src/components/ui/`: Tailwind palette colors (`bg-red-500`, `text-white`), arbitrary
+  colors (`bg-[#…]`, `text-[oklch(…)]`), one-off spacing and type sizes (`pb-[7px]`,
+  `text-[11px]`), and everywhere `text-primary` for text (use `text-primary-text`). Add
+  a token to `index.css` instead; a line that truly needs a raw value says why in a
+  `token-lint-allow` comment on it or the line above.
 - Icons: lucide-react only.
 - Dark mode via next-themes (`class` attribute); every surface must work in
   both themes — use token classes (`bg-background`, `text-muted-foreground`…).

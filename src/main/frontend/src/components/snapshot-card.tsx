@@ -411,6 +411,7 @@ export function SnapshotCard({
             aria-label={`Evidence for snapshot ${id}`}
             // Five tabs outrun a phone's width; the strip scrolls rather than the page;
             // the bottom room keeps the active underline from making it scroll vertically too.
+            // token-lint-allow: tuned to the line variant's underline offset in ui/tabs.tsx, not a scale step.
             className="max-w-full justify-start overflow-x-auto overflow-y-hidden pb-[7px] group-data-horizontal/tabs:h-9"
           >
             <TabsTrigger value="vetting">Vetting</TabsTrigger>

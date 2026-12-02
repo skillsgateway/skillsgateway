@@ -8,6 +8,10 @@
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: 'Geist Variable', sans-serif;
+    /* Two sizes off Tailwind's scale, named so no page needs a one-off value (pnpm lint:tokens):
+       the uppercase group label (DESIGN.md "Label") and inline code, sized to its surrounding text. */
+    --text-2xs: 11px;
+    --text-code: 0.85em;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);

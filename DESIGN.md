@@ -289,7 +289,7 @@ uppercase micro-labels and the monospace facts, not from the letterforms.
   (`text-base font-medium`).
 - **Body** (400, 14px / `text-sm`): everything the reader reads. Secondary body is
   the same size in `text-muted-foreground`.
-- **Label** (600, 11px, +0.05em, uppercase / `text-[11px] uppercase tracking-wider`):
+- **Label** (600, 11px, +0.05em, uppercase / `text-2xs uppercase tracking-wider`):
   sidebar group labels and the top-bar breadcrumb. This is the system's signature
   type move.
 - **Mono** (400, 12px / `font-mono text-xs`): commit SHAs, rule identifiers, finding
@@ -505,7 +505,7 @@ never rendered as absence.
 
 Compares an incoming snapshot against the last approved one. Its notable property is
 what it *doesn't* do: there is **no green/red add-remove colouring**. The whole
-component draws from `text-primary`, `text-muted-foreground`, `text-destructive` and
+component draws from `text-primary-text`, `text-muted-foreground`, `text-destructive` and
 `bg-muted` only — additions and removals are distinguished by label and monospace
 path, not by hue. A reviewer reading it under audit conditions gets the same single
 accent as every other screen, and red keeps meaning "the system objects" rather than
