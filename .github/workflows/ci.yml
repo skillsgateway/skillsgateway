@@ -109,9 +109,10 @@ jobs:
         working-directory: src/main/frontend
         run: pnpm test:visual
 
-      # On a mismatch, the actual, reference and diff images of each failing story are here. A
-      # contributor without Docker can take the actual images as the new baselines from this
-      # artifact (rename *-actual-chromium-linux.png to *-chromium-linux.png).
+      # On a mismatch, the actual and diff images of each failing story are here (the reference is
+      # the committed baseline); for a story with no baseline, the captured image is
+      # *-reference-chromium-linux.png. A contributor without Docker can take either as the new
+      # baseline by dropping the -actual / -reference infix.
       - name: Upload story test results on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

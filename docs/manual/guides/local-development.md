@@ -284,10 +284,12 @@ $ git add visual/baselines
 ```
 
 A story with no baseline fails in CI, so a new story's baselines are committed
-with it. On a mismatch, CI uploads the actual, reference and diff images as the
-`stories-artifacts` artifact. Without Docker, a contributor can take the actual
-images from there as the new baselines (rename `*-actual-chromium-linux.png` to
-`*-chromium-linux.png`).
+with it. On a mismatch, CI uploads the actual and diff images as the
+`stories-artifacts` artifact; for a story with no baseline yet, the artifact
+holds the captured image as `*-reference-chromium-linux.png`. Without Docker, a
+contributor can take those images as the new baselines by dropping the infix
+(`*-actual-chromium-linux.png` or `*-reference-chromium-linux.png` becomes
+`*-chromium-linux.png`) and copying them into `visual/baselines/`.
 
 Both suites fix the clock at 2026-11-20 09:30 UTC and switch off animations, so a
 story renders the same way on every run. A story whose content cannot be made

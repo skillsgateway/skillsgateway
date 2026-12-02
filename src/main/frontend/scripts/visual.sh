@@ -29,7 +29,8 @@ if [[ -n "${NODE_EXTRA_CA_CERTS:-}" && -f "$NODE_EXTRA_CA_CERTS" ]]; then
 fi
 
 # Runs as root so the named volumes are writable, then hands written files back to the caller.
-exec docker run --rm "${tty_flag[@]}" "${ca_args[@]}" --ipc=host \
+# ${a[@]+"${a[@]}"}: an empty array is "unbound" under set -u in Bash < 4.4 (macOS ships 3.2).
+exec docker run --rm ${tty_flag[@]+"${tty_flag[@]}"} ${ca_args[@]+"${ca_args[@]}"} --ipc=host \
   -v "$UI_DIR":/work \
   -v sgw-visual-node-modules:/work/node_modules \
   -v sgw-visual-pnpm-store:/pnpm-store \
