@@ -71,7 +71,8 @@ The design gate is a set of CI checks that run the same for every PR, a
 contributor's or the owner's (ADR 0025). `DESIGN.md` at the repository root
 describes the system they protect, and `PRODUCT.md` the audience it serves.
 
-- **Reuse before adding.** Use the shadcn/ui primitives in `src/components/ui/`;
+- **Reuse before adding** (enforced in review, not by a check). Use the shadcn/ui
+  primitives in `src/main/frontend/src/components/ui/`;
   add a missing one with `pnpm dlx shadcn@latest add <name>`. Never hand-roll a
   primitive shadcn ships, and never add a second component library.
 - **Tokens only** — `pnpm lint:tokens` (above).

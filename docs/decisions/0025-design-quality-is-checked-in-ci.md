@@ -24,7 +24,8 @@ Impeccable was for, once story tests rendered with the real stylesheet.
 
 ## Decision
 
-The design gate is these CI checks, which run on every PR:
+The design gate is three CI checks, which run on every PR, and one rule that
+review enforces:
 
 1. **axe on every Storybook story**, violations as errors (`pnpm test:stories`),
    with Tailwind applied so contrast is judged on the real styles.
@@ -35,8 +36,11 @@ The design gate is these CI checks, which run on every PR:
 3. **A token lint** (`pnpm lint:tokens`, part of `pnpm lint` and therefore of the
    build) refusing raw colours, one-off spacing and type sizes, and
    `text-primary` for text.
-4. **A reuse rule** in `AGENTS.md` and `CONTRIBUTING.md`: shadcn/ui primitives
-   only, a story for every new component.
+4. **A reuse rule**, written in `AGENTS.md` and `CONTRIBUTING.md` and enforced
+   by the reviewer, not by a check: shadcn/ui primitives only, and a story for
+   every new component. The story is what brings a component under checks 1
+   and 2; a hand-rolled primitive or a missing story passes CI and is caught in
+   review.
 
 Impeccable is removed: the skill, its agents, its update workflow and its
 configuration. `DESIGN.md` and `PRODUCT.md` stay as plain documents describing
@@ -44,7 +48,8 @@ the system and its audience, no longer as a tool's input.
 
 ## Consequences
 
-- A contributor without any agent tooling gets the same verdict as the owner.
+- A contributor without any agent tooling gets the same verdict from CI as the
+  owner, and the same review.
 - A visual change is reviewed as baseline image diffs in the PR (GitHub shows
   them side by side), which also satisfies the `pr-screenshots` check.
 - What no check can judge, whether a new page is well designed in the first
