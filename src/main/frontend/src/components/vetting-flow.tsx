@@ -74,7 +74,7 @@ function NodeIcon({ node }: { node: FlowNode }) {
 /** The system's stat chip, at the size a stage node can carry two of. */
 function NodeChip({ children }: { children: ReactNode }) {
   return (
-    <span className="rounded-md border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+    <span className="rounded-md border bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
       {children}
     </span>
   );
@@ -400,7 +400,7 @@ export function VettingFlow({
                 >
                   {/* The button is named by its content, so a real space separates each piece: the
                       names would otherwise run together ("Step 1secret-scanfail"). */}
-                  <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  <span className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
                     {node.eyebrow}
                   </span>{" "}
                   <span
@@ -416,7 +416,7 @@ export function VettingFlow({
                   {node.meta ? (
                     <>
                       {" "}
-                      <span className="text-[11px] text-muted-foreground">{node.meta}</span>
+                      <span className="text-2xs text-muted-foreground">{node.meta}</span>
                     </>
                   ) : null}
                   {node.external || (node.waived ?? 0) > 0 || node.setting ? (

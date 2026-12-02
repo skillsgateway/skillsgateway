@@ -7,7 +7,7 @@ export function ControlToken({ control }: { control: Control }) {
     <span
       data-control={control.token}
       title={`${control.name} ${control.token}`}
-      className="mx-px rounded-sm border border-destructive/70 bg-background px-0.5 font-mono text-[0.85em] font-medium not-italic whitespace-nowrap text-foreground"
+      className="mx-px rounded-sm border border-destructive/70 bg-background px-0.5 font-mono text-code font-medium not-italic whitespace-nowrap text-foreground"
     >
       {control.token}
       <span className="sr-only"> ({control.name})</span>

@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "lint": "oxlint && pnpm lint:tokens",
+    "lint:tokens": "node scripts/token-lint.mjs",
     "preview": "vite preview",
     "test": "vitest run --project unit && node scripts/fix-junit-classnames.mjs vitest-junit.xml",
     "test:stories": "vitest run --project storybook --outputFile.junit=test-results/storybook-junit.xml",

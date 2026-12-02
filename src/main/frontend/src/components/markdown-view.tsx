@@ -13,7 +13,7 @@ function inline(text: string, key: number): ReactNode {
     index += 1;
     if (token.startsWith("`")) {
       parts.push(
-        <code key={index} className="rounded bg-muted px-1 font-mono text-[0.85em]">
+        <code key={index} className="rounded bg-muted px-1 font-mono text-code">
           <VisibleText text={token.slice(1, -1)} />
         </code>,
       );
