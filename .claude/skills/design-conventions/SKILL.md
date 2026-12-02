@@ -28,7 +28,7 @@ the verification harness are decided there; this skill is the working style.
 ## Layout language
 
 - Left sidebar with grouped nav: tiny uppercase group labels
-  (`text-[11px] uppercase tracking-wider text-muted-foreground`), active item
+  (`text-2xs uppercase tracking-wider text-muted-foreground`), active item
   filled with `bg-sidebar-primary`.
 - Top bar: uppercase purple breadcrumb left, mode toggle right.
 - Content: `max-w-6xl`, page `h1` + one-line muted description, then cards.

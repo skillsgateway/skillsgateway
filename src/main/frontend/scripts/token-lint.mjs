@@ -11,9 +11,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PALETTE =
-  "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
+  "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|mauve|olive|mist|taupe";
 const COLOR_UTILITY =
   "bg|text|border(?:-[xytrblse])?|ring|ring-offset|outline|fill|stroke|from|via|to|divide|decoration|shadow|inset-shadow|accent|caret|placeholder";
+// CSS named colors, which Tailwind accepts as arbitrary values (bg-[red], text-[color:navy]).
+const NAMED_COLORS =
+  "aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen";
 const SPACING_UTILITY =
   "p[xytrblse]?|m[xytrblse]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|right|bottom|left|text";
 
@@ -27,13 +30,16 @@ export const RULES = [
   {
     id: "arbitrary-color",
     vendored: false,
-    re: /(?<![\w-])[\w-]+-\[(?:#|rgba?\(|hsla?\(|oklch\(|oklab\(|lab\(|lch\(|color\()[^\]]*\]/g,
+    re: new RegExp(
+      `(?<![\\w-])[\\w-]+-\\[(?:color:)?(?:(?:#|rgba?\\(|hsla?\\(|oklch\\(|oklab\\(|lab\\(|lch\\(|color\\()[^\\]]*|(?:${NAMED_COLORS}))\\]`,
+      "gi",
+    ),
     message: "Arbitrary color value: add or reuse a token in src/index.css.",
   },
   {
     id: "arbitrary-spacing",
     vendored: false,
-    re: new RegExp(`(?<![\\w-])-?(?:${SPACING_UTILITY})-\\[-?[\\d.]+(?:px|rem|em)\\]`, "g"),
+    re: new RegExp(`(?<![\\w-])-?(?:${SPACING_UTILITY})-\\[(?:length:)?-?[\\d.]+(?:px|rem|em)\\]`, "g"),
     message: "One-off spacing or type size: use the scale (p-2, gap-3, text-xs, text-2xs) or add a token.",
   },
   {
@@ -44,12 +50,15 @@ export const RULES = [
   },
 ];
 
+// The marker counts only inside a comment (// … or /* … */), never in a string.
+const ALLOW = /(?:\/\/|\/\*).*token-lint-allow/;
+
 /** Findings for one file's source; `vendored` marks shadcn's src/components/ui/. */
 export function lintSource(source, { vendored = false } = {}) {
   const findings = [];
   const lines = source.split("\n");
   lines.forEach((text, i) => {
-    if (text.includes("token-lint-allow") || (i > 0 && lines[i - 1].includes("token-lint-allow"))) return;
+    if (ALLOW.test(text) || (i > 0 && ALLOW.test(lines[i - 1]))) return;
     for (const rule of RULES) {
       if (vendored && !rule.vendored) continue;
       for (const m of text.matchAll(rule.re)) {

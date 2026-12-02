@@ -9,27 +9,33 @@ describe("token lint", () => {
   });
 
   it("flags Tailwind palette colors, with variants and opacity", () => {
-    expect(rules('className="bg-red-500 hover:text-slate-700/50 dark:border-t-zinc-200 bg-white"')).toEqual([
+    expect(rules('className="bg-red-500 hover:text-slate-700/50 dark:border-t-zinc-200 bg-white bg-mauve-500 text-taupe-50"')).toEqual([
       "palette-color:bg-red-500",
       "palette-color:text-slate-700",
       "palette-color:border-t-zinc-200",
       "palette-color:bg-white",
+      "palette-color:bg-mauve-500",
+      "palette-color:text-taupe-50",
     ]);
   });
 
   it("flags arbitrary colors but not color-mix over tokens", () => {
-    expect(rules('className="bg-[#1a1a1a] text-[oklch(0.5_0.2_293)] bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]"')).toEqual([
+    expect(rules('className="bg-[#1a1a1a] text-[oklch(0.5_0.2_293)] bg-[red] text-[color:#fff] border-[color:Navy] bg-[var(--muted)] bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]"')).toEqual([
       "arbitrary-color:bg-[#1a1a1a]",
       "arbitrary-color:text-[oklch(0.5_0.2_293)]",
+      "arbitrary-color:bg-[red]",
+      "arbitrary-color:text-[color:#fff]",
+      "arbitrary-color:border-[color:Navy]",
     ]);
   });
 
   it("flags one-off spacing and type sizes, not layout sizes or data variants", () => {
-    expect(rules('className="pb-[7px] -mt-[3px] gap-x-[1.5rem] text-[11px] max-w-[1600px] grid-cols-[auto_1fr] data-[side=top]:p-2"')).toEqual([
+    expect(rules('className="pb-[7px] -mt-[3px] gap-x-[1.5rem] text-[11px] text-[length:11px] max-w-[1600px] grid-cols-[auto_1fr] data-[side=top]:p-2"')).toEqual([
       "arbitrary-spacing:pb-[7px]",
       "arbitrary-spacing:-mt-[3px]",
       "arbitrary-spacing:gap-x-[1.5rem]",
       "arbitrary-spacing:text-[11px]",
+      "arbitrary-spacing:text-[length:11px]",
     ]);
   });
 
@@ -39,6 +45,10 @@ describe("token lint", () => {
 
   it("applies only the text-primary rule to vendored shadcn code", () => {
     expect(rules('className="bg-black/10 p-[3px] text-primary"', { vendored: true })).toEqual(["text-primary:text-primary"]);
+  });
+
+  it("ignores token-lint-allow outside a comment", () => {
+    expect(rules('const help = "token-lint-allow";\nclassName="text-primary"')).toEqual(["text-primary:text-primary"]);
   });
 
   it("honours token-lint-allow on the line or the one above", () => {
