@@ -20,7 +20,7 @@ describe("token lint", () => {
   });
 
   it("flags arbitrary colors but not color-mix over tokens", () => {
-    expect(rules('className="bg-[#1a1a1a] text-[oklch(0.5_0.2_293)] bg-[red] text-[color:#fff] border-[color:Navy] bg-[var(--muted)] bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]"')).toEqual([
+    expect(rules('className="bg-[#1a1a1a] text-[oklch(0.5_0.2_293)] bg-[red] text-[color:#fff] border-[color:Navy] bg-[var(--muted)] supports-[color:oklch(0_0_0)]:bg-muted bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]"')).toEqual([
       "arbitrary-color:bg-[#1a1a1a]",
       "arbitrary-color:text-[oklch(0.5_0.2_293)]",
       "arbitrary-color:bg-[red]",

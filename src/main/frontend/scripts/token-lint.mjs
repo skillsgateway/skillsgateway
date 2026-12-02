@@ -28,10 +28,11 @@ export const RULES = [
     message: "Tailwind palette color: use a semantic token from src/index.css (e.g. bg-muted, text-destructive).",
   },
   {
+    // A bracket followed by ":" is a variant (supports-[color:…]:bg-muted), not a declaration.
     id: "arbitrary-color",
     vendored: false,
     re: new RegExp(
-      `(?<![\\w-])[\\w-]+-\\[(?:color:)?(?:(?:#|rgba?\\(|hsla?\\(|oklch\\(|oklab\\(|lab\\(|lch\\(|color\\()[^\\]]*|(?:${NAMED_COLORS}))\\]`,
+      `(?<![\\w-])[\\w-]+-\\[(?:color:)?(?:(?:#|rgba?\\(|hsla?\\(|oklch\\(|oklab\\(|lab\\(|lch\\(|color\\()[^\\]]*|(?:${NAMED_COLORS}))\\](?!:)`,
       "gi",
     ),
     message: "Arbitrary color value: add or reuse a token in src/index.css.",
