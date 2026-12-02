@@ -114,8 +114,10 @@ The gates above ask "is this well specified?". This one asks "should this exist?
   declare. See `docs/manual/reference/compatibility.md` — "The API contract".
 - **A portal change carries before/after screenshots in its PR body.** A PR that
   changes `src/main/frontend/src/` is reviewed by looking at it, and the
-  `pr-screenshots` check fails it until the body has an image or the
-  `no-screenshots` label (for a change with nothing visible). Uploads are
+  `pr-screenshots` check fails it until the body has an image, the PR changes
+  visual baselines (`src/main/frontend/visual/baselines/`, whose image diffs
+  GitHub shows under Files changed), or it carries the `no-screenshots` label
+  (for a change with nothing visible). Uploads are
   permanent, so the owner sees each image before it is uploaded. Recipe:
   `.claude/skills/ui-screenshots`.
 - Documentation lives in `docs/manual/` (MkDocs Material). Any change to

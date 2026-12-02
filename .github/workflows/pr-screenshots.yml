@@ -27,7 +27,8 @@ jobs:
         run: |
           set -euo pipefail
           # Portal source only: tests, stories, MSW fixtures and generated API types show nothing new.
-          portal=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' \
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | select(.status != "removed") | .filename')
+          portal=$(echo "$files" \
             | grep -E '^src/main/frontend/src/' \
             | grep -vE '\.(test|stories)\.tsx?$|^src/main/frontend/src/test/|^src/main/frontend/src/api/types\.gen\.ts$' \
             || true)
@@ -38,6 +39,13 @@ jobs:
           # Read label and body from the event payload, never interpolated into the script.
           if jq -e '.pull_request.labels | any(.name == "no-screenshots")' "$GITHUB_EVENT_PATH" > /dev/null; then
             echo "::notice::Labelled no-screenshots: the change is declared to have nothing visible."
+            exit 0
+          fi
+          # Changed visual baselines are before/after images already: GitHub shows each changed PNG
+          # old-against-new (2-up, swipe, onion skin) under Files changed. No upload needed, which
+          # also serves a contributor who cannot upload attachments. (Owner decision, 2026-12-02.)
+          if echo "$files" | grep -qE '^src/main/frontend/visual/baselines/.+\.png$'; then
+            echo "::notice::Visual baselines changed: the before/after images are the baseline diffs under Files changed."
             exit 0
           fi
           if jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" | grep -q 'github.com/user-attachments/assets/'; then
