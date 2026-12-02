@@ -36,8 +36,8 @@ import {
  * prints its state as a word beside the icon, so the flow is readable without hue.
  */
 const toneText: Record<FlowTone, string> = {
-  pass: "text-primary",
-  warn: "text-primary",
+  pass: "text-primary-text",
+  warn: "text-primary-text",
   blocked: "text-destructive",
   idle: "text-muted-foreground",
 };

@@ -26,8 +26,19 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          # Paged by hand: a portal change with its baselines easily lists several hundred files, and
+          # the visual/baselines/ entries sort after src/, so a short read would miss them.
+          files=""
+          page=1
+          while :; do
+            batch=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" --jq '.[] | "\(.status) \(.filename)"')
+            [ -z "$batch" ] && break
+            files="$files$batch"$'\n'
+            page=$((page + 1))
+          done
           # Portal source only: tests, stories, MSW fixtures and generated API types show nothing new.
-          portal=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename' \
+          # Each line is "<status> <path>". A deleted portal file still changes the portal.
+          portal=$(echo "$files" | cut -d' ' -f2- \
             | grep -E '^src/main/frontend/src/' \
             | grep -vE '\.(test|stories)\.tsx?$|^src/main/frontend/src/test/|^src/main/frontend/src/api/types\.gen\.ts$' \
             || true)
@@ -38,6 +49,16 @@ jobs:
           # Read label and body from the event payload, never interpolated into the script.
           if jq -e '.pull_request.labels | any(.name == "no-screenshots")' "$GITHUB_EVENT_PATH" > /dev/null; then
             echo "::notice::Labelled no-screenshots: the change is declared to have nothing visible."
+            exit 0
+          fi
+          # Changed visual baselines are before/after images already: GitHub shows each changed PNG
+          # old-against-new (2-up, swipe, onion skin) under Files changed. No upload needed, which
+          # also serves a contributor who cannot upload attachments. (Owner decision, 2026-12-02.)
+          # A here-string, not a pipe: grep -q stops reading early, and under pipefail the writer's
+          # SIGPIPE would turn a match into a failure.
+          # Only an added or modified baseline shows a new look; a removed one shows nothing.
+          if grep -qE '^(added|modified|renamed|changed) src/main/frontend/visual/baselines/.+\.png$' <<< "$files"; then
+            echo "::notice::Visual baselines changed: the before/after images are the baseline diffs under Files changed."
             exit 0
           fi
           if jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" | grep -q 'github.com/user-attachments/assets/'; then

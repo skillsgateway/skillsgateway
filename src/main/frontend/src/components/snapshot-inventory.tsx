@@ -168,7 +168,7 @@ export function PluginInventory({ plugin }: { plugin: Plugin }) {
   return (
     <div className="rounded-md border p-3">
       <div className="flex flex-wrap items-center gap-2 font-medium">
-        <Puzzle className="size-4 shrink-0 text-primary" aria-hidden />
+        <Puzzle className="size-4 shrink-0 text-primary-text" aria-hidden />
         <span className="break-all">
           <VisibleText text={plugin.name} />
         </span>

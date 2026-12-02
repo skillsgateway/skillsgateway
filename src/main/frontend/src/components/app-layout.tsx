@@ -611,7 +611,7 @@ export function AppLayout() {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-4 border-b px-6 py-3">
-          <div className="min-w-0 truncate text-xs font-semibold tracking-wider text-primary uppercase" title={breadcrumb(location.pathname)}>
+          <div className="min-w-0 truncate text-xs font-semibold tracking-wider text-primary-text uppercase" title={breadcrumb(location.pathname)}>
             {breadcrumb(location.pathname)}
           </div>
           <UserMenu />

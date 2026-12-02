@@ -88,7 +88,7 @@ export function VettingRefusal() {
       marketplace, so neither they nor their current values are shown to marketplace-scoped
       approvers or to auditors. Ask an administrator for the role. The vetters that ran on a
       snapshot, and what each found, are on that snapshot's Vetting tab in{" "}
-      <Link to="/marketplaces" className="font-medium text-primary underline-offset-4 hover:underline">
+      <Link to="/marketplaces" className="font-medium text-primary-text underline-offset-4 hover:underline">
         Marketplaces
       </Link>
       .
@@ -295,7 +295,7 @@ export function OverridesTable({
                       {row.name ? (
                         <Link
                           to={`/marketplaces/${encodeURIComponent(row.name)}`}
-                          className="text-primary underline-offset-4 hover:underline"
+                          className="text-primary-text underline-offset-4 hover:underline"
                         >
                           {row.name}
                         </Link>

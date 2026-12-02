@@ -47,7 +47,7 @@ export function MarketplaceVettingChain({ marketplace }: { marketplace: string }
           behind an approval; it never makes one automatic.{" "}
           {/* Every setting here resolves from the estate's default when this marketplace overrides
               nothing, so the page that governs that default is one hop away rather than folklore. */}
-          <Link to="/vetting" className="font-medium text-primary underline-offset-4 hover:underline">
+          <Link to="/vetting" className="font-medium text-primary-text underline-offset-4 hover:underline">
             Govern the chain across the estate
           </Link>
           .

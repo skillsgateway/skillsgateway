@@ -105,7 +105,7 @@ export function ReviewQueuePage() {
       {queue.isSuccess && queue.rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Nothing awaits a decision.{" "}
-          <Link to="/marketplaces" className="text-primary hover:underline">
+          <Link to="/marketplaces" className="text-primary-text hover:underline">
             See the marketplaces
           </Link>
           .
@@ -148,7 +148,7 @@ export function ReviewQueuePage() {
                     <Link
                       to={`/marketplaces/${marketplace}?snapshot=${snapshot.id}`}
                       aria-label={`Review snapshot ${snapshot.sha?.slice(0, 12)} of ${marketplace}`}
-                      className="font-mono text-xs text-primary hover:underline"
+                      className="font-mono text-xs text-primary-text hover:underline"
                     >
                       {snapshot.sha?.slice(0, 12)}
                     </Link>

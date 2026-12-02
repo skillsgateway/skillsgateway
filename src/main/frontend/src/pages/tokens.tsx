@@ -230,7 +230,7 @@ export function TokensPage() {
             Looking for a token for a pipeline or another service? That is a{" "}
             <Link
               to="/configuration/tokens"
-              className="font-medium text-primary underline-offset-4 hover:underline"
+              className="font-medium text-primary-text underline-offset-4 hover:underline"
             >
               system access token
             </Link>

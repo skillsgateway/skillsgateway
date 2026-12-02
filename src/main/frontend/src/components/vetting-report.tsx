@@ -42,16 +42,16 @@ import {
 function verdictIcon(state?: string) {
   switch (state) {
     case "pass":
-      return <CircleCheck className="size-4 text-primary" aria-hidden />;
+      return <CircleCheck className="size-4 text-primary-text" aria-hidden />;
     case "warn":
-      return <AlertTriangle className="size-4 text-primary" aria-hidden />;
+      return <AlertTriangle className="size-4 text-primary-text" aria-hidden />;
     case "fail":
     case "error":
       return <CircleAlert className="size-4 text-destructive" aria-hidden />;
     case "disabled":
       return <CircleSlash className="size-4 text-muted-foreground" aria-hidden />;
     case "waived":
-      return <ShieldOff className="size-4 text-primary" aria-hidden />;
+      return <ShieldOff className="size-4 text-primary-text" aria-hidden />;
     default:
       return <CircleHelp className="size-4 text-muted-foreground" aria-hidden />;
   }
@@ -864,7 +864,7 @@ export function VettingReport({
     <LocationHrefContext.Provider value={locationHref ?? null}>
     <section aria-label={`Vetting of snapshot ${snapshotId}`} className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <ShieldCheck className="size-4 text-primary" aria-hidden />
+        <ShieldCheck className="size-4 text-primary-text" aria-hidden />
         <span className="font-medium">Vetting</span>
         <OutcomeBadge outcome={vetting.data?.outcome} />
         {vetting.data?.recordedOutcome === "blocked" &&

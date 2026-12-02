@@ -15,7 +15,7 @@ export function NotFoundPage() {
         older version.
       </p>
       <p className="text-sm">
-        <Link to="/" className="font-medium text-primary underline-offset-4 hover:underline">
+        <Link to="/" className="font-medium text-primary-text underline-offset-4 hover:underline">
           Go to the overview
         </Link>
       </p>

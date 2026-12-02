@@ -157,7 +157,7 @@ export function SnapshotFileChanges({ snapshotId }: { snapshotId: number }) {
   return (
     <section aria-label={`Files changed in snapshot ${snapshotId} against the served commit`}>
       <h3 className="flex items-center gap-2 text-sm font-medium">
-        <FileDiff className="size-4 text-primary" aria-hidden />
+        <FileDiff className="size-4 text-primary-text" aria-hidden />
         Files changed against the served commit
       </h3>
       <div className="mt-2">{body}</div>

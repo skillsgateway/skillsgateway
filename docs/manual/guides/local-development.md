@@ -251,8 +251,55 @@ $ pnpm install
 $ pnpm dev           # proxies /api and /actuator to localhost:8080
 $ pnpm test          # jsdom unit tests
 $ pnpm test:stories  # Storybook story tests in real chromium
+$ pnpm test:visual   # visual regression of every story (needs Docker or Podman)
 $ pnpm storybook
 ```
+
+### Story checks: accessibility and visual regression
+
+Every Storybook story is a test, in two suites that CI runs on every pull request,
+for a maintainer's change and a contributor's alike:
+
+- **`pnpm test:stories`** renders each story in real Chromium with the portal's
+  styles, runs its `play` function, and runs axe on the result. Any axe violation,
+  colour contrast included, fails the story.
+- **`pnpm test:visual`** captures each story at phone (390 px) and desktop
+  (1280 px) width, in the light and the dark theme, and compares the pixels with
+  the baselines committed under `src/main/frontend/visual/baselines/`. A story
+  pinned to the dark theme (`parameters: { theme: "dark" }`) is captured in the
+  dark theme only.
+
+Font rendering differs between operating systems, so the visual suite never uses
+a browser on your machine. Its global setup starts, through Testcontainers, the
+Playwright container that matches the `playwright` version in `package.json`, and
+Vitest drives the browser in it; the browser reaches the Storybook pages on your
+machine as `localhost`. Vitest, its reporting and filtering (`pnpm test:visual
+vetting`) work as for any other suite. It needs Docker, or Podman set up as in
+[Running the gates on Podman](#running-the-gates-on-podman). CI runs the same
+command, so a pass on your machine is a pass in CI.
+
+When a change is meant to look different, accept the new rendering and commit the
+changed baselines with the change, where the reviewer sees them in the diff:
+
+```console
+$ pnpm test:visual -u          # or: pnpm test:visual vetting -u
+$ git add visual/baselines
+```
+
+A story with no baseline fails in CI, so a new story's baselines are committed
+with it. On a mismatch, CI uploads the actual and diff images as the
+`stories-artifacts` artifact; for a story with no baseline yet, the artifact
+holds the captured image as `*-reference-chromium.png`. Without a container
+engine, a contributor can take those images as the new baselines by dropping the infix
+(`*-actual-chromium.png` or `*-reference-chromium.png` becomes
+`*-chromium.png`) and copying each to the same relative path under
+`visual/baselines/` that it has in the artifact, for example
+`visual/baselines/src/pages/tokens.stories.tsx/`.
+
+Both suites fix the clock at 2026-11-20 09:30 UTC and switch off animations, so a
+story renders the same way on every run. A story whose content cannot be made
+deterministic opts out of the visual suite with `parameters: { visual: false }`;
+fix the data or the clock instead where you can.
 
 ## The gates
 
@@ -261,6 +308,7 @@ All must pass before any pull request:
 ```console
 $ ./mvnw clean verify                          # Java + UI gates, packaged jar
 $ (cd src/main/frontend && pnpm test:stories)  # Storybook story tests in real chromium
+$ (cd src/main/frontend && pnpm test:visual)   # visual regression of every story (needs Docker or Podman)
 $ (cd src/main/frontend && pnpm e2e)           # real-browser e2e vs a mock OIDC IdP
 $ reqstool status local -p docs/reqstool       # must end "PASS"
 $ openspec validate --all --strict
@@ -390,7 +438,8 @@ than a broken environment — a wall of test errors, with nothing pointing at th
 container runtime — so they are worth setting up before the first run rather
 than diagnosing during it.
 
-Export both of these; the rest of this section is why.
+The same applies to `pnpm test:visual`, whose browser container Testcontainers
+starts. Export both of these; the rest of this section is why.
 
 ```console
 $ export TESTCONTAINERS_RYUK_DISABLED=true

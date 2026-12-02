@@ -76,7 +76,7 @@ export function SnapshotContentDiff({ snapshotId }: { snapshotId: number }) {
   return (
     <section aria-label={`Changes in snapshot ${snapshotId} since the last approved snapshot`}>
       <h3 className="flex items-center gap-2 text-sm font-medium">
-        <GitCompareArrows className="size-4 text-primary" aria-hidden />
+        <GitCompareArrows className="size-4 text-primary-text" aria-hidden />
         Changes since the last approved snapshot
       </h3>
       {diff.isLoading ? (

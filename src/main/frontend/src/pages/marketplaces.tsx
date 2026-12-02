@@ -298,7 +298,7 @@ export function MarketplacesPage() {
         cell: ({ row }) => (
           <Link
             to={`/marketplaces/${row.original.name}`}
-            className="font-medium text-primary hover:underline"
+            className="font-medium text-primary-text hover:underline"
           >
             {row.original.name}
           </Link>
@@ -376,7 +376,7 @@ export function MarketplacesPage() {
             <Link
               to={`/marketplaces/${row.original.name}`}
               aria-label={`${count} awaiting a decision in ${row.original.name}`}
-              className="font-medium text-primary hover:underline"
+              className="font-medium text-primary-text hover:underline"
             >
               {count}
             </Link>

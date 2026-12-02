@@ -85,7 +85,7 @@ function MarketplaceAudit({ name }: { name: string }) {
       <h2 className="text-lg font-semibold">Audit log</h2>
       <p className="text-sm text-muted-foreground">
         Ledger entries recorded against this marketplace.{" "}
-        <Link to="/audit" className="text-primary hover:underline">
+        <Link to="/audit" className="text-primary-text hover:underline">
           See the full ledger
         </Link>
         .
@@ -271,7 +271,7 @@ export function MarketplaceReviewPage() {
           <h2 id="addressed-heading" className="text-lg font-semibold">Linked snapshot</h2>
           <p className="text-sm text-muted-foreground">
             This snapshot is not awaiting a decision.{" "}
-            <Link to={`${base}/snapshots?snapshot=${elsewhere.id}`} className="text-primary hover:underline">
+            <Link to={`${base}/snapshots?snapshot=${elsewhere.id}`} className="text-primary-text hover:underline">
               See it among the snapshots
             </Link>
             .
@@ -292,7 +292,7 @@ export function MarketplaceReviewPage() {
               ? decide
                 ? "Ingest to fetch the upstream default branch."
                 : "Nothing has been ingested yet."
-              : <Link to={`${base}/snapshots`} className="text-primary hover:underline">See every snapshot</Link>}
+              : <Link to={`${base}/snapshots`} className="text-primary-text hover:underline">See every snapshot</Link>}
           </p>
         ) : (
           <ul className="space-y-2">
@@ -360,7 +360,7 @@ export function MarketplaceSnapshotsPage() {
       {awaiting.length > 0 ? (
         <p className="text-sm text-muted-foreground">
           {awaiting.length} awaiting a decision —{" "}
-          <Link to={`/marketplaces/${marketplace.name}`} className="text-primary hover:underline">
+          <Link to={`/marketplaces/${marketplace.name}`} className="text-primary-text hover:underline">
             review
           </Link>
           .

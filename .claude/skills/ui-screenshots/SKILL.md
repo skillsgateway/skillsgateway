@@ -11,7 +11,13 @@ images **in its PR body**, as a two-column table. The `pr-screenshots` check
 enforces it. Test files, stories, MSW fixtures and the generated API types do
 not count as a portal change.
 
-The check stays red until the images are in the body. That is expected while
+A PR that changes visual baselines (`src/main/frontend/visual/baselines/`,
+from `pnpm test:visual -u`) passes the check without uploads: GitHub renders
+each changed baseline old-against-new under Files changed, so those diffs are
+the before/after images. Point to the most telling ones from the PR body, and
+upload images only for what no story shows.
+
+Otherwise the check stays red until the images are in the body. That is expected while
 you wait for the owner to approve the upload. It is not a failure to fix
 another way. A change with nothing visible (a type fix, a refactor with the
 same output) takes the `no-screenshots` label, and applying it is a decision,

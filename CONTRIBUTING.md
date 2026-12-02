@@ -105,6 +105,7 @@ Worth knowing before you open a PR:
 ```bash
 ./mvnw clean verify                     # Java + UI gates + packaged jar
 (cd src/main/frontend && pnpm test:stories)  # Storybook story tests in real chromium
+(cd src/main/frontend && pnpm test:visual)   # every story at phone/desktop, light/dark vs baselines (needs Docker or Podman)
 (cd src/main/frontend && pnpm e2e)    # real-browser e2e (compose.e2e.yaml)
 reqstool status local -p docs/reqstool  # must end "PASS"
 openspec validate --all --strict

@@ -30,7 +30,7 @@ function SectionCard({
       <CardContent className="flex items-center justify-between gap-4 py-5">
         <div className="space-y-2">
           <div className="flex items-center gap-2 font-semibold">
-            <span className="text-primary">{icon}</span>
+            <span className="text-primary-text">{icon}</span>
             {title}
             {status ? (
               <Badge variant="secondary" render={<Link to="/review" className="hover:underline" />}>

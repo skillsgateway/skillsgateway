@@ -76,7 +76,7 @@ export function IngestProgress({ running, now: fixedNow }: { running: Running; n
               aria-current={active ? "step" : undefined}
               className={cn(
                 "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs",
-                active && "border-primary text-primary",
+                active && "border-primary text-primary-text",
                 done && "text-muted-foreground",
                 !active && !done && "border-dashed text-muted-foreground",
               )}

@@ -2,6 +2,11 @@ allowBuilds:
   msw: true
   esbuild: true
   "@tailwindcss/oxide": true
+  # testcontainers (visual suite): optional native speed-ups of its SSH and
+  # gRPC clients, which it works without; their install scripts stay off.
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
 # Pinned to the exact version: 0.3.0 was taken before pnpm's release-age window
 # had elapsed, to close three js-yaml advisories.
 minimumReleaseAgeExclude:
