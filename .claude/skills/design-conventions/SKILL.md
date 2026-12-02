@@ -65,24 +65,23 @@ rather than inventing a new one.
   empty, still disabled on whitespace-only, enabled once valid. The e2e spec for
   a creation flow asserts the initial disabled state before filling anything.
 
-## Impeccable
+## Design checks (what CI enforces)
 
-The Impeccable design harness is installed at `.claude/skills/impeccable`, with
-`PRODUCT.md` and `DESIGN.md` at the repository root recording this product and
-this design system. `DESIGN.md` is generated from the code, not aspirational.
+The design gate is a set of CI checks that run the same for every PR, a
+contributor's or the owner's (ADR 0025). `DESIGN.md` at the repository root
+describes the system they protect, and `PRODUCT.md` the audience it serves.
 
-- **Any PR that adds or changes a portal page runs `/impeccable audit` and
-  `/impeccable harden` on the affected surfaces**; a PR that adds a *new* page
-  also runs `/impeccable critique`.
-- Findings are either fixed in the same PR or explicitly dismissed in the PR
-  body with a reason. "Ran it, addressed nothing, said nothing" is not a pass.
-- **This skill and ADR 0003 outrank Impeccable.** Where its taste conflicts with
-  the conventions here, the repository wins and `DESIGN.md`'s closing section
-  records the deviation. In particular the expressive playbooks (`bolder`,
-  `delight`, `overdrive`, `colorize`, `animate`) are not run against this
-  product unless the owner asks for them by name.
-- Impeccable never edits `docs/reqstool/`, requirement annotations, or the
-  server; it is a UI-craft tool operating inside the boundaries above.
+- **Reuse before adding.** Use the shadcn/ui primitives in `src/components/ui/`;
+  add a missing one with `pnpm dlx shadcn@latest add <name>`. Never hand-roll a
+  primitive shadcn ships, and never add a second component library.
+- **Tokens only** — `pnpm lint:tokens` (above).
+- **Every story is checked**: axe runs on it in `pnpm test:stories` with
+  violations as errors, and `pnpm test:visual` compares it with baselines at
+  phone and desktop width in light and dark. A new component therefore gets a
+  story, and an intended visual change ships its updated baselines.
+- What the checks cannot judge (whether a new page *should* look the way it
+  does) is the reviewer's job, from the baseline diffs or the screenshots in
+  the PR body.
 
 ## Accessibility (hard rules)
 

@@ -14,10 +14,6 @@
   `.github/workflows/ci.yml` pins the version, and it needs Node 22.12 or later)
 - Node/pnpm are provisioned by the Maven build; for UI development enable
   corepack (`corepack enable pnpm`)
-- The vendored Impeccable design skill runs a native engine through
-  `.claude/skills/impeccable/scripts/impeccable`. The first run downloads the
-  version-pinned, checksummed binary into `~/.impeccable` (network needed once);
-  set `IMPECCABLE_BIN` to use a preinstalled one.
 
 ## Workflow
 
@@ -155,8 +151,17 @@ and packages the bundle into the jar, served at `/` behind the OIDC login. You
 never need pnpm to build or run the gateway. The `cd src/main/frontend &&
 pnpm …` commands exist only for UI development loops (`pnpm dev` proxies
 `/api` to a running gateway, `pnpm test`, `pnpm storybook`) and for the two
-real-browser suites — Storybook story tests (`pnpm test:stories`) and e2e
-(`pnpm e2e`) — which are deliberately outside `mvnw verify`.
+real-browser suites — Storybook story tests (`pnpm test:stories`, plus the
+visual regression run `pnpm test:visual`) and e2e (`pnpm e2e`) — which are
+deliberately outside `mvnw verify`.
+
+Portal UI reuses what is there. Components come from shadcn/ui
+(`pnpm dlx shadcn@latest add <name>` puts a missing one into
+`src/components/ui/`), never from a second library or hand-rolled; colours,
+spacing and type sizes come from the tokens in `src/index.css`, which `pnpm lint`
+enforces; and a new component gets a Storybook story, which CI then checks with
+axe and against screenshot baselines at phone and desktop width in light and
+dark. `DESIGN.md` describes the system those checks protect.
 
 ## Local observability and dev services
 

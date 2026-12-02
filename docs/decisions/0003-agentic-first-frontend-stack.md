@@ -50,7 +50,9 @@ framework preference.
   ESLint as edit-time gates.
 - **Baseline discipline:** visual snapshots are only updated when the UI
   change is intentional; baseline diffs are what the human reviews.
-- **Design-quality channel: Impeccable** (impeccable.style — design
+- *(Superseded by [ADR 0025](0025-design-quality-is-checked-in-ci.md): the
+  design gate is CI checks, and Impeccable is removed.)*
+  **Design-quality channel: Impeccable** (impeccable.style — design
   commands, automated "slop" checks, `DESIGN.md`; Claude Code-native,
   inherits existing tokens/components). Adopt **at portal-start, pinned**.
   It fills the one gap the harness leaves open: baselines catch
