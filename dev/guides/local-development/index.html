@@ -1687,6 +1687,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="UI development loop">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#story-checks-accessibility-and-visual-regression" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Story checks: accessibility and visual regression
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2889,6 +2906,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="UI development loop">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#story-checks-accessibility-and-visual-regression" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Story checks: accessibility and visual regression
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3220,16 +3254,57 @@ deployed gateway to a collector is a separate, not-yet-implemented concern.</p>
 <a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="gp">$ </span>pnpm<span class="w"> </span>dev<span class="w">           </span><span class="c1"># proxies /api and /actuator to localhost:8080</span>
 <a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="gp">$ </span>pnpm<span class="w"> </span><span class="nb">test</span><span class="w">          </span><span class="c1"># jsdom unit tests</span>
 <a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="gp">$ </span>pnpm<span class="w"> </span>test:stories<span class="w">  </span><span class="c1"># Storybook story tests in real chromium</span>
-<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="gp">$ </span>pnpm<span class="w"> </span>storybook
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="gp">$ </span>pnpm<span class="w"> </span>test:visual<span class="w">   </span><span class="c1"># visual regression of every story (needs Docker or Podman)</span>
+<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="gp">$ </span>pnpm<span class="w"> </span>storybook
 </code></pre></div>
+<h3 id="story-checks-accessibility-and-visual-regression">Story checks: accessibility and visual regression<a class="headerlink" href="#story-checks-accessibility-and-visual-regression" title="Permanent link">&para;</a></h3>
+<p>Every Storybook story is a test, in two suites that CI runs on every pull request,
+for a maintainer's change and a contributor's alike:</p>
+<ul>
+<li><strong><code>pnpm test:stories</code></strong> renders each story in real Chromium with the portal's
+  styles, runs its <code>play</code> function, and runs axe on the result. Any axe violation,
+  colour contrast included, fails the story.</li>
+<li><strong><code>pnpm test:visual</code></strong> captures each story at phone (390 px) and desktop
+  (1280 px) width, in the light and the dark theme, and compares the pixels with
+  the baselines committed under <code>src/main/frontend/visual/baselines/</code>. A story
+  pinned to the dark theme (<code>parameters: { theme: "dark" }</code>) is captured in the
+  dark theme only.</li>
+</ul>
+<p>Font rendering differs between operating systems, so the visual suite never uses
+a browser on your machine. Its global setup starts, through Testcontainers, the
+Playwright container that matches the <code>playwright</code> version in <code>package.json</code>, and
+Vitest drives the browser in it; the browser reaches the Storybook pages on your
+machine as <code>localhost</code>. Vitest, its reporting and filtering (<code>pnpm test:visual
+vetting</code>) work as for any other suite. It needs Docker, or Podman set up as in
+<a href="#running-the-gates-on-podman">Running the gates on Podman</a>. CI runs the same
+command, so a pass on your machine is a pass in CI.</p>
+<p>When a change is meant to look different, accept the new rendering and commit the
+changed baselines with the change, where the reviewer sees them in the diff:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="gp">$ </span>pnpm<span class="w"> </span>test:visual<span class="w"> </span>-u<span class="w">          </span><span class="c1"># or: pnpm test:visual vetting -u</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="gp">$ </span>git<span class="w"> </span>add<span class="w"> </span>visual/baselines
+</code></pre></div>
+<p>A story with no baseline fails in CI, so a new story's baselines are committed
+with it. On a mismatch, CI uploads the actual and diff images as the
+<code>stories-artifacts</code> artifact; for a story with no baseline yet, the artifact
+holds the captured image as <code>*-reference-chromium.png</code>. Without a container
+engine, a contributor can take those images as the new baselines by dropping the infix
+(<code>*-actual-chromium.png</code> or <code>*-reference-chromium.png</code> becomes
+<code>*-chromium.png</code>) and copying each to the same relative path under
+<code>visual/baselines/</code> that it has in the artifact, for example
+<code>visual/baselines/src/pages/tokens.stories.tsx/</code>.</p>
+<p>Both suites fix the clock at 2026-11-20 09:30 UTC and switch off animations, so a
+story renders the same way on every run. A story whose content cannot be made
+deterministic opts out of the visual suite with <code>parameters: { visual: false }</code>;
+fix the data or the clock instead where you can.</p>
 <h2 id="the-gates">The gates<a class="headerlink" href="#the-gates" title="Permanent link">&para;</a></h2>
 <p>All must pass before any pull request:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="gp">$ </span>./mvnw<span class="w"> </span>clean<span class="w"> </span>verify<span class="w">                          </span><span class="c1"># Java + UI gates, packaged jar</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="gp">$ </span><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>src/main/frontend<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>pnpm<span class="w"> </span>test:stories<span class="o">)</span><span class="w">  </span><span class="c1"># Storybook story tests in real chromium</span>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="gp">$ </span><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>src/main/frontend<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>pnpm<span class="w"> </span>e2e<span class="o">)</span><span class="w">           </span><span class="c1"># real-browser e2e vs a mock OIDC IdP</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="gp">$ </span>reqstool<span class="w"> </span>status<span class="w"> </span><span class="nb">local</span><span class="w"> </span>-p<span class="w"> </span>docs/reqstool<span class="w">       </span><span class="c1"># must end "PASS"</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="gp">$ </span>openspec<span class="w"> </span>validate<span class="w"> </span>--all<span class="w"> </span>--strict
-<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="gp">$ </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict<span class="w">                        </span><span class="c1"># documentation</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="gp">$ </span>./mvnw<span class="w"> </span>clean<span class="w"> </span>verify<span class="w">                          </span><span class="c1"># Java + UI gates, packaged jar</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="gp">$ </span><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>src/main/frontend<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>pnpm<span class="w"> </span>test:stories<span class="o">)</span><span class="w">  </span><span class="c1"># Storybook story tests in real chromium</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="gp">$ </span><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>src/main/frontend<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>pnpm<span class="w"> </span>test:visual<span class="o">)</span><span class="w">   </span><span class="c1"># visual regression of every story (needs Docker or Podman)</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="gp">$ </span><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>src/main/frontend<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>pnpm<span class="w"> </span>e2e<span class="o">)</span><span class="w">           </span><span class="c1"># real-browser e2e vs a mock OIDC IdP</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="gp">$ </span>reqstool<span class="w"> </span>status<span class="w"> </span><span class="nb">local</span><span class="w"> </span>-p<span class="w"> </span>docs/reqstool<span class="w">       </span><span class="c1"># must end "PASS"</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="gp">$ </span>openspec<span class="w"> </span>validate<span class="w"> </span>--all<span class="w"> </span>--strict
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="gp">$ </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict<span class="w">                        </span><span class="c1"># documentation</span>
 </code></pre></div>
 <p>Use <code>clean</code> for the reqstool gate — incremental compilation truncates the
 generated annotation files.</p>
@@ -3243,8 +3318,8 @@ passes only when it ends <code>PASS</code>, and a script that checks <code>$?</c
 failing run green.</p>
 </div>
 <p>For the documentation gate:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="gp">$ </span>pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>docs/requirements.txt
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="gp">$ </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="gp">$ </span>pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>docs/requirements.txt
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="gp">$ </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
 </code></pre></div>
 <h3 id="the-application-context-budget">The application-context budget<a class="headerlink" href="#the-application-context-budget" title="Permanent link">&para;</a></h3>
 <p><code>./mvnw verify</code> also enforces a budget on how many <em>distinct</em> Spring
@@ -3342,20 +3417,21 @@ unconfigured one. Both of the problems below present as a broken change rather
 than a broken environment — a wall of test errors, with nothing pointing at the
 container runtime — so they are worth setting up before the first run rather
 than diagnosing during it.</p>
-<p>Export both of these; the rest of this section is why.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="gp">$ </span><span class="nb">export</span><span class="w"> </span><span class="nv">TESTCONTAINERS_RYUK_DISABLED</span><span class="o">=</span><span class="nb">true</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="gp">$ </span><span class="nb">export</span><span class="w"> </span><span class="nv">TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE</span><span class="o">=</span>/run/user/501/podman/podman.sock
+<p>The same applies to <code>pnpm test:visual</code>, whose browser container Testcontainers
+starts. Export both of these; the rest of this section is why.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="gp">$ </span><span class="nb">export</span><span class="w"> </span><span class="nv">TESTCONTAINERS_RYUK_DISABLED</span><span class="o">=</span><span class="nb">true</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="gp">$ </span><span class="nb">export</span><span class="w"> </span><span class="nv">TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE</span><span class="o">=</span>/run/user/501/podman/podman.sock
 </code></pre></div>
 <h4 id="ryuk-cannot-start-on-rootless-podman">Ryuk cannot start on rootless Podman<a class="headerlink" href="#ryuk-cannot-start-on-rootless-podman" title="Permanent link">&para;</a></h4>
 <p>Ryuk is the Testcontainers resource reaper. Under a rootless Podman machine it
 fails to start and every container-backed test errors:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>ERROR tc.testcontainers/ryuk:0.14.0 : Could not start container
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>Tests run: 3, Failures: 0, Errors: 3
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>ERROR tc.testcontainers/ryuk:0.14.0 : Could not start container
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>Tests run: 3, Failures: 0, Errors: 3
 </code></pre></div>
 <p><code>TESTCONTAINERS_RYUK_DISABLED=true</code> is the fix, and the consequence is that
 <strong>nothing reaps test containers</strong>. They accumulate across runs and each
 published port stays forwarded by <code>gvproxy</code>, so prune periodically:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="gp">$ </span>podman<span class="w"> </span>container<span class="w"> </span>prune<span class="w"> </span>-f
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="gp">$ </span>podman<span class="w"> </span>container<span class="w"> </span>prune<span class="w"> </span>-f
 </code></pre></div>
 <p>The alternative is a rootful machine (<code>podman machine stop &amp;&amp; podman machine set
 --rootful &amp;&amp; podman machine start</code>), where Ryuk works. Note that rootless and
@@ -3367,24 +3443,24 @@ which the object-store storage suites depend on — bind-mounts the container
 runtime's socket unconditionally. Without an override it resolves to the
 <strong>macOS-side</strong> path, which does not exist inside the machine VM, and the failure
 reads as a container-creation fault rather than a missing socket:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>Status 500 ... operation not supported
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>Status 500 ... operation not supported
 </code></pre></div>
 <p><code>TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE</code> must name the socket <strong>inside</strong> the VM,
 not on the host. Confirm it rather than copying it:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="gp">$ </span>podman<span class="w"> </span>machine<span class="w"> </span>ssh<span class="w"> </span><span class="s1">'echo "$XDG_RUNTIME_DIR/podman/podman.sock"'</span>
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="go">/run/user/501/podman/podman.sock</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="gp">$ </span>podman<span class="w"> </span>machine<span class="w"> </span>ssh<span class="w"> </span><span class="s1">'echo "$XDG_RUNTIME_DIR/podman/podman.sock"'</span>
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="go">/run/user/501/podman/podman.sock</span>
 </code></pre></div>
 <p>The override is unnecessary on Linux, where the host path is the VM path; CI
 sets neither variable.</p>
 <h4 id="if-testcontainers-cannot-find-a-container-runtime-at-all">If Testcontainers cannot find a container runtime at all<a class="headerlink" href="#if-testcontainers-cannot-find-a-container-runtime-at-all" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>Could not find a valid Docker environment
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>Could not find a valid Docker environment
 </code></pre></div>
 <p>Testcontainers resolves the socket itself, so the <code>docker</code> CLI working proves
 nothing — under Podman <code>docker</code> is an alias, and <code>docker info</code> succeeds against
 a socket Testcontainers never consults. What it wants is <code>/var/run/docker.sock</code>,
 which <code>podman machine start</code> creates as a symlink into the machine's socket:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="gp">$ </span>ls<span class="w"> </span>-la<span class="w"> </span>/var/run/docker.sock
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="go">lrwxr-xr-x  1 root  daemon  ...  /var/run/docker.sock -&gt; ~/.local/share/containers/podman/machine/podman.sock</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="gp">$ </span>ls<span class="w"> </span>-la<span class="w"> </span>/var/run/docker.sock
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="go">lrwxr-xr-x  1 root  daemon  ...  /var/run/docker.sock -&gt; ~/.local/share/containers/podman/machine/podman.sock</span>
 </code></pre></div>
 <p>If it is missing, restart the machine. Exporting <code>DOCKER_HOST</code> from <code>podman
 machine inspect</code> also works.</p>
@@ -3395,9 +3471,9 @@ working while tests that use Testcontainers directly fail in the same build.</p>
 <p>The default machine is small. Under a parallel build the PostgreSQL, Floci and
 LGTM containers plus the CycloneDX step hit container-startup timeouts and OOM
 kills. Raise it in place — stop, set, start; storage is preserved:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="gp">$ </span>podman<span class="w"> </span>machine<span class="w"> </span>stop
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="gp">$ </span>podman<span class="w"> </span>machine<span class="w"> </span><span class="nb">set</span><span class="w"> </span>--memory<span class="w"> </span><span class="m">8192</span>
-<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="gp">$ </span>podman<span class="w"> </span>machine<span class="w"> </span>start
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="gp">$ </span>podman<span class="w"> </span>machine<span class="w"> </span>stop
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="gp">$ </span>podman<span class="w"> </span>machine<span class="w"> </span><span class="nb">set</span><span class="w"> </span>--memory<span class="w"> </span><span class="m">8192</span>
+<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="gp">$ </span>podman<span class="w"> </span>machine<span class="w"> </span>start
 </code></pre></div>
 <div class="admonition tip">
 <p class="admonition-title">A failed run is not always a failed change</p>
