@@ -7,13 +7,16 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
+/** The visual project's browser server port, pinned: see `api` on the project below. */
+const VISUAL_PORT = 23399;
+
 /**
  * Where the `visual` project's browser lives: the Playwright container that
  * .storybook/visual.global-setup.ts starts, which fills in the endpoint before any browser opens.
- * The browser reaches the host's Vite server as localhost through `<loopback>`.
+ * The browser reaches the host's Vite server, and only that port of the host, as localhost.
  */
 const visualBrowser = ((globalThis as { __sgwVisualBrowser?: { wsEndpoint: string; exposeNetwork: string } })
-  .__sgwVisualBrowser ??= { wsEndpoint: "", exposeNetwork: "<loopback>" });
+  .__sgwVisualBrowser ??= { wsEndpoint: "", exposeNetwork: `localhost:${VISUAL_PORT},127.0.0.1:${VISUAL_PORT}` });
 
 /** Both Storybook projects run every story in real chromium; `visual` adds screenshot comparison. */
 function storybookProject(name: string, extra: { globalSetup?: string[]; provider?: ReturnType<typeof playwright>; setupFiles?: string[]; api?: { port: number; strictPort: boolean }; browser?: Record<string, unknown> } = {}) {
@@ -100,7 +103,7 @@ export default defineConfig({
       setupFiles: ["./.storybook/visual.setup.ts"],
       // Some stories print the page's own address (the setup wizard's clone URLs), so the browser
       // server's port is part of the pixels: pinned, and refused rather than moved if it is taken.
-      api: { port: 23399, strictPort: true },
+      api: { port: VISUAL_PORT, strictPort: true },
       browser: {
         expect: {
           toMatchScreenshot: {
