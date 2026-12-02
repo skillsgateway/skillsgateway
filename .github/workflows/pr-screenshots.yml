@@ -33,11 +33,12 @@ jobs:
           while :; do
             batch=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" --jq '.[] | "\(.status) \(.filename)"')
             [ -z "$batch" ] && break
-            files="$files$(echo "$batch" | grep -v '^removed ' | cut -d' ' -f2- || true)"$'\n'
+            files="$files$batch"$'\n'
             page=$((page + 1))
           done
           # Portal source only: tests, stories, MSW fixtures and generated API types show nothing new.
-          portal=$(echo "$files" \
+          # Each line is "<status> <path>". A deleted portal file still changes the portal.
+          portal=$(echo "$files" | cut -d' ' -f2- \
             | grep -E '^src/main/frontend/src/' \
             | grep -vE '\.(test|stories)\.tsx?$|^src/main/frontend/src/test/|^src/main/frontend/src/api/types\.gen\.ts$' \
             || true)
@@ -55,7 +56,8 @@ jobs:
           # also serves a contributor who cannot upload attachments. (Owner decision, 2026-12-02.)
           # A here-string, not a pipe: grep -q stops reading early, and under pipefail the writer's
           # SIGPIPE would turn a match into a failure.
-          if grep -qE '^src/main/frontend/visual/baselines/.+\.png$' <<< "$files"; then
+          # Only an added or modified baseline shows a new look; a removed one shows nothing.
+          if grep -qE '^(added|modified|renamed|changed) src/main/frontend/visual/baselines/.+\.png$' <<< "$files"; then
             echo "::notice::Visual baselines changed: the before/after images are the baseline diffs under Files changed."
             exit 0
           fi
