@@ -51,8 +51,10 @@ export const RULES = [
   },
 ];
 
-// The marker counts only inside a comment (// … or /* … */), never in a string.
-const ALLOW = /(?:\/\/|\/\*).*token-lint-allow/;
+// The marker counts only as the first word of a comment ("// token-lint-allow: why" or
+// "{/* token-lint-allow: why */}"), so a string or URL that contains it, or contains "//",
+// does not open an allowance.
+const ALLOW = /(?:^|[\s{])(?:\/\/|\/\*)\s*token-lint-allow/;
 
 /** Findings for one file's source; `vendored` marks shadcn's src/components/ui/. */
 export function lintSource(source, { vendored = false } = {}) {

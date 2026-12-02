@@ -49,6 +49,7 @@ describe("token lint", () => {
 
   it("ignores token-lint-allow outside a comment", () => {
     expect(rules('const help = "token-lint-allow";\nclassName="text-primary"')).toEqual(["text-primary:text-primary"]);
+    expect(rules('const help = "https://example.com/token-lint-allow";\nclassName="text-primary"')).toEqual(["text-primary:text-primary"]);
   });
 
   it("honours token-lint-allow on the line or the one above", () => {
