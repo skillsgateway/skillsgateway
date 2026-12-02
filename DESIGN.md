@@ -10,8 +10,8 @@ colors:
   secondary: "oklch(0.97 0 0)"
   secondary-foreground: "oklch(0.205 0 0)"
   muted: "oklch(0.97 0 0)"
-  muted-foreground: "oklch(0.556 0 0)"
-  destructive: "oklch(0.577 0.245 27.325)"
+  muted-foreground: "oklch(0.52 0 0)"
+  destructive: "oklch(0.505 0.213 27.518)"
   border: "oklch(0.922 0 0)"
   input: "oklch(0.922 0 0)"
   ring: "oklch(0.606 0.25 292.717)"
@@ -217,8 +217,10 @@ once in `src/main/frontend/src/index.css` — Tailwind v4 CSS-first configuratio
 - **Gateway Violet**: the system's single voice. It fills the active sidebar item,
   sets the uppercase breadcrumb, tints the sidebar mark and the passing verdict icon,
   and fills the primary button and the default badge. It *brightens* in dark mode
-  (`oklch(0.606 0.25 292.717)`) rather than dimming, so the accent keeps the same
-  presence on a dark field. The focus ring is the same hue at 50% alpha.
+  (`oklch(0.702 0.183 293.541)`) rather than dimming, so the accent keeps the same
+  presence on a dark field; there its fills carry dark text (`primary-foreground`
+  `oklch(0.145 0 0)`), because no violet is both light enough to read on the dark
+  field and dark enough to carry white text at WCAG AA. The focus ring is the same hue at 50% alpha.
 
 ### Neutral
 
@@ -239,7 +241,9 @@ once in `src/main/frontend/src/index.css` — Tailwind v4 CSS-first configuratio
 - **Objection Red**: failing and erroring verdicts, `role="alert"` error text, the
   revoked and failed badges, and destructive buttons — which use it as *text on a 10%
   tint*, never as a solid fill. It also lightens in dark mode
-  (`oklch(0.704 0.191 22.216)`).
+  (`oklch(0.75 0.191 22.216)`). Both values are set so that red text on its own 10%
+  tint, and on the muted fill, meets WCAG AA contrast; the story tests' axe run
+  enforces it.
 
 ### Named Rules
 
