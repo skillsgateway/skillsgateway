@@ -67,7 +67,8 @@ openspec validate --all --strict
 - Strict TS, oxlint, vitest (jsdom `unit` project), Storybook story tests
   with axe-as-error (browser `storybook` project, `pnpm test:stories`),
   visual regression of every story (browser `visual` project, `pnpm test:visual`,
-  run inside the pinned Playwright container; baselines in `visual/baselines/`),
+  browser in the pinned Playwright container via Testcontainers; baselines in
+  `visual/baselines/`),
   Playwright e2e. `pnpm verify` runs the jsdom UI gate; the story and e2e
   suites run outside `mvnw verify` — as their own commands locally and their
   own CI jobs (#103).

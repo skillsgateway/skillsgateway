@@ -269,28 +269,30 @@ for a maintainer's change and a contributor's alike:
   pinned to the dark theme (`parameters: { theme: "dark" }`) is captured in the
   dark theme only.
 
-Font rendering differs between operating systems, so `pnpm test:visual` always
-runs inside the Playwright container that matches the `playwright` version in
-`package.json`. It needs Docker or Podman and nothing else (`CONTAINER_ENGINE=podman` picks
-Podman where both are installed): dependencies are installed
-inside the container, never taken from your checkout. CI runs the same script,
-so a pass on your machine is a pass in CI.
+Font rendering differs between operating systems, so the visual suite never uses
+a browser on your machine. Its global setup starts, through Testcontainers, the
+Playwright container that matches the `playwright` version in `package.json`, and
+Vitest drives the browser in it; the browser reaches the Storybook pages on your
+machine as `localhost`. Vitest, its reporting and filtering (`pnpm test:visual
+vetting`) work as for any other suite. It needs Docker, or Podman set up as in
+[Running the gates on Podman](#running-the-gates-on-podman). CI runs the same
+command, so a pass on your machine is a pass in CI.
 
 When a change is meant to look different, accept the new rendering and commit the
 changed baselines with the change, where the reviewer sees them in the diff:
 
 ```console
-$ pnpm test:visual -u
+$ pnpm test:visual -u          # or: pnpm test:visual vetting -u
 $ git add visual/baselines
 ```
 
 A story with no baseline fails in CI, so a new story's baselines are committed
 with it. On a mismatch, CI uploads the actual and diff images as the
 `stories-artifacts` artifact; for a story with no baseline yet, the artifact
-holds the captured image as `*-reference-chromium-linux.png`. Without a container
+holds the captured image as `*-reference-chromium.png`. Without a container
 engine, a contributor can take those images as the new baselines by dropping the infix
-(`*-actual-chromium-linux.png` or `*-reference-chromium-linux.png` becomes
-`*-chromium-linux.png`) and copying each to the same relative path under
+(`*-actual-chromium.png` or `*-reference-chromium.png` becomes
+`*-chromium.png`) and copying each to the same relative path under
 `visual/baselines/` that it has in the artifact, for example
 `visual/baselines/src/pages/tokens.stories.tsx/`.
 
@@ -436,9 +438,8 @@ than a broken environment — a wall of test errors, with nothing pointing at th
 container runtime — so they are worth setting up before the first run rather
 than diagnosing during it.
 
-`pnpm test:visual` needs none of this: it starts one container with the
-`docker` (or `podman`) CLI and no Testcontainers, so it runs on Podman as it
-is. Export both of these for the other gates; the rest of this section is why.
+The same applies to `pnpm test:visual`, whose browser container Testcontainers
+starts. Export both of these; the rest of this section is why.
 
 ```console
 $ export TESTCONTAINERS_RYUK_DISABLED=true

@@ -7,8 +7,17 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
+/**
+ * Where the `visual` project's browser lives: the Playwright container that
+ * .storybook/visual.global-setup.ts starts, which fills in the endpoint before any browser opens.
+ * The browser reaches the host's Vite server as localhost through `<loopback>`.
+ */
+const visualBrowser = ((globalThis as { __sgwVisualBrowser?: { wsEndpoint: string; exposeNetwork: string } })
+  .__sgwVisualBrowser ??= { wsEndpoint: "", exposeNetwork: "<loopback>" });
+
 /** Both Storybook projects run every story in real chromium; `visual` adds screenshot comparison. */
-function storybookProject(name: string, extra: { setupFiles?: string[]; api?: { port: number; strictPort: boolean }; browser?: Record<string, unknown> } = {}) {
+function storybookProject(name: string, extra: { globalSetup?: string[]; provider?: ReturnType<typeof playwright>; setupFiles?: string[]; api?: { port: number; strictPort: boolean }; browser?: Record<string, unknown> } = {}) {
+  const { provider, browser, setupFiles = [], ...rest } = extra;
   return {
       extends: true,
       // Dependencies that only some stories import. Left to Vite's on-demand discovery, a cold
@@ -37,17 +46,17 @@ function storybookProject(name: string, extra: { setupFiles?: string[]; api?: { 
       })],
       test: {
         name,
-        ...extra,
-        setupFiles: ["./.storybook/vitest.setup.ts", ...(extra.setupFiles ?? [])],
+        ...rest,
+        setupFiles: ["./.storybook/vitest.setup.ts", ...setupFiles],
         browser: {
-          ...extra.browser,
+          ...browser,
           enabled: true,
           headless: true,
           // Raised from the 30s default while this project still ran inside
           // `mvnw verify` on a starved CI runner (#103); kept because waiting
           // longer costs nothing when the browser starts promptly.
           connectTimeout: 120_000,
-          provider: playwright({}),
+          provider: provider ?? playwright({}),
           instances: [{
             browser: 'chromium'
           }]
@@ -83,9 +92,11 @@ export default defineConfig({
       }
     },
     storybookProject("storybook"),
-    // Visual regression: the same stories, captured and compared with visual/baselines/. Run only
-    // through `pnpm test:visual` (scripts/visual.sh), inside the pinned Playwright container.
+    // Visual regression: the same stories, captured in the pinned Playwright container (started by
+    // Testcontainers) and compared with visual/baselines/. Needs Docker or Podman.
     storybookProject("visual", {
+      globalSetup: ["./.storybook/visual.global-setup.ts"],
+      provider: playwright({ connectOptions: visualBrowser }),
       setupFiles: ["./.storybook/visual.setup.ts"],
       // Some stories print the page's own address (the setup wizard's clone URLs), so the browser
       // server's port is part of the pixels: pinned, and refused rather than moved if it is taken.
@@ -93,8 +104,12 @@ export default defineConfig({
       browser: {
         expect: {
           toMatchScreenshot: {
-            resolveScreenshotPath: ({ testFileDirectory, testFileName, arg, browserName, platform, ext }) =>
-              path.join(dirname, "visual/baselines", testFileDirectory, testFileName, `${arg}-${browserName}-${platform}${ext}`),
+            // No platform in the names: every capture comes from the Linux container, whatever OS
+            // runs Vitest, so a macOS or Windows run compares with the same files as CI.
+            resolveScreenshotPath: ({ testFileDirectory, testFileName, arg, browserName, ext }) =>
+              path.join(dirname, "visual/baselines", testFileDirectory, testFileName, `${arg}-${browserName}${ext}`),
+            resolveDiffPath: ({ root, attachmentsDir, testFileDirectory, testFileName, arg, browserName, ext }) =>
+              path.join(root, attachmentsDir, testFileDirectory, testFileName, `${arg}-${browserName}${ext}`),
           },
         },
       },
