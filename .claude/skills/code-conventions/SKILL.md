@@ -11,7 +11,7 @@ description: Skills Gateway build commands, quality gates, Java and TypeScript c
 ./mvnw clean verify                     # everything: Java tests (Arconia/Testcontainers PostgreSQL),
                                         # Spotless, Checkstyle, CycloneDX SBOM, UI gates, packaged jar
 (cd src/main/frontend && pnpm test:stories)  # Storybook story tests in real chromium (axe-as-error)
-(cd src/main/frontend && pnpm test:visual)   # every story at phone/desktop, light/dark vs baselines (needs Docker)
+(cd src/main/frontend && pnpm test:visual)   # every story at phone/desktop, light/dark vs baselines (needs Docker or Podman)
 (cd src/main/frontend && pnpm e2e)    # Playwright vs the real jar + mock OIDC IdP (compose.e2e.yaml)
 reqstool status local -p docs/reqstool  # must end "N/N complete · PASS" (run after the two above)
 openspec validate --all --strict

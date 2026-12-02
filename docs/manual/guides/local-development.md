@@ -251,7 +251,7 @@ $ pnpm install
 $ pnpm dev           # proxies /api and /actuator to localhost:8080
 $ pnpm test          # jsdom unit tests
 $ pnpm test:stories  # Storybook story tests in real chromium
-$ pnpm test:visual   # visual regression of every story (needs Docker)
+$ pnpm test:visual   # visual regression of every story (needs Docker or Podman)
 $ pnpm storybook
 ```
 
@@ -271,7 +271,8 @@ for a maintainer's change and a contributor's alike:
 
 Font rendering differs between operating systems, so `pnpm test:visual` always
 runs inside the Playwright container that matches the `playwright` version in
-`package.json`. It needs Docker and nothing else: dependencies are installed
+`package.json`. It needs Docker or Podman and nothing else (`CONTAINER_ENGINE=podman` picks
+Podman where both are installed): dependencies are installed
 inside the container, never taken from your checkout. CI runs the same script,
 so a pass on your machine is a pass in CI.
 
@@ -286,8 +287,8 @@ $ git add visual/baselines
 A story with no baseline fails in CI, so a new story's baselines are committed
 with it. On a mismatch, CI uploads the actual and diff images as the
 `stories-artifacts` artifact; for a story with no baseline yet, the artifact
-holds the captured image as `*-reference-chromium-linux.png`. Without Docker, a
-contributor can take those images as the new baselines by dropping the infix
+holds the captured image as `*-reference-chromium-linux.png`. Without a container
+engine, a contributor can take those images as the new baselines by dropping the infix
 (`*-actual-chromium-linux.png` or `*-reference-chromium-linux.png` becomes
 `*-chromium-linux.png`) and copying each to the same relative path under
 `visual/baselines/` that it has in the artifact, for example
@@ -305,7 +306,7 @@ All must pass before any pull request:
 ```console
 $ ./mvnw clean verify                          # Java + UI gates, packaged jar
 $ (cd src/main/frontend && pnpm test:stories)  # Storybook story tests in real chromium
-$ (cd src/main/frontend && pnpm test:visual)   # visual regression of every story (needs Docker)
+$ (cd src/main/frontend && pnpm test:visual)   # visual regression of every story (needs Docker or Podman)
 $ (cd src/main/frontend && pnpm e2e)           # real-browser e2e vs a mock OIDC IdP
 $ reqstool status local -p docs/reqstool       # must end "PASS"
 $ openspec validate --all --strict
@@ -435,7 +436,9 @@ than a broken environment — a wall of test errors, with nothing pointing at th
 container runtime — so they are worth setting up before the first run rather
 than diagnosing during it.
 
-Export both of these; the rest of this section is why.
+`pnpm test:visual` needs none of this: it starts one container with the
+`docker` (or `podman`) CLI and no Testcontainers, so it runs on Podman as it
+is. Export both of these for the other gates; the rest of this section is why.
 
 ```console
 $ export TESTCONTAINERS_RYUK_DISABLED=true
