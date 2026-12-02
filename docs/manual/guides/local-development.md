@@ -289,7 +289,9 @@ with it. On a mismatch, CI uploads the actual and diff images as the
 holds the captured image as `*-reference-chromium-linux.png`. Without Docker, a
 contributor can take those images as the new baselines by dropping the infix
 (`*-actual-chromium-linux.png` or `*-reference-chromium-linux.png` becomes
-`*-chromium-linux.png`) and copying them into `visual/baselines/`.
+`*-chromium-linux.png`) and copying each to the same relative path under
+`visual/baselines/` that it has in the artifact, for example
+`visual/baselines/src/pages/tokens.stories.tsx/`.
 
 Both suites fix the clock at 2026-11-20 09:30 UTC and switch off animations, so a
 story renders the same way on every run. A story whose content cannot be made
