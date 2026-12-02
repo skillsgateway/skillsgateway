@@ -251,8 +251,48 @@ $ pnpm install
 $ pnpm dev           # proxies /api and /actuator to localhost:8080
 $ pnpm test          # jsdom unit tests
 $ pnpm test:stories  # Storybook story tests in real chromium
+$ pnpm test:visual   # visual regression of every story (needs Docker)
 $ pnpm storybook
 ```
+
+### Story checks: accessibility and visual regression
+
+Every Storybook story is a test, in two suites that CI runs on every pull request,
+for a maintainer's change and a contributor's alike:
+
+- **`pnpm test:stories`** renders each story in real Chromium with the portal's
+  styles, runs its `play` function, and runs axe on the result. Any axe violation,
+  colour contrast included, fails the story.
+- **`pnpm test:visual`** captures each story at phone (390 px) and desktop
+  (1280 px) width, in the light and the dark theme, and compares the pixels with
+  the baselines committed under `src/main/frontend/visual/baselines/`. A story
+  pinned to the dark theme (`parameters: { theme: "dark" }`) is captured in the
+  dark theme only.
+
+Font rendering differs between operating systems, so `pnpm test:visual` always
+runs inside the Playwright container that matches the `playwright` version in
+`package.json`. It needs Docker and nothing else: dependencies are installed
+inside the container, never taken from your checkout. CI runs the same script,
+so a pass on your machine is a pass in CI.
+
+When a change is meant to look different, accept the new rendering and commit the
+changed baselines with the change, where the reviewer sees them in the diff:
+
+```console
+$ pnpm test:visual -u
+$ git add visual/baselines
+```
+
+A story with no baseline fails in CI, so a new story's baselines are committed
+with it. On a mismatch, CI uploads the actual, reference and diff images as the
+`stories-artifacts` artifact. Without Docker, a contributor can take the actual
+images from there as the new baselines (rename `*-actual-chromium-linux.png` to
+`*-chromium-linux.png`).
+
+Both suites fix the clock at 2026-11-20 09:30 UTC and switch off animations, so a
+story renders the same way on every run. A story whose content cannot be made
+deterministic opts out of the visual suite with `parameters: { visual: false }`;
+fix the data or the clock instead where you can.
 
 ## The gates
 
@@ -261,6 +301,7 @@ All must pass before any pull request:
 ```console
 $ ./mvnw clean verify                          # Java + UI gates, packaged jar
 $ (cd src/main/frontend && pnpm test:stories)  # Storybook story tests in real chromium
+$ (cd src/main/frontend && pnpm test:visual)   # visual regression of every story (needs Docker)
 $ (cd src/main/frontend && pnpm e2e)           # real-browser e2e vs a mock OIDC IdP
 $ reqstool status local -p docs/reqstool       # must end "PASS"
 $ openspec validate --all --strict

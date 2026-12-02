@@ -101,12 +101,26 @@ jobs:
         working-directory: src/main/frontend
         run: pnpm test:stories
 
+      # Every story at phone and desktop width, light and dark, compared with the committed
+      # baselines in visual/baselines/. Runs in the Playwright container pinned by package.json, the
+      # same one `pnpm test:visual` uses on a contributor's machine, so both see identical pixels.
+      # CI=true makes a story without a baseline fail instead of writing one.
+      - name: Visual regression (pinned Playwright container)
+        working-directory: src/main/frontend
+        run: pnpm test:visual
+
+      # On a mismatch, the actual, reference and diff images of each failing story are here. A
+      # contributor without Docker can take the actual images as the new baselines from this
+      # artifact (rename *-actual-chromium-linux.png to *-chromium-linux.png).
       - name: Upload story test results on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stories-artifacts
-          path: src/main/frontend/test-results
+          path: |
+            src/main/frontend/test-results
+            src/main/frontend/.vitest/attachments
+          include-hidden-files: true
           if-no-files-found: ignore
 
   e2e:

@@ -11,6 +11,7 @@ description: Skills Gateway build commands, quality gates, Java and TypeScript c
 ./mvnw clean verify                     # everything: Java tests (Arconia/Testcontainers PostgreSQL),
                                         # Spotless, Checkstyle, CycloneDX SBOM, UI gates, packaged jar
 (cd src/main/frontend && pnpm test:stories)  # Storybook story tests in real chromium (axe-as-error)
+(cd src/main/frontend && pnpm test:visual)   # every story at phone/desktop, light/dark vs baselines (needs Docker)
 (cd src/main/frontend && pnpm e2e)    # Playwright vs the real jar + mock OIDC IdP (compose.e2e.yaml)
 reqstool status local -p docs/reqstool  # must end "N/N complete · PASS" (run after the two above)
 openspec validate --all --strict
@@ -65,6 +66,8 @@ openspec validate --all --strict
 
 - Strict TS, oxlint, vitest (jsdom `unit` project), Storybook story tests
   with axe-as-error (browser `storybook` project, `pnpm test:stories`),
+  visual regression of every story (browser `visual` project, `pnpm test:visual`,
+  run inside the pinned Playwright container; baselines in `visual/baselines/`),
   Playwright e2e. `pnpm verify` runs the jsdom UI gate; the story and e2e
   suites run outside `mvnw verify` — as their own commands locally and their
   own CI jobs (#103).

@@ -8,3 +8,4 @@ reqstool/annotations.yml
 
 *storybook.log
 storybook-static
+.vitest/
