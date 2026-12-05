@@ -1,4 +1,5 @@
 # Configuration for actions/labeler -- see .github/workflows/pr-labels.yml
+# (and pr-labels-fork.yml, which labels PRs from forks)
 #
 # Labels map to the subsystem boundaries AGENTS.md and ARCHITECTURE.md describe,
 # which the package layout under src/main/java/.../skillsgateway/ already
