@@ -1,0 +1,70 @@
+name: PR labels (fork)
+
+# Labels a PR opened from a fork. Its `pull_request` run of pr-labels.yml has a
+# read-only token and cannot; `workflow_run` runs from the default branch with
+# this repository's token instead, which is the pattern GitHub recommends now
+# that `pull_request_target` is blocked in public repositories.
+#
+# Nothing from the fork is downloaded or executed. The PR is looked up from the
+# fork's owner and branch, and accepted only if its head is the very commit the
+# triggering run was for.
+#
+# One difference from a same-repository PR: actions/labeler reads `head-branch`
+# rules from a pull_request payload, which a workflow_run does not have, so those
+# rules (today only `^renovate/` and `^dependabot/`) never match here. A fork's
+# branch would not carry those names anyway.
+
+on:
+  # No PR code or artifact is consumed; see the header.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [PR labels]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    name: Apply subsystem labels to fork PR
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name != github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Find the PR the run was for
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # Every match, not the first: one fork branch can have open PRs
+          # against more than one base branch.
+          numbers=$(gh api -X GET "repos/$REPO/pulls" \
+            -f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" -f per_page=100 \
+            --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number")
+          if [ -z "$numbers" ]; then
+            echo "No open PR has head $HEAD_SHA; it was closed or pushed to since. Nothing to label."
+            exit 0
+          fi
+          for n in $numbers; do
+            [[ "$n" =~ ^[0-9]+$ ]] || { echo "Unexpected PR number: $n"; exit 1; }
+          done
+          {
+            echo "numbers<<EOF"
+            echo "$numbers"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - if: steps.pr.outputs.numbers != ''
+        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          configuration-path: .github/labeler.yml
+          sync-labels: true
+          pr-number: ${{ steps.pr.outputs.numbers }}
