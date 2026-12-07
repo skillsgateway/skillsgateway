@@ -45,7 +45,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@reqstool/reqstool-typescript-tags": "1.0.0",
     "@storybook/addon-a11y": "10.6.10",
     "@storybook/addon-vitest": "10.6.10",
@@ -63,7 +63,7 @@
     "msw": "3.0.8",
     "openapi-typescript": "7.13.0",
     "oxlint": "1.96.0",
-    "playwright": "1.65.1",
+    "playwright": "1.65.2",
     "storybook": "10.6.10",
     "testcontainers": "12.2.2",
     "typescript": "7.0.2",
