@@ -9,7 +9,7 @@
 # SKILLSGATEWAY_OIDC_ISSUER with them: a configured IdP without it refuses to start.
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     environment:
       POSTGRES_DB: skillsgateway
       POSTGRES_USER: skillsgateway
@@ -60,7 +60,7 @@ services:
   # client pointed at http://localhost:4566.
   floci:
     profiles: ["object-store"]
-    image: docker.io/floci/floci:2.5.0
+    image: docker.io/floci/floci:2.6.0
     environment:
       SERVICES: s3
     ports:
