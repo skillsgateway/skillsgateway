@@ -4,4 +4,4 @@
 #   mkdocs build --strict
 mkdocs-material==9.8.2
 mike==2.2.0
-mkdocs-print-site-plugin==3.0.0
+mkdocs-print-site-plugin==3.0.1
