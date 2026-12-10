@@ -252,7 +252,7 @@ is the part nobody has yet done.
 
 | Artifact | Where |
 | --- | --- |
-| Release notes | The GitHub release, generated from Conventional Commits |
+| Release notes | The GitHub release, generated from Conventional Commits by the org's default `cliff.toml` in [`skillsgateway/.github`](https://github.com/skillsgateway/.github/blob/main/.github/cliff.toml); dependency updates are grouped under Dependencies |
 | `skills-gateway-<version>.tgz` | Attached to the release — the Helm chart, stamped with the version |
 | `skills-gateway-<version>-cyclonedx.json` | Attached to the release — the CycloneDX SBOM |
 | The jar | Attached to the release |

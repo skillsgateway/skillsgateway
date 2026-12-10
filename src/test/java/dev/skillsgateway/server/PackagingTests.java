@@ -681,12 +681,6 @@ class PackagingTests {
                     .doesNotContain("refs/tags/v");
         }
 
-        // The changelog config recognises only bare three-part versions as release
-        // tags, anchored at both ends so neither a stray `v1.0.0` nor a release
-        // candidate becomes a release boundary.
-        assertThat(Files.readString(REPO_ROOT.resolve("cliff.toml")))
-                .contains("tag_pattern = \"^[0-9]+\\\\.[0-9]+\\\\.[0-9]+$\"");
-
         Map<String, Object> release = parse(REPO_ROOT.resolve(".github/workflows/release.yml"));
 
         // The reachability and already-released checks live in the commons, which
