@@ -1,13 +1,13 @@
 diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java
-index 63e59711..8fab25ae 100644
+index 6641bb51..44b1897c 100644
 --- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java
 +++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java
-@@ -125,7 +125,7 @@ class McpSkillReader {
-         }
-         byte[] content = indexes.read(target.served().marketplace(), file).orElseThrow(() -> unknownResource(uri));
-         boolean load = target.relative().equals(McpSkillIndex.SKILL_MD);
--        record(request, target.served(), load ? EVENT_LOAD : EVENT_READ, detail(target.skill(), target.relative()));
-+        record(request, target.served(), EVENT_READ, detail(target.skill(), target.relative()));
-         if (load) {
-             metrics.mcpLoad(request.route().kind());
-         }
+@@ -98,7 +98,7 @@ class McpSkillReader {
+         try (McpReadBudget.Lease lease = budget.acquire(file.size())) {
+             byte[] content = indexes.read(target.served(), file).orElseThrow(() -> unknownResource(uri));
+             boolean load = target.located().isSkillMd();
+-            record(request, target.served(), load ? EVENT_LOAD : EVENT_READ, target.detail());
++            record(request, target.served(), EVENT_READ, target.detail());
+             if (load) {
+                 metrics.mcpLoad(request.route().kind());
+             }

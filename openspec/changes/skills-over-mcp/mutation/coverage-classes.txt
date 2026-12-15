@@ -14,3 +14,12 @@ dev.skillsgateway.server.mcp.McpSkillReader
 dev.skillsgateway.server.mcp.McpUris
 dev.skillsgateway.server.mcp.SkillResourcesFeature
 dev.skillsgateway.server.mcp.SkillsFeature
+dev.skillsgateway.server.ingestion.SkillLayout
+dev.skillsgateway.server.mcp.McpFrontmatterJson
+dev.skillsgateway.server.mcp.McpPage
+dev.skillsgateway.server.mcp.McpReadBudget
+dev.skillsgateway.server.mcp.McpResourceContent
+dev.skillsgateway.server.mcp.McpSettingsViews
+dev.skillsgateway.server.mcp.McpSkillDiscovery
+dev.skillsgateway.server.mcp.McpSkillPolicy
+dev.skillsgateway.server.mcp.McpTarget

@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java
+index 6641bb51..371f6d04 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java
+@@ -70,7 +70,7 @@ class McpSkillReader {
+             listed.addAll(visible);
+         }
+         listed.forEach(served -> record(request, served, EVENT_LIST, null));
+-        if (listed.isEmpty() && request.route().global()) {
++        if (false) {
+             // A global listing that named no marketplace was still served, so it is still on the ledger.
+             record(request, NO_MARKETPLACE, null, EVENT_LIST, null);
+         }

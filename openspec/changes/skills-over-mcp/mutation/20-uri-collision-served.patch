@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillPolicy.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillPolicy.java
+index 4a1c007b..68b1005e 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillPolicy.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillPolicy.java
+@@ -84,7 +84,7 @@ final class McpSkillPolicy {
+         // A path equal to, or a directory of, one already served would make a URI name two files.
+         String path = skill.servedPath();
+         for (String other : served) {
+-            if (other.equals(path) || other.startsWith(path + "/") || path.startsWith(other + "/")) {
++            if (other.equals(path)) {
+                 return Verdict.withhold(URI_COLLISION);
+             }
+         }

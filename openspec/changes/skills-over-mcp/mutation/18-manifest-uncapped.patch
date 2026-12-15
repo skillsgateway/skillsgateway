@@ -1,0 +1,14 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillDiscovery.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillDiscovery.java
+index 4ac59eb2..944868f5 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillDiscovery.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillDiscovery.java
+@@ -65,8 +65,7 @@ final class McpSkillDiscovery {
+         @Override
+         public byte[] read(String path) throws IOException {
+             BoundedTree.Entry entry = files.get(path);
+-            if (entry == null
+-                    || reader.getObjectSize(entry.id(), Constants.OBJ_BLOB) > PluginComponents.MAX_DECLARATION_BYTES) {
++            if (entry == null) {
+                 return null;
+             }
+             return reader.open(entry.id(), Constants.OBJ_BLOB).getCachedBytes(Integer.MAX_VALUE);

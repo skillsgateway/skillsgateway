@@ -60,7 +60,10 @@ CodeQL raised two alerts on the new code.
   - the gateway has no CORS configuration, so a cross-site page cannot send
     that header.
 
-  Dismissing the alert is left to the owner.
+  `782ccf95` replaces `csrf.disable()` with
+  `csrf.ignoringRequestMatchers(<the chain's matchers>)`, as the `/hooks`
+  chain does. Behaviour is unchanged: `McpIdentityProviderTests`' session
+  cookie case still gets `401` and no `Set-Cookie`.
 
 ## Changes to existing tests
 
@@ -172,8 +175,8 @@ McpSettingsTests 3 and McpSettingsMigrationTests 1).
 | Full suite | — | **Delegated**: the orchestrator runs `./mvnw clean verify` with all gates; this section ran targeted suites only, to keep the shared machine's memory free |
 | Context budget | `ContextBudgetTests` (in the regression run) | 28 distinct contexts, unchanged: `McpDisabledTests` shares `SessionCookieTests`' context, `McpIdentityProviderTests` the identity-provider one |
 | Format, lint | `./mvnw spotless:check checkstyle:check` | clean |
-| Coverage, changed classes | `coverage.sh` (JaCoCo 0.8.15 from the command line, 90% line floor per new class, exits 1 below it) | all 15 classes at or above the floor; lowest McpParams 90%, McpSkillIndex 95%; the filter, the chain, the URI parser, the front servlet and the features 100%. Negative control: its first run exited 1 with five classes below the floor, which is what led to the tests in `d41aac8a` |
-| Mutation | `openspec/changes/skills-over-mcp/mutation/run.sh` (no PIT in the build, so hand-written mutants; fails closed on a patch that does not apply, a build that never reaches a test, or a restore that leaves `src` changed) | fresh at `b161193f`: `mutants: 15, killed: 15, survived: 0`, runner exit 0. Negative control `controls.txt` (a comment-only change): `SURVIVED`, runner exit 1. The first run, before `c487634a`, had one survivor (12, the metadata endpoint registered while MCP is off, reachable by a portal session); `McpDisabledTests` now probes as a session and kills it |
+| Coverage, changed classes | `coverage.sh` (JaCoCo 0.8.15 from the command line, 90% line floor per new class, exits 1 below it) | at the time, all 15 classes (25 after the review follow-up, below) at or above the floor; lowest McpParams 90%, McpSkillIndex 95%; the filter, the chain, the URI parser, the front servlet and the features 100%. Negative control: its first run exited 1 with five classes below the floor, which is what led to the tests in `d41aac8a` |
+| Mutation | `openspec/changes/skills-over-mcp/mutation/run.sh` (no PIT in the build, so hand-written mutants; fails closed on a patch that does not apply, a build that never reaches a test, or a restore that leaves `src` changed) | fresh at `b161193f`: `mutants: 15, killed: 15, survived: 0`, runner exit 0; after the review follow-up, at `f8998df9`: `mutants: 22, killed: 22, survived: 0`. Negative control `controls.txt` (a comment-only change): `SURVIVED`, runner exit 1. The first run, before `c487634a`, had one survivor (12, the metadata endpoint registered while MCP is off, reachable by a portal session); `McpDisabledTests` now probes as a session and kills it |
 | Property | `McpUrisTests` (200,000 generated URIs biased to `.`, `%`, `\`, `/`; every accepted URI is exactly its segments rejoined and no segment is empty, `.`, `..` or holds an escape character) | passes; proven non-vacuous by letting dot segments through, which both tests caught (`Expecting an empty Optional but was containing value: ["a", "..", "b"]`) |
 | Real execution | `McpConformanceTests` runs `@modelcontextprotocol/conformance` 0.2.0-alpha.12 from Node against the running gateway | `sep-2640-skills-enumeration` 32/32, `-manifest` 4/4 (two SHOULD checks untestable because `resources/list` is an empty page by design 1), `-directory` 7/7 |
 | Supply chain | `pnpm audit`; licences from the POMs | MCP SDK 2.2.1 MIT, Reactor Apache-2.0, conformance MIT. The audit's two moderate findings are `glob` through `testcontainers`, present before this change; none comes from the conformance package |
@@ -187,6 +190,13 @@ quarantine served, 11 MCP chain registered while MCP is off, 12 metadata
 endpoint registered while MCP is off, 13 forwarded-user header trusted as the
 principal, 14 a server that resolves dot segments and reads the tree, 15 an
 unvalidated bearer token accepted where identity-provider tokens are off.
+Added with the review follow-up: 16 a read not pinned to the located commit,
+17 an empty global listing left off the ledger, 18 an uncapped
+`marketplace.json`, 19 symbolic links served, 20 a URI collision served,
+21 an index built per request, 22 one marketplace's failure failing the global
+listing. Mutants 04 to 08, 10, 13 and 14 were regenerated against the
+refactored classes (13 had stopped applying already, after `a1b94bf2`); each
+plants the same bug as before.
 
 Not mutated, and why: the URI parser's dot-segment check alone (the index
 lookup refuses the same URIs, so that mutant is equivalent at the surface; the
@@ -195,15 +205,68 @@ conditional alone (with the chain absent, the web chain refuses before the
 servlet is reached; a session holder would reach discovery, but `McpAccess`
 sees no marketplaces for a session credential).
 
+### Review follow-up: PR #1062 review, serving core
+
+Seventeen review comments on the serving core, fixed in `782ccf95` (fix),
+`9052198e` (refactor), `b6aefeed` (perf) and `f8998df9` (refactor). Spec
+approval for these: **not obtained** (autonomous run, on the owner's
+instruction to fix every comment); no requirement or SVC wording changed.
+Each behaviour test below was run before its fix and observed failing:
+
+| Comment | Test | RED observed before the fix |
+| --- | --- | --- |
+| 4932633897 read not pinned to the served SHA | `McpSkillIndexesTests.a_file_is_read_only_while_the_commit_it_was_located_in_is_the_one_served` | `Expecting an empty Optional but was containing value: [45, 45, 45, …]`: the superseded commit's blob was read |
+| 4932633910 `skills/list` without params | `McpParamsTests.params_are_optional_where_nothing_is_required_and_refused_where_a_uri_is` | `McpException: params.uri is required` on a list method |
+| 4932634084 empty global listing unrecorded | `McpIdentityProviderTests.a_global_listing_that_lists_nothing_is_on_the_ledger_too` | `Expected size: 1 but was: 0` |
+| 4932634127 URI collision reported as `name-mismatch` | `McpIndexTests.skills_the_extension_could_not_carry_as_written_are_withheld_with_their_reason` (expected reason changed to `uri-collision`) | `"hello"="name-mismatch"` where `uri-collision` was expected |
+| 4932634101, 4932633931 one marketplace's storage failure | `McpServingTests.one_marketplace_whose_storage_fails_takes_down_neither_the_global_endpoint_nor_the_settings` | the global `skills/list` answered `{"code":-32603,"message":"Internal error"}` |
+| 4932634050 `endpointUrl` while the endpoint is off | `McpSettingsTests.a_marketplace_whose_own_endpoint_is_off_offers_no_endpoint_address` | `JSON path "$.endpointUrl" Expected: null` |
+| 4932633878 index build stampede | `McpSkillIndexesTests.concurrent_cold_requests_for_one_commit_build_its_index_once` | `expected: 1 but was: 8` builds |
+| 4932633878 cache bound | `McpSkillIndexesTests.the_cache_holds_one_index_per_serving_marketplace_and_drops_a_superseded_one` | `expected: 1 but was: 2` entries |
+| 4932633966 uncapped manifest | `McpSkillIndexBuildTests.a_manifest_over_the_declaration_cap_declares_no_plugin` | `["big/x"]` where `["x"]` was expected |
+| 4932633978 unbounded reads | `McpReadBudgetTests.reads_are_admitted_while_their_files_fit_the_budget_and_refused_once_the_wait_runs_out` | against a stub that admits everything: `Expecting code to raise a throwable` |
+| 4932634206 server and vetter disagree | `SkillConformanceVetterTests.theAdvisoryCoversEverySkillMcpServesUnderTheNameMcpServesItBy` | no finding for `plugins/hello/extra/deep/SKILL.md`; names `hello/hello` and `loose/loose` |
+| 4932634034 symlink and gitlink | `McpSkillIndexBuildTests.a_symbolic_link_or_submodule_in_a_skill_is_neither_listed_nor_readable` | **passed**, as the exclusion already existed. Proven non-vacuous with a throwaway mutant admitting every mode but a gitlink: `Expecting empty but was: [Withheld[skill=y, reason=invalid-frontmatter]]`; restored and checked with `git diff`. Kept as regression armour (mutant 19) |
+
+The `SkillConformanceVetterTests` fixture for degraded skills gained a
+manifest naming its plugins, so its existing `<plugin>/<skill>` assertions
+keep meaning what MCP serves; no assertion was changed. 4932634397 (CSRF) is
+covered by the existing cookie case above. The structural comments
+(4932634188, 4932634223, 4932634239) were refactors under green.
+
+`skills/list` with no `params` cannot reach the feature in practice: SDK
+2.2.1 refuses a request without `params._meta` first (`params is required`).
+The fix is kept for a client or SDK that hands over `null`. The SDK answers
+any exception other than `McpException` as `-32603 Internal error` with no
+message, so storage errors do not leak paths (checked in the bytecode of
+`McpServer.errorResponse`).
+
+Fresh runs at `f8998df9`, after the last code edit:
+
+| Layer | Command | Result |
+| --- | --- | --- |
+| Targeted suites | `./mvnw test -Dtest='Mcp*Tests,ClientTelemetryBoundaryTests,SkillConformanceVetterTests,McpDegradation*,OpenApiContractTests,ContextBudgetTests,ConfigSurfaceBudgetTests,PluginComponentsTests,ContentTests,ContentDiffTests,InventoryBoundTests,ExecutableSurfaceVetterTests,UnreadableComponentFileTests,HeldHookTextRedactionTests'` (Spotless and Checkstyle not skipped) | 228 run, 0 failures, exit 0 |
+| Coverage | `coverage.sh`, now 25 classes (the split classes, `McpSettingsViews`, `McpReadBudget` and `SkillLayout` added) | exit 0, all at or above 90% lines; lowest `McpParams` 92%, `SkillLayout` 93% |
+| Mutation | `run.sh` | `mutants: 22, killed: 22, survived: 0`, exit 0. Control `run.sh controls.txt`: `SURVIVED`, exit 1 |
+| Full suite | — | Not run here (shared machine); delegated to the orchestrator's `clean verify` |
+
 ### Known limits
 
-- Mutants are hand-written, not generated; fifteen cannot show the suite
+- Mutants are hand-written, not generated; twenty-two cannot show the suite
   catches every bug, only these.
 - Uncovered lines left after the coverage layer are defensive: the SHA-256
-  `NoSuchAlgorithmException`, an unreadable `marketplace.json`, symbolic links
-  and submodules skipped from a skill, frontmatter timestamps and binary, a
-  feature reached without the front servlet's context, and the cache's
-  eviction (256 entries).
+  `NoSuchAlgorithmException`, an unparseable `marketplace.json`, and a feature
+  reached without the front servlet's context. Symbolic links, submodules and
+  frontmatter timestamps and binary are now tested directly.
+- The index cache drops a marketplace's entry when it stops serving, but an
+  entry for a marketplace that is deleted outright stays until restart: at
+  most one index per marketplace ever served by the process.
+- During an approval, requests that still see the old commit and requests
+  that see the new one can each replace the other's cache entry, rebuilding
+  until the old ones drain.
+- The read budget holds a read's share while its bytes are read and encoded;
+  the SDK's serialization of the response happens after the share is
+  returned, so the heap bound is the budget plus the responses in flight.
 - A frontmatter timestamp is served as an ISO-8601 string; a host's YAML parser
   may give a date, so a skill with one can fail the host's frontmatter
   comparison.
