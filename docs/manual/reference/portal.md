@@ -516,23 +516,24 @@ saved yet.
 
 ### Skills over MCP (marketplace)
 
-On **Settings**, beside the vetting chain. The card shows whether the gateway
-serves MCP, and:
+On **Settings**, beside the vetting chain, and **only while the gateway serves
+MCP**. With [`skills-gateway.mcp.enabled`](configuration.md#skills-over-mcp) off,
+the card is not shown. Its heading is *Skills over MCP*, and it shows:
 
-- the marketplace's **own endpoint** (`/mcp/{marketplace}`), with a copy button,
-  or a line saying MCP is off for the whole gateway;
-- the two settings, *Own endpoint* and *Listed on the global endpoint*, each with
-  its source badge (`this marketplace`, `global` or `default`). Switching one
-  writes the marketplace's own override, through
-  [`PUT /api/v1/marketplaces/{name}/mcp`](api/marketplaces.md#put-marketplacesnamemcp),
-  and **Use the defaults** removes it. **Administrators** change them; any other
-  session reads them;
-- a **client configuration snippet**, the `claude mcp add` command for the
-  endpoint, as the [wizard](#connect-a-client) composes it;
+- the marketplace's **Endpoint** (`/mcp/{marketplace}`), with a copy button;
+- the two settings, *Endpoint of its own* and *Included in the global endpoint*,
+  each **On** or **Off** with a line saying where it comes from: *From the global
+  default.*, *From the built-in default.* or *Own setting.* Switching one writes
+  the marketplace's own override through
+  [`PUT /api/v1/marketplaces/{name}/mcp`](api/marketplaces.md#put-marketplacesnamemcp).
+  Beside an own setting, **Use the default** removes that override.
+  **Administrators** change them; any other session sees them as badges;
+- **Connect a client**, the `claude mcp add` command for the endpoint, as the
+  [wizard](#connect-a-client-over-mcp) composes it;
 - the skills **withheld** from MCP and why, from
   [`GET /api/v1/marketplaces/{name}/mcp`](api/marketplaces.md#get-marketplacesnamemcp).
-  They are listed before MCP is turned on, so a reviewer sees what would not
-  arrive. Skills that would arrive *degraded* are the vetting findings called
+  They still work over git. Skills that would arrive *degraded* are the vetting
+  findings called
   [`mcp-degraded`](../concepts/vetting.md#skill-conformance).
 
 ### Remove marketplace (administrators)
@@ -794,20 +795,19 @@ refused request (`401` or `404`) is not.
 ### Connect a client over MCP
 
 Where the gateway serves MCP and the marketplace is on its own endpoint, the
-wizard offers **MCP** beside the git steps. It composes, from the address the
-browser is already on, the command
+wizard adds **Or use it over MCP (skills only)** after the git steps. It
+composes, from the address the browser is already on, the command
 
 ```console
 $ claude mcp add --transport http acme https://skills.corp.example/mcp/acme \
     --header "Authorization: Bearer <token>"
 ```
 
-with the token from the wizard's own show-once step, never typed into the
-command by the portal. Beneath it the wizard says what the
+with `<token>` left for the user to replace with a token that may read the
+marketplace. Beneath it, the wizard says what the
 [guide](../guides/consuming-skills.md#4-point-your-agent-at-it) says: Claude Code
-asks to approve each skill version unless an administrator delivers an allow rule
-`Skill(mcp__<server>__*)` in managed settings, and headless and CI consumers stay
-on git.
+asks to approve each skill version unless an administrator allows
+`Skill(mcp__<server>__*)` in managed settings.
 
 ### Vetting
 
@@ -1227,17 +1227,18 @@ marketplace, this page governs the estate. It is fed by `GET /api/v1/mcp/setting
 and writes through the [settings API](api/marketplaces.md#skills-over-mcp-settings).
 
 - **The global endpoint**, with a copy button, and how many marketplaces it lists.
-- **Defaults.** Two switches, *Own endpoint* and *Listed on the global endpoint*,
+- **Defaults.** Two switches, *Endpoint of its own* and *Included in the global endpoint*,
   for **a marketplace with no setting of its own**. Changing one reaches every
   marketplace without an override and none with one. To make MCP opt-in, switch
   both off here and turn on the few marketplaces that should be served.
-- **Marketplaces.** One row per marketplace with both settings and a source badge
-  for each, `marketplace`, `global` or `default`, and the number of skills
-  withheld. **Use the defaults** clears the marketplace's overrides, as a bulk
-  `clear` of that one marketplace.
+- **Marketplaces.** One row per marketplace, with both settings **on** or **off**
+  and where each comes from: *own setting*, *global default* or *built-in
+  default*. **Use the defaults** clears the marketplace's overrides, as a bulk
+  `clear` of that one marketplace. It is disabled where there is nothing to clear.
 - **Bulk edit.** The same flow as the [vetting chain's bulk edit](#bulk-edit):
   select marketplaces individually or **All marketplaces**, choose one change
-  (*Set the endpoint*, *Set global inclusion* or *Clear overrides*), review a
+  (*Set the endpoint of its own*, *Set inclusion in the global endpoint* or *Use
+  the defaults*), review a
   confirmation that shows **Now** and **After** for every marketplace, apply, and
   read the result per marketplace with the **correlation id** its ledger entries
   carry. It calls [`POST /api/v1/mcp/settings/bulk`](api/marketplaces.md#post-mcpsettingsbulk),
@@ -1375,10 +1376,11 @@ The [loads report](api/adoption.md#get-apiv1adoptionloads), driven by the same
 **Report window** as the fetch figures and shown beside presence. The card says
 what a load is before it shows one: the report's own `statement`, and its four
 caveats — a lower bound, possibly an over-count, retrieval and not adherence, and
-blind to git consumers. One row per skill: its name, its marketplace, its loads in
-the window and the last load. It names no identity, because the report holds none.
+blind to git consumers. One row per skill: its name, its marketplace, **Loads
+(MCP)** in the window and **Last load**. It names no identity, because the report
+holds none.
 
-Empty state: "No skills loaded over MCP in the last {n} days."
+Empty state: "No skill was loaded over MCP in the last {n} days."
 
 ---
 
