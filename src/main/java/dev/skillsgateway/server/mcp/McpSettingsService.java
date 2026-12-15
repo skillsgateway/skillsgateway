@@ -1,0 +1,239 @@
+package dev.skillsgateway.server.mcp;
+
+import dev.skillsgateway.server.admin.AdminAuditLogger;
+import dev.skillsgateway.server.persistence.Marketplace;
+import dev.skillsgateway.server.persistence.MarketplaceRepository;
+import io.github.reqstool.annotations.Requirements;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * The MCP endpoint and global settings (GW_FACADE_0039), resolved the way the vetting chain's are:
+ * the marketplace's own override, else the global default, else the built-in default of on, with the
+ * deciding source travelling with the value. Every change goes through here, so the API, the bulk
+ * edit and the declarative estate share one validation and one ledger shape.
+ */
+@Service
+@Requirements({"GW_FACADE_0039"})
+public class McpSettingsService {
+
+    public static final String EVENT_ENDPOINT_ENABLED = "mcp-endpoint-enabled";
+    public static final String EVENT_ENDPOINT_DISABLED = "mcp-endpoint-disabled";
+    public static final String EVENT_GLOBAL_INCLUDED = "mcp-global-included";
+    public static final String EVENT_GLOBAL_EXCLUDED = "mcp-global-excluded";
+    public static final String EVENT_CLEARED = "mcp-setting-cleared";
+
+    /** The ledger's marketplace column is NOT NULL; the global defaults use this placeholder. */
+    private static final String GLOBAL_SCOPE = "-";
+
+    private final McpSettingsRepository repository;
+    private final MarketplaceRepository marketplaceRepository;
+    private final AdminAuditLogger auditLogger;
+
+    public McpSettingsService(
+            McpSettingsRepository repository,
+            MarketplaceRepository marketplaceRepository,
+            AdminAuditLogger auditLogger) {
+        this.repository = repository;
+        this.marketplaceRepository = marketplaceRepository;
+        this.auditLogger = auditLogger;
+    }
+
+    /** One setting's effective value and the setting that decided it. */
+    @Schema(description = "An MCP setting's effective value, and where it came from")
+    public record Resolution(
+            @Schema(description = "Whether the setting is on")
+            boolean enabled,
+
+            @Schema(description = "Which setting decided the value")
+            McpSettingSource source,
+
+            @Schema(description = "The reason recorded with the deciding setting, or null")
+            String reason,
+
+            @Schema(description = "Who made the deciding setting, or null for the default")
+            String updatedBy,
+
+            @Schema(description = "When the deciding setting was made, or null for the default")
+            Instant updatedAt) {}
+
+    /** Both settings of one marketplace, or of the global defaults. */
+    @Schema(description = "A scope's two MCP settings")
+    public record Resolved(
+            @Schema(description = "Whether the scope is served on its own endpoint")
+            Resolution endpoint,
+
+            @Schema(description = "Whether the scope is listed on the global endpoint")
+            Resolution global) {
+
+        public Resolution of(McpSetting setting) {
+            return setting == McpSetting.ENDPOINT ? endpoint : global;
+        }
+    }
+
+    /** A marketplace's two settings: override, else global default, else on. */
+    @Requirements({"GW_FACADE_0039"})
+    public Resolved resolve(long marketplaceId) {
+        return resolved(repository.findFor(marketplaceId), marketplaceId);
+    }
+
+    /** What a marketplace with no override resolves to: the global default, else on. */
+    @Requirements({"GW_FACADE_0039"})
+    public Resolved resolveDefaults() {
+        return resolved(repository.findGlobal(), null);
+    }
+
+    /** Every live marketplace's resolution, from one read of the table. */
+    public Map<String, Resolved> resolveAll(List<Marketplace> marketplaces) {
+        List<McpSettingRow> rows = repository.listAll();
+        Map<String, Resolved> all = new LinkedHashMap<>();
+        for (Marketplace marketplace : marketplaces) {
+            all.put(marketplace.name(), resolved(rows, marketplace.id()));
+        }
+        return all;
+    }
+
+    /**
+     * Sets a setting globally ({@code marketplaceName} null) or for one marketplace. An override that
+     * already holds the value is left alone and unaudited, so a repeat changes nothing; one that
+     * differs, or none at all, is written and recorded. Answers whether anything was written.
+     */
+    @Requirements({"GW_FACADE_0039"})
+    public boolean set(
+            McpSetting setting,
+            boolean enabled,
+            String marketplaceName,
+            String reason,
+            String principal,
+            String correlationId) {
+        Scope scope = scopeOf(marketplaceName);
+        McpSettingRow existing = rowOf(scope, setting);
+        if (existing != null && existing.enabled() == enabled) {
+            return false;
+        }
+        repository.upsert(scope.marketplaceId(), setting, enabled, blankToNull(reason), principal);
+        auditLogger.record(
+                principal,
+                scope.ledgerMarketplace(),
+                eventFor(setting, enabled),
+                null,
+                "setting=%s scope=%s%s%s"
+                        .formatted(
+                                setting.wire(), scope.description(), reasonSuffix(reason), bulkSuffix(correlationId)));
+        return true;
+    }
+
+    /**
+     * Removes a marketplace's override so it resolves from the global default again. Answers whether
+     * there was one; a scope with none writes nothing and is not audited.
+     */
+    @Requirements({"GW_FACADE_0039"})
+    public boolean clear(
+            McpSetting setting, String marketplaceName, String reason, String principal, String correlationId) {
+        Scope scope = scopeOf(marketplaceName);
+        if (scope.marketplaceId() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_CONTENT, "an override is cleared for a marketplace, not globally");
+        }
+        if (!repository.delete(scope.marketplaceId(), setting)) {
+            return false;
+        }
+        auditLogger.record(
+                principal,
+                scope.ledgerMarketplace(),
+                EVENT_CLEARED,
+                null,
+                "setting=%s scope=%s%s%s"
+                        .formatted(
+                                setting.wire(), scope.description(), reasonSuffix(reason), bulkSuffix(correlationId)));
+        return true;
+    }
+
+    private static String eventFor(McpSetting setting, boolean enabled) {
+        return switch (setting) {
+            case ENDPOINT -> enabled ? EVENT_ENDPOINT_ENABLED : EVENT_ENDPOINT_DISABLED;
+            case GLOBAL -> enabled ? EVENT_GLOBAL_INCLUDED : EVENT_GLOBAL_EXCLUDED;
+        };
+    }
+
+    private McpSettingRow rowOf(Scope scope, McpSetting setting) {
+        List<McpSettingRow> rows =
+                scope.marketplaceId() == null ? repository.findGlobal() : repository.findFor(scope.marketplaceId());
+        return rows.stream()
+                .filter(row -> row.setting() == setting
+                        && java.util.Objects.equals(row.marketplaceId(), scope.marketplaceId()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static Resolved resolved(List<McpSettingRow> rows, Long marketplaceId) {
+        Map<McpSetting, McpSettingRow> own = new HashMap<>();
+        Map<McpSetting, McpSettingRow> global = new HashMap<>();
+        for (McpSettingRow row : rows) {
+            if (row.marketplaceId() == null) {
+                global.put(row.setting(), row);
+            } else if (row.marketplaceId().equals(marketplaceId)) {
+                own.put(row.setting(), row);
+            }
+        }
+        return new Resolved(
+                resolution(own.get(McpSetting.ENDPOINT), global.get(McpSetting.ENDPOINT)),
+                resolution(own.get(McpSetting.GLOBAL), global.get(McpSetting.GLOBAL)));
+    }
+
+    private static Resolution resolution(McpSettingRow own, McpSettingRow global) {
+        if (own != null) {
+            return of(own, McpSettingSource.MARKETPLACE);
+        }
+        if (global != null) {
+            return of(global, McpSettingSource.GLOBAL);
+        }
+        return new Resolution(true, McpSettingSource.DEFAULT, null, null, null);
+    }
+
+    private static Resolution of(McpSettingRow row, McpSettingSource source) {
+        return new Resolution(row.enabled(), source, row.reason(), row.updatedBy(), row.updatedAt());
+    }
+
+    private record Scope(Long marketplaceId, String name) {
+
+        String ledgerMarketplace() {
+            return marketplaceId == null ? GLOBAL_SCOPE : name;
+        }
+
+        String description() {
+            return marketplaceId == null ? "global" : "marketplace(" + name + ")";
+        }
+    }
+
+    private Scope scopeOf(String marketplaceName) {
+        if (marketplaceName == null || marketplaceName.isBlank()) {
+            return new Scope(null, null);
+        }
+        Marketplace marketplace = marketplaceRepository
+                .findByName(marketplaceName)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "marketplace '%s' not found".formatted(marketplaceName)));
+        return new Scope(marketplace.id(), marketplace.name());
+    }
+
+    /** The thread that ties one marketplace's entry to the estate-wide act it was part of. */
+    static String bulkSuffix(String correlationId) {
+        return correlationId == null || correlationId.isBlank() ? "" : " bulk=" + correlationId;
+    }
+
+    private static String reasonSuffix(String reason) {
+        return reason == null || reason.isBlank() ? "" : " reason=" + reason;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+}

@@ -1261,6 +1261,7 @@ skills-gateway:
 
 | Property | Type | Default | Notes |
 | --- | --- | --- | --- |
+| `skills-gateway.mcp.enabled` | boolean | `false` | Serve approved skills over MCP (ADR 0026). Off means the MCP endpoints are absent; the settings API stays available. |
 | `skills-gateway.catalog.enabled` | boolean | `true` | Gates rebuild triggers, the API endpoints, and serving `/git/{name}`. A disabled catalog answers as not found, since it no longer tracks revocations. |
 | `skills-gateway.catalog.name` | string | `catalog` | Facade path segment; reserved at registration. |
 
@@ -1529,6 +1530,10 @@ skills-gateway:
 | `skills-gateway.estate.marketplaces[].auto-approval.reason` | string | — | Required when `enabled` is `true`. A changed reason is re-applied. |
 | `skills-gateway.estate.marketplaces[].auto-approval.expires-at` | instant | — | Required when `enabled` is `true`, at most 90 days ahead when applied. A changed date is re-applied; that is how declared automatic approval is renewed. |
 | `skills-gateway.estate.marketplaces[].auto-approval.exemption` | — | — | Refused: an administrator exemption is a dated judgement by a named person, made through the API or the portal. Declaring one fails the entry. |
+| `skills-gateway.estate.marketplaces[].mcp.endpoint` | boolean | unset (not managed) | Whether the marketplace is served on its own MCP endpoint, applied as `config-reconciler` through the same path as `PUT /api/v1/marketplaces/{name}/mcp`. Unset never touches the stored setting; there is no clear. |
+| `skills-gateway.estate.marketplaces[].mcp.global` | boolean | unset (not managed) | Whether the marketplace is listed on the global MCP endpoint; same rules as `mcp.endpoint`. |
+| `skills-gateway.estate.mcp.endpoint` | boolean | unset (not managed) | The global default of the endpoint setting, applied once per reconciliation. |
+| `skills-gateway.estate.mcp.global` | boolean | unset (not managed) | The global default of the global setting, applied once per reconciliation. |
 | `skills-gateway.estate.grants` | list | `[]` | Each entry: `principal`, `role` (`admin`/`approver`/`auditor`), `marketplace` (required for approver, forbidden otherwise). |
 | `skills-gateway.estate.webhooks` | list | `[]` | Each entry: `name`, `url`, optional `events` (a list; omitted means every event), `secret`. |
 | `skills-gateway.estate.webhooks[].secret` | string | — | Operator-supplied, minimum 16 characters, write-only. A changed value rotates the stored secret idempotently. |
