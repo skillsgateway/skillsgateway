@@ -16,6 +16,8 @@ Read these sources rather than reasoning from memory; they are canonical:
   git clients.
 - `docs/decisions/0012-native-image-as-the-release-artifact.md` — the release
   artifact is a JVM container, not a native image.
+- `docs/decisions/0026-skills-over-mcp-is-a-second-read-only-surface.md` — MCP as a
+  second read-only serving surface beside the facade; loads as a usage figure.
 - `docs/decisions/0003-agentic-first-frontend-stack.md` — portal stack and the
   closed-SDLC verification harness (the load-bearing half).
 - `openspec/specs/` — the living capability specs (IDs resolve via reqstool).
@@ -24,8 +26,8 @@ Read these sources rather than reasoning from memory; they are canonical:
 
 1. Served content is always an approved, SHA-pinned snapshot; upstream changes
    never propagate without re-ingestion + re-approval.
-2. The quarantine repository is never exposed by the facade.
-3. Every fetch and every admin action lands in the append-only ledger.
+2. The quarantine repository is never exposed by the facade or over MCP.
+3. Every fetch, every MCP read and every admin action lands in the append-only ledger.
 4. The browser never holds tokens (app-as-BFF); git clients use hashed PATs.
 5. New behavior = reqstool requirement + SVC + test before implementation ships.
 
