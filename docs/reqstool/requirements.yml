@@ -3908,8 +3908,8 @@ requirements:
   - id: GW_OBSERVABILITY_0009
     title: Identity-free skill load metric
     significance: shall
-    description: "The system shall count every skill load it serves over MCP in an always-recorded metric tagged by marketplace and skill and carrying no principal, credential or other identity."
-    rationale: "Usage of a skill is a curation question that needs a count, not a person. Keeping identity out of the metric keeps behavioural data about individuals out of metrics backends that retain and share it differently from the ledger."
+    description: "The system shall count every skill load it serves over MCP in an always-recorded metric whose only tags are closed vocabularies, naming no marketplace, skill, principal, credential or other identity, and shall leave per-marketplace and per-skill load figures to the adoption report."
+    rationale: "Operators need a load rate to see that the surface works and to alert on it, which needs no names. A per-skill figure belongs in the adoption report, where its caveats travel with it; in a metrics backend it would be graphed without them and read as usage it does not measure, and its series would grow with the estate."
     references:
       requirement_ids: ["GW_OBSERVABILITY_0003"]
     categories: ["functional-suitability"]

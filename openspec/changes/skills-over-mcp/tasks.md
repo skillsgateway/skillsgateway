@@ -52,8 +52,8 @@ test is shown failing before the code that makes it pass.
 - [ ] 3.7 Ledger entries for reads (design 10) — `@Requirements GW_AUDIT_0011`
 - [ ] 3.8 Protected Resource Metadata endpoints (design 5) —
       `@Requirements GW_AUTH_0093`
-- [ ] 3.9 Load counter in `GatewayMetrics`, with the closed-vocabulary comment
-      amended (design 12) — `@Requirements GW_OBSERVABILITY_0009`;
+- [ ] 3.9 Load counter in `GatewayMetrics`, tagged by route kind only
+      (design 12) — `@Requirements GW_OBSERVABILITY_0009`;
       SVC_GW_OBSERVABILITY_0009
 - [ ] 3.10 Conformance suite devDependency, script and `McpConformanceTests`
       (design 11) — SVC_GW_FACADE_0049

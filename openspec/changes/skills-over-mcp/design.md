@@ -284,14 +284,11 @@ the build always has it.
 
 ### 12. Loads: metric and report
 
-- **Metric.** `GatewayMetrics.mcpLoad(marketplace, skill)` increments
-  `skills_gateway.mcp.loads{marketplace,skill}`, recorded at the same point as
-  the `mcp-load` entry.
-
-  This **departs from `GatewayMetrics`' rule that tags are closed vocabularies
-  and never name a marketplace**. ADR 0026 accepts it because the estate bounds
-  the cardinality, and records what would reopen it. The rule's comment is
-  amended to name the one exception.
+- **Metric.** `GatewayMetrics.mcpLoad(route)` increments
+  `skills_gateway.mcp.loads{route=global|marketplace}`, recorded at the same
+  point as the `mcp-load` entry. It keeps `GatewayMetrics`' rule: tags are closed
+  vocabularies only. A per-skill figure lives in the report below, where its
+  caveats travel with it. A per-skill tag would need a new decision.
 - **Report.** A new `LoadsService`, kept separate from `AdoptionService` so that
   `ClientTelemetryBoundaryTests`' pin on `AdoptionService` is not loosened,
   aggregates `fetch_log` rows with `event='mcp-load'` in the window by
@@ -378,7 +375,6 @@ rises by at most one. Each SVC maps to one test method that carries its
 - **Ledger volume.** Listings write one entry per marketplace listed. They are
   bounded by client connections, not by model activity, and loads are
   first-read-per-version. Retention trims them like reads.
-- **Metric cardinality.** See decision 12.
 
 ## Migration Plan
 

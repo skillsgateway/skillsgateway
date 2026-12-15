@@ -44,8 +44,8 @@ own observation, reported without identity).
 - **Declarative estate:** `estate.marketplaces[].mcp.{endpoint,global}` and
   `estate.mcp.{endpoint,global}`, reconciled through the same audited service.
 - **Ledger and usage.** Every MCP read lands on the fetch ledger, and a
-  `SKILL.md` read is distinguished as a load. An identity-free load counter is
-  added. A *loads* figure per skill and window joins the adoption API and page,
+  `SKILL.md` read is distinguished as a load. A load counter tagged only by
+  route kind is added. A *loads* figure per skill and window joins the adoption API and page,
   with its caveats in the payload.
 - **Vetting:** a non-blocking `mcp-degraded` finding when a skill would arrive
   degraded over MCP.

@@ -5334,12 +5334,12 @@ cases:
 
   - id: SVC_GW_OBSERVABILITY_0009
     requirement_ids: ["GW_OBSERVABILITY_0009"]
-    title: Loads are counted per marketplace and skill with no identity on the metric
+    title: Loads are counted with closed-vocabulary tags only
     verification: automated-test
     description: |
       GIVEN MCP enabled and a served marketplace with two skills
-      WHEN two principals each load one skill and one of them reads a supporting file
-      THEN the load counter rises by two for that marketplace and skill and not for the other skill or the supporting file, and no tag on it carries a principal, token or credential kind
+      WHEN two principals each load a skill through the marketplace endpoint, one loads one through the global endpoint, and one reads a supporting file
+      THEN the load counter rises by two for the marketplace route and one for the global route and not for the supporting file, and no tag on it names a marketplace, skill, principal, token or credential kind
     revision: "0.6.0"
 
   - id: SVC_GW_OBSERVABILITY_0010

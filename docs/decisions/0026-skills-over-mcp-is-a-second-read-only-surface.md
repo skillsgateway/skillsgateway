@@ -56,7 +56,7 @@ default, then the marketplace's own override.
 the gateway's own actions, so ADR 0016's forgeability argument does not apply to
 it. ADR 0016's privacy half does, and is settled so:
 
-- The **metric** counts loads per marketplace and skill and carries no identity.
+- The **metric** counts loads and carries no marketplace, skill or identity.
 - The **ledger** records each read with its identity, as it records each fetch,
   under the existing retention of read entries. Its purpose is recall ("who
   loaded skill X"), the same purpose per-identity fetch entries serve.
@@ -83,10 +83,12 @@ methods registered as a feature of our own until the SDK ships one.
   endpoint carry the marketplace, so they never collide, and the specification
   requires hosts to disambiguate equal names. Reopen if a client is found that
   does not.
-- **Load metric cardinality.** Tagged by marketplace and skill. This is the one
-  exception to the gateway's rule that metric tags are closed vocabularies; the
-  estate's size bounds it. Reopen if a supported metrics backend cannot carry
-  it, and fall back to the adoption API alone.
+- **Load metric cardinality.** The metric is tagged only by route kind
+  (global or marketplace endpoint), keeping the gateway's rule that metric tags
+  are closed vocabularies. Per-skill and per-marketplace loads are reported only
+  by the adoption API, where the caveats travel with the number; a chart built
+  from a per-skill metric would carry none of them. Reopen only with a use that
+  the API cannot serve.
 - **Short-lived credentials over MCP.** Out of scope. The wizard offers them for
   git only. Reopen when a client can refresh a static MCP header without the
   user editing configuration.
