@@ -137,6 +137,8 @@ DATA_DIR="$(mktemp -d "${TMPDIR:-/tmp}/e2e-data.XXXXXX")"
 # The name-collision rule is off: the specs register the same fixture repeatedly as marketplaces of
 # their own, so every approval after the first would meet a "hello" another marketplace serves. The
 # rule is exercised by the Java suite (AbstractNameCollisionTest) and its portal notice by stories.
+#
+# MCP is on so the portal's Skills over MCP surfaces exist; its protocol is covered by the Java suite.
 SERVER_PORT="$GATEWAY_PORT" \
 SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5433/skillsgateway" \
 SPRING_DATASOURCE_USERNAME=skillsgateway \
@@ -152,6 +154,7 @@ SKILLSGATEWAY_ALLOWEDURLSCHEMES="http,https,file" \
 SKILLSGATEWAY_VETTING_REVET_ENABLED=false \
 SKILLSGATEWAY_VETTING_REVET_MODE=enforce \
 SKILLSGATEWAY_APPROVAL_NAMECOLLISION_ENABLED=false \
+SKILLSGATEWAY_MCP_ENABLED=true \
 SKILLSGATEWAY_ROLES_CLAIM=groups \
 SKILLSGATEWAY_ROLES_MAPPINGS_0_CLAIMVALUE=sg-gateway-admins \
 SKILLSGATEWAY_ROLES_MAPPINGS_0_ROLE=admin \
