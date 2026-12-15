@@ -14,6 +14,7 @@ Every setting the gateway reads, with its default and what consumes it.
 | [`skills-gateway.approval.*`](#separation-of-duties-four-eyes) | Separation of duties on approval: whether a reviewer may publish content they themselves supplied (**records by default; enforcement is opt-in**), the [plugin-name collision](#plugin-name-collisions) rule (**on by default**), and [automatic approval](#automatic-approval) (**off by default**). | No — all defaulted. |
 | [`skills-gateway.sync.*`](#upstream-sync) | Upstream sync: the polling sweep's schedule and batch, and the inbound webhook body bound. | No — all defaulted. |
 | [`skills-gateway.catalog.*`](#virtual-catalog) | The global virtual catalog and its reserved name. | No — all defaulted. |
+| [`skills-gateway.mcp.*`](#skills-over-mcp) | Serving approved skills over MCP. **Off by default.** | No — all defaulted. |
 | [`skills-gateway.tokens.*`](#access-tokens) | Access-token policy: the maximum lifetime creation accepts. | No — defaulted (unlimited). |
 | [`skills-gateway.roles.*`](#delegated-administration) | The administrators and claim mappings the gateway derives roles from. **Enforcement is always on.** | **Yes** — a deployment that names no administrator refuses to start. |
 | [`skills-gateway.estate.*`](#declarative-estate) | The declared estate: marketplaces, role grants, webhook subscribers, audit sinks, policy rules — reconciled at startup and on demand. **Empty by default.** | No — empty by default. |
@@ -37,7 +38,7 @@ the database instead:
 
 | Changed in the portal or the API, stored in the database | Changed only here, by whoever deploys the gateway |
 | --- | --- |
-| Marketplaces, with their sync mode, [automatic approval](../guides/approving-snapshots.md#automatic-approval) and administrator exemption; role grants; policy rules; waivers; webhook subscribers; audit sinks; access tokens; whether each vetter runs, the chain mode and the chain order | Everything on this page |
+| Marketplaces, with their sync mode, [automatic approval](../guides/approving-snapshots.md#automatic-approval) and administrator exemption; role grants; policy rules; waivers; webhook subscribers; audit sinks; access tokens; whether each vetter runs, the chain mode and the chain order; whether each marketplace is [served over MCP](#skills-over-mcp) | Everything on this page |
 
 A key and a row never decide the same thing, so for almost everything there is
 no precedence to work out. The three places where they meet:
@@ -1261,12 +1262,46 @@ skills-gateway:
 
 | Property | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `skills-gateway.mcp.enabled` | boolean | `false` | Serve approved skills over MCP (ADR 0026). Off means the MCP endpoints are absent; the settings API stays available. |
 | `skills-gateway.catalog.enabled` | boolean | `true` | Gates rebuild triggers, the API endpoints, and serving `/git/{name}`. A disabled catalog answers as not found, since it no longer tracks revocations. |
 | `skills-gateway.catalog.name` | string | `catalog` | Facade path segment; reserved at registration. |
 
 Composition, freshness, and provenance are described in
 [The virtual catalog](../guides/virtual-catalog.md).
+
+---
+
+## Skills over MCP
+
+Serves the skills of approved snapshots over the Model Context Protocol, beside
+the git facade ([ADR 0026 — Skills over MCP is a second read-only serving surface, and a load is the gateway's own observation](https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0026-skills-over-mcp-is-a-second-read-only-surface.md)).
+Java-side default; nothing appears in `application.yaml`. What it serves,
+how it authenticates and its ledger events are in
+[Skills over MCP](mcp-skills.md).
+
+```yaml
+skills-gateway:
+  mcp:
+    # The one deployment switch. Off means no /mcp, no /mcp/{marketplace}, no
+    # protected-resource metadata and no MCP capability: the paths answer as any
+    # unknown path does, whatever the per-marketplace settings say.
+    enabled: false
+```
+
+| Property | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `skills-gateway.mcp.enabled` | boolean | `false` | Serve approved skills over MCP. The settings API stays available while it is off, with `enabled: false` in its answers, so settings can be prepared first. |
+
+Whether each marketplace has its own endpoint and whether the global endpoint
+includes it are **not** configuration: they are runtime settings, changed in the
+[portal](portal.md#skills-over-mcp) or the
+[API](api/marketplaces.md#skills-over-mcp-settings), and declared, if you want
+them in version control, under the
+[estate keys](#declarative-estate)
+`skills-gateway.estate.marketplaces[].mcp.*` and `skills-gateway.estate.mcp.*`.
+Both settings are on unless something says otherwise. Identity-provider tokens on
+`/mcp` follow
+[`facade.idp-bearer`](#identity-provider-bearer-tokens-on-the-facade): there is
+no separate switch.
 
 ---
 
@@ -1530,10 +1565,10 @@ skills-gateway:
 | `skills-gateway.estate.marketplaces[].auto-approval.reason` | string | — | Required when `enabled` is `true`. A changed reason is re-applied. |
 | `skills-gateway.estate.marketplaces[].auto-approval.expires-at` | instant | — | Required when `enabled` is `true`, at most 90 days ahead when applied. A changed date is re-applied; that is how declared automatic approval is renewed. |
 | `skills-gateway.estate.marketplaces[].auto-approval.exemption` | — | — | Refused: an administrator exemption is a dated judgement by a named person, made through the API or the portal. Declaring one fails the entry. |
-| `skills-gateway.estate.marketplaces[].mcp.endpoint` | boolean | unset (not managed) | Whether the marketplace is served on its own MCP endpoint, applied as `config-reconciler` through the same path as `PUT /api/v1/marketplaces/{name}/mcp`. Unset never touches the stored setting; there is no clear. |
+| `skills-gateway.estate.marketplaces[].mcp.endpoint` | boolean | unset (not managed) | Whether the marketplace is served on its own MCP endpoint, applied as `config-reconciler` through the same path as `PUT /api/v1/marketplaces/{name}/mcp`. Unset never touches the stored setting; there is no clear, so removing an override is `clear` in the [bulk change](api/marketplaces.md#post-mcpsettingsbulk). A declared value is an override: it pins the marketplace even when it equals the global default. Needs no `skills-gateway.mcp.enabled`: settings are stored whether or not MCP is on. |
 | `skills-gateway.estate.marketplaces[].mcp.global` | boolean | unset (not managed) | Whether the marketplace is listed on the global MCP endpoint; same rules as `mcp.endpoint`. |
-| `skills-gateway.estate.mcp.endpoint` | boolean | unset (not managed) | The global default of the endpoint setting, applied once per reconciliation. |
-| `skills-gateway.estate.mcp.global` | boolean | unset (not managed) | The global default of the global setting, applied once per reconciliation. |
+| `skills-gateway.estate.mcp.endpoint` | boolean | unset (not managed) | The global default of the endpoint setting, applied once per reconciliation as `PUT /api/v1/mcp/settings` applies it. Marketplaces without an override resolve from it. |
+| `skills-gateway.estate.mcp.global` | boolean | unset (not managed) | The global default of the `global` setting (whether a marketplace is listed on `/mcp`); same rules as `estate.mcp.endpoint`. |
 | `skills-gateway.estate.grants` | list | `[]` | Each entry: `principal`, `role` (`admin`/`approver`/`auditor`), `marketplace` (required for approver, forbidden otherwise). |
 | `skills-gateway.estate.webhooks` | list | `[]` | Each entry: `name`, `url`, optional `events` (a list; omitted means every event), `secret`. |
 | `skills-gateway.estate.webhooks[].secret` | string | — | Operator-supplied, minimum 16 characters, write-only. A changed value rotates the stored secret idempotently. |

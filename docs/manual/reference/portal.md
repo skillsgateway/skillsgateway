@@ -16,6 +16,7 @@ A fixed sidebar, grouped:
 | Oversight | Audit log | [`/audit`](#audit-log) — **shown to auditors and administrators** |
 | Oversight | Adoption | [`/adoption`](#adoption) — **shown to auditors and administrators** |
 | Configuration | Vetting chain | [`/vetting`](#vetting-chain-governance) — **shown only to administrators** |
+| Configuration | Skills over MCP | [`/configuration/mcp`](#skills-over-mcp) — **shown only to administrators, and only while the gateway serves MCP** |
 | Configuration | System access tokens | [`/configuration/tokens`](#system-access-tokens) — **shown only to administrators** |
 | Configuration | Integrations → Webhooks | [`/integrations/webhooks`](#webhooks) — **shown to auditors and administrators** |
 | Configuration | Integrations → Audit sinks | [`/integrations/sinks`](#audit-sinks) — **shown to auditors and administrators** |
@@ -513,6 +514,27 @@ not one per hop — and **Discard changes** puts it back. While an arrangement i
 unsaved the drawing above shows the proposed order and the list says it is not
 saved yet.
 
+### Skills over MCP (marketplace)
+
+On **Settings**, beside the vetting chain. The card shows whether the gateway
+serves MCP, and:
+
+- the marketplace's **own endpoint** (`/mcp/{marketplace}`), with a copy button,
+  or a line saying MCP is off for the whole gateway;
+- the two settings, *Own endpoint* and *Listed on the global endpoint*, each with
+  its source badge (`this marketplace`, `global` or `default`). Switching one
+  writes the marketplace's own override, through
+  [`PUT /api/v1/marketplaces/{name}/mcp`](api/marketplaces.md#put-marketplacesnamemcp),
+  and **Use the defaults** removes it. **Administrators** change them; any other
+  session reads them;
+- a **client configuration snippet**, the `claude mcp add` command for the
+  endpoint, as the [wizard](#connect-a-client) composes it;
+- the skills **withheld** from MCP and why, from
+  [`GET /api/v1/marketplaces/{name}/mcp`](api/marketplaces.md#get-marketplacesnamemcp).
+  They are listed before MCP is turned on, so a reviewer sees what would not
+  arrive. Skills that would arrive *degraded* are the vetting findings called
+  [`mcp-degraded`](../concepts/vetting.md#skill-conformance).
+
 ### Remove marketplace (administrators)
 
 On **Settings**, last, and **shown only to a session holding the `admin`
@@ -768,6 +790,24 @@ and after a token is minted.
 A closing line says the facade serves only the approved snapshot, on `main`, and
 that each fetch it serves is recorded on the [audit ledger](#audit-log); a
 refused request (`401` or `404`) is not.
+
+### Connect a client over MCP
+
+Where the gateway serves MCP and the marketplace is on its own endpoint, the
+wizard offers **MCP** beside the git steps. It composes, from the address the
+browser is already on, the command
+
+```console
+$ claude mcp add --transport http acme https://skills.corp.example/mcp/acme \
+    --header "Authorization: Bearer <token>"
+```
+
+with the token from the wizard's own show-once step, never typed into the
+command by the portal. Beneath it the wizard says what the
+[guide](../guides/consuming-skills.md#4-point-your-agent-at-it) says: Claude Code
+asks to approve each skill version unless an administrator delivers an allow rule
+`Skill(mcp__<server>__*)` in managed settings, and headless and CI consumers stay
+on git.
 
 ### Vetting
 
@@ -1168,6 +1208,49 @@ with an error toast and an `alert`; it is never reported as a success.
 
 ---
 
+## Skills over MCP
+
+**Route:** `/configuration/mcp` · **Heading:** Skills over MCP
+
+**Administrator-only, and present only while the gateway serves MCP.** The
+sidebar offers the entry only to a session holding the `admin` role and only
+while [`GET /api/v1/mcp/settings`](api/marketplaces.md#get-mcpsettings) reports
+`enabled`; with
+[`skills-gateway.mcp.enabled`](configuration.md#skills-over-mcp) off there is
+nothing to configure here, and the page is not offered. A session without the
+role sees the stated refusal, as on the [vetting chain page](#vetting-chain-governance).
+The server refuses each read and write independently, which is what protects
+them.
+
+Where the [marketplace card](#skills-over-mcp-marketplace) governs one
+marketplace, this page governs the estate. It is fed by `GET /api/v1/mcp/settings`
+and writes through the [settings API](api/marketplaces.md#skills-over-mcp-settings).
+
+- **The global endpoint**, with a copy button, and how many marketplaces it lists.
+- **Defaults.** Two switches, *Own endpoint* and *Listed on the global endpoint*,
+  for **a marketplace with no setting of its own**. Changing one reaches every
+  marketplace without an override and none with one. To make MCP opt-in, switch
+  both off here and turn on the few marketplaces that should be served.
+- **Marketplaces.** One row per marketplace with both settings and a source badge
+  for each, `marketplace`, `global` or `default`, and the number of skills
+  withheld. **Use the defaults** clears the marketplace's overrides, as a bulk
+  `clear` of that one marketplace.
+- **Bulk edit.** The same flow as the [vetting chain's bulk edit](#bulk-edit):
+  select marketplaces individually or **All marketplaces**, choose one change
+  (*Set the endpoint*, *Set global inclusion* or *Clear overrides*), review a
+  confirmation that shows **Now** and **After** for every marketplace, apply, and
+  read the result per marketplace with the **correlation id** its ledger entries
+  carry. It calls [`POST /api/v1/mcp/settings/bulk`](api/marketplaces.md#post-mcpsettingsbulk),
+  and a `207` is rendered as a failure, never as a success.
+
+!!! warning "Clearing is not setting the default value"
+
+    An override that equals the default still pins the marketplace, so the next
+    change to the default passes it by. **Use the defaults** removes the override,
+    which is the only thing that puts the source back to `global` or `default`.
+
+---
+
 ## Audit log
 
 **Route:** `/audit` · **Heading:** Audit log
@@ -1285,6 +1368,17 @@ table under **Content not resolvable**, each with its holder count.
 
 Empty state: "No skills delivered yet. Presence appears once content is fetched
 through the facade."
+
+### Skill loads over MCP
+
+The [loads report](api/adoption.md#get-apiv1adoptionloads), driven by the same
+**Report window** as the fetch figures and shown beside presence. The card says
+what a load is before it shows one: the report's own `statement`, and its four
+caveats — a lower bound, possibly an over-count, retrieval and not adherence, and
+blind to git consumers. One row per skill: its name, its marketplace, its loads in
+the window and the last load. It names no identity, because the report holds none.
+
+Empty state: "No skills loaded over MCP in the last {n} days."
 
 ---
 
