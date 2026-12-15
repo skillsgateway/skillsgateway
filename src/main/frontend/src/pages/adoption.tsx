@@ -3,8 +3,10 @@ import { Store } from "lucide-react";
 import { useState } from "react";
 import {
   useAdoption,
+  useMcpLoads,
   usePresence,
   useStaleness,
+  type LoadsReport,
   type MarketplaceAdoption,
   type PresenceReport,
   type StaleIdentity,
@@ -244,17 +246,75 @@ export function PresenceTable({ report }: { report: PresenceReport }) {
 }
 
 /**
+ * Skill loads over MCP: per skill, how often the gateway served it to an MCP client in the window.
+ * The statement and the caveats come from the API and are printed as it sent them, on the card
+ * itself: the number is a lower bound of retrieval, and read alone it passes for usage.
+ *
+ * @Requirements GW_OBSERVABILITY_0010
+ */
+export function McpLoadsCard({ report, days }: { report: LoadsReport; days: number }) {
+  const skills = report.skills ?? [];
+  const caveats = report.caveats ?? [];
+  return (
+    <div className="space-y-3 rounded-lg border p-4">
+      <p className="text-sm text-muted-foreground">{report.statement}</p>
+      {skills.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No skill was loaded over MCP in the last {days} days.
+        </p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Skill</TableHead>
+              <TableHead>Marketplace</TableHead>
+              <TableHead>Loads (MCP)</TableHead>
+              <TableHead>Last load</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {skills.map((skill) => (
+              <TableRow key={`${skill.marketplace}/${skill.skill}`}>
+                <TableCell className="font-medium">
+                  <VisibleText text={skill.skill ?? ""} />
+                </TableCell>
+                <TableCell>{skill.marketplace}</TableCell>
+                <TableCell className="tabular-nums">{skill.loads}</TableCell>
+                <TableCell className="text-xs">
+                  <Timestamp value={skill.lastLoad} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {caveats.length > 0 ? (
+        <div role="note" className="rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
+          <p className="font-medium text-foreground">What a load is, and is not</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {caveats.map((caveat) => (
+              <li key={caveat}>{caveat}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * Adoption dashboard off the append-only fetch ledger: who fetched what, how much, over a
  * selectable window, and who is not on the served tip anymore. Read-only — the reports state
  * facts, and attribution is by identity as the ledger records it (there is no team concept).
  *
- * @Requirements GW_OBSERVABILITY_0001, GW_OBSERVABILITY_0002, GW_OBSERVABILITY_0004, GW_OBSERVABILITY_0006
+ * @Requirements GW_OBSERVABILITY_0001, GW_OBSERVABILITY_0002, GW_OBSERVABILITY_0004, GW_OBSERVABILITY_0006, GW_OBSERVABILITY_0010
  */
 function AdoptionReport() {
   const [days, setDays] = useState<number>(30);
   const adoption = useAdoption(days);
   const staleness = useStaleness();
   const presence = usePresence();
+  const loads = useMcpLoads(days);
   const entries = adoption.data ?? [];
   const stale = staleness.data ?? [];
   const totalFetches = entries.reduce((sum, entry) => sum + (entry.fetches ?? 0), 0);
@@ -341,6 +401,21 @@ function AdoptionReport() {
         ((presence.data.skills ?? []).length > 0 || (presence.data.unresolved ?? []).length > 0) ? (
           <PresenceTable report={presence.data} />
         ) : null}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Skill loads over MCP</h2>
+        <p className="text-sm text-muted-foreground">
+          Last {days} days. Presence comes from git fetches and says who has a skill. Loads come
+          from MCP reads the gateway served and say how often one was opened.
+        </p>
+        {loads.isLoading ? <p>Loading…</p> : null}
+        {loads.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {loads.error.message}
+          </p>
+        ) : null}
+        {loads.data ? <McpLoadsCard report={loads.data} days={days} /> : null}
       </section>
     </div>
   );

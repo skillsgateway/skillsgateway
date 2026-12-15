@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { components } from "@/api/types.gen";
 import {
   auditPage,
@@ -14,6 +14,7 @@ import {
   ledgerEntries,
   locatedVetting,
   marketplace,
+  marketplaceMcp,
   tooYoung,
 } from "@/test/msw-handlers";
 import { server } from "@/test/msw-server";
@@ -1012,4 +1013,66 @@ test("a_snapshot_arriving_mid_correction_withdraws_the_control", async () => {
   await user.click(within(dialog).getByRole("button", { name: "Save URL" }));
   expect(await screen.findByText(/can no longer change/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Edit URL…" })).not.toBeInTheDocument();
+});
+
+/**
+ * While the gateway serves MCP, the settings tab shows the marketplace's endpoint, both settings
+ * with their source and a client command; an administrator changes a setting and clears an own one.
+ *
+ * @SVCs SVC_GW_FACADE_0048
+ */
+test("the_settings_tab_shows_the_mcp_endpoint_settings_with_source_and_a_client_snippet", async () => {
+  const sent = vi.fn();
+  server.use(
+    http.get("/api/v1/marketplaces/:name/mcp", () => HttpResponse.json(marketplaceMcp)),
+    http.put("/api/v1/marketplaces/:name/mcp", async ({ request }) => {
+      sent(await request.json());
+      return HttpResponse.json(marketplaceMcp);
+    }),
+  );
+  const user = userEvent.setup();
+  renderPage("", "settings");
+
+  expect(await screen.findByTestId("marketplace-mcp-endpoint")).toHaveTextContent(
+    "https://skills.example.com/mcp/corp-marketplace",
+  );
+  expect(screen.getByTestId("marketplace-mcp-command")).toHaveTextContent(
+    'claude mcp add --transport http corp-marketplace https://skills.example.com/mcp/corp-marketplace --header "Authorization: Bearer <token>"',
+  );
+  expect(screen.getByText("From the global default.")).toBeInTheDocument();
+  expect(screen.getByText("Own setting.")).toBeInTheDocument();
+  expect(screen.getByText("2 skills are withheld from MCP")).toBeInTheDocument();
+  expect(screen.getByText("big-dataset: larger than 16 MiB")).toBeInTheDocument();
+
+  const own = screen.getByRole("group", { name: "Endpoint of its own" });
+  await user.click(within(own).getByRole("button", { name: "Off" }));
+  await waitFor(() => expect(sent).toHaveBeenCalledWith({ endpoint: false }));
+});
+
+test("a_marketplace_card_is_absent_while_the_gateway_does_not_serve_mcp", async () => {
+  renderPage("", "settings");
+  expect(await screen.findByText("Upstream")).toBeInTheDocument();
+  expect(screen.queryByText("Skills over MCP")).not.toBeInTheDocument();
+});
+
+/**
+ * @SVCs SVC_GW_FACADE_0048
+ */
+test("the_wizard_offers_mcp_only_where_the_marketplace_has_an_endpoint", async () => {
+  const user = userEvent.setup();
+  const off = renderPage("", "settings");
+  await user.click(await screen.findByRole("button", { name: "Connect a client" }));
+  await screen.findByTestId("wizard-add-command");
+  expect(screen.queryByTestId("wizard-mcp-command")).not.toBeInTheDocument();
+  off.unmount();
+
+  server.use(http.get("/api/v1/marketplaces/:name/mcp", () => HttpResponse.json(marketplaceMcp)));
+  renderPage("", "settings");
+  await user.click(await screen.findByRole("button", { name: "Connect a client" }));
+  expect(await screen.findByTestId("wizard-mcp-command")).toHaveTextContent(
+    'claude mcp add --transport http corp-marketplace https://skills.example.com/mcp/corp-marketplace --header "Authorization: Bearer <token>"',
+  );
+  expect(screen.getByTestId("wizard-mcp-note")).toHaveTextContent(
+    "Skill(mcp__corp-marketplace__*)",
+  );
 });

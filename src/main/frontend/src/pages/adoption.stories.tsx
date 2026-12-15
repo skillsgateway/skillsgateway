@@ -1,7 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { adoptionEntry, presenceReport, staleIdentities } from "@/test/msw-handlers";
-import { AdoptionMarketplaceCard, PresenceTable, StalenessTable } from "./adoption";
+import {
+  adoptionEntry,
+  loadsReport,
+  loadsReportEmpty,
+  presenceReport,
+  staleIdentities,
+} from "@/test/msw-handlers";
+import { AdoptionMarketplaceCard, McpLoadsCard, PresenceTable, StalenessTable } from "./adoption";
 
 const meta = {
   title: "Adoption/AdoptionMarketplaceCard",
@@ -69,5 +75,27 @@ export const PresenceAllResolved: StoryObj<typeof PresenceTable> = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByText("Content not resolvable")).not.toBeInTheDocument();
+  },
+};
+
+/** Loads per skill, with the statement and the four caveats the API sent printed on the card. */
+export const McpLoads: StoryObj<typeof McpLoadsCard> = {
+  render: () => <McpLoadsCard report={loadsReport} days={30} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("columnheader", { name: "Loads (MCP)" })).toBeVisible();
+    await expect(canvas.getByText("api-review")).toBeVisible();
+    await expect(canvas.getByText("What a load is, and is not")).toBeVisible();
+    await expect(within(canvas.getByRole("note")).getAllByRole("listitem")).toHaveLength(4);
+  },
+};
+
+/** A window in which nothing was loaded: said in words, with the caveats still on the card. */
+export const McpLoadsEmpty: StoryObj<typeof McpLoadsCard> = {
+  render: () => <McpLoadsCard report={loadsReportEmpty} days={7} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/No skill was loaded over MCP in the last 7 days/)).toBeVisible();
+    await expect(canvas.getByRole("note")).toBeVisible();
   },
 };

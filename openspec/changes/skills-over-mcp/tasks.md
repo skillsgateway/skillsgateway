@@ -74,14 +74,14 @@ test is shown failing before the code that makes it pass.
 
 ## 5. Portal (GW_FACADE_0042, GW_OBSERVABILITY_0010)
 
-- [ ] 5.1 Hooks in `queries.ts`, MSW fixtures and handlers
-- [ ] 5.2 Generalise the vetting bulk-edit primitives for reuse; vetting
+- [x] 5.1 Hooks in `queries.ts`, MSW fixtures and handlers
+- [x] 5.2 Generalise the vetting bulk-edit primitives for reuse; vetting
       stories and tests stay green
-- [ ] 5.3 `/configuration/mcp` page, nav entry gated on admin and `enabled`;
+- [x] 5.3 `/configuration/mcp` page, nav entry gated on admin and `enabled`;
       route literal in `routes.tsx`
-- [ ] 5.4 `McpSettingsCard` on the marketplace settings tab
-- [ ] 5.5 MCP option in `SetupWizard`
-- [ ] 5.6 Loads card on the adoption page with the API's caveats
+- [x] 5.4 `McpSettingsCard` on the marketplace settings tab
+- [x] 5.5 MCP option in `SetupWizard`
+- [x] 5.6 Loads card on the adoption page with the API's caveats
 - [ ] 5.7 Stories, unit tests carrying `@SVCs SVC_GW_FACADE_0048` /
       `SVC_GW_OBSERVABILITY_0011`, visual baselines, an e2e step where the
       harness can enable MCP

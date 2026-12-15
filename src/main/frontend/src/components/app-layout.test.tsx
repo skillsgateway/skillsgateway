@@ -5,6 +5,7 @@ import { ThemeProvider } from "next-themes";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 import { http, HttpResponse } from "msw";
+import { mcpSettings } from "@/test/msw-handlers";
 import { server } from "@/test/msw-server";
 import { AppLayout, UserMenuView } from "./app-layout";
 
@@ -370,4 +371,35 @@ test("security_is_in_the_user_menu_for_every_session_and_the_sidebar_has_no_pers
   await openMenu(user);
   expect(await screen.findByRole("menuitem", { name: "Security" })).toBeInTheDocument();
   expect(screen.queryByRole("menuitem", { name: "Your tokens" })).not.toBeInTheDocument();
+});
+
+test("the_mcp_entry_is_offered_to_an_administrator_only_while_the_gateway_serves_mcp", async () => {
+  const signedInAs = (role: string) =>
+    server.use(
+      http.get("/api/v1/me", () =>
+        HttpResponse.json({ username: "alice", roles: [{ role, source: "config" }], claimsTruncated: false }),
+      ),
+    );
+
+  signedInAs("admin");
+  const off = renderLayout("/");
+  const main = await screen.findByRole("navigation", { name: "Main" });
+  await within(main).findByRole("link", { name: "Vetting chain" });
+  expect(within(main).queryByRole("link", { name: "Skills over MCP" })).not.toBeInTheDocument();
+  off.unmount();
+
+  server.use(http.get("/api/v1/mcp/settings", () => HttpResponse.json(mcpSettings)));
+  const on = renderLayout("/");
+  expect(
+    await within(await screen.findByRole("navigation", { name: "Main" })).findByRole("link", {
+      name: "Skills over MCP",
+    }),
+  ).toHaveAttribute("href", "/configuration/mcp");
+  on.unmount();
+
+  signedInAs("auditor");
+  renderLayout("/");
+  const auditorNav = await screen.findByRole("navigation", { name: "Main" });
+  await within(auditorNav).findByRole("link", { name: "Adoption" });
+  expect(within(auditorNav).queryByRole("link", { name: "Skills over MCP" })).not.toBeInTheDocument();
 });

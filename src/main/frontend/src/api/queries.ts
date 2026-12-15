@@ -34,6 +34,15 @@ export type ChainSettingsList = components["schemas"]["ChainSettings"];
 export type BulkChainChange = components["schemas"]["BulkChainChange"];
 export type BulkChainResult = components["schemas"]["BulkChainResult"];
 export type BulkChainOutcome = components["schemas"]["Outcome"];
+export type McpSettings = components["schemas"]["McpSettingsView"];
+export type McpSettingsRequest = components["schemas"]["McpSettingsRequest"];
+export type McpBulkChange = components["schemas"]["McpBulkChange"];
+export type MarketplaceMcp = components["schemas"]["MarketplaceMcpView"];
+export type McpMarketplaceRow = components["schemas"]["MarketplaceRow"];
+export type McpResolution = components["schemas"]["Resolution"];
+export type McpWithheldSkill = components["schemas"]["McpWithheldSkill"];
+export type LoadsReport = components["schemas"]["LoadsReport"];
+export type SkillLoads = components["schemas"]["SkillLoads"];
 export type Waiver = components["schemas"]["WaiverView"];
 export type WaiverSuppression = components["schemas"]["Suppression"];
 export type UncoveredFinding = components["schemas"]["UncoveredFinding"];
@@ -479,6 +488,99 @@ export function useBulkChainSettings() {
         body: JSON.stringify(request),
       }),
     onSuccess: () => invalidateChain(queryClient),
+  });
+}
+
+/**
+ * The estate-wide Skills over MCP settings: whether the gateway serves MCP, the global endpoint,
+ * the defaults and each marketplace's two settings. Admin-only; `enabled` decides whether the page
+ * is offered at all.
+ *
+ * @Requirements GW_FACADE_0042
+ */
+export function useMcpSettings(enabled = true) {
+  return useQuery({
+    queryKey: ["mcp-settings"],
+    queryFn: () => api<McpSettings>("/api/v1/mcp/settings"),
+    enabled,
+  });
+}
+
+function invalidateMcp(queryClient: ReturnType<typeof useQueryClient>) {
+  // Every change writes a ledger row, so a loaded audit page is stale as well.
+  for (const key of ["mcp-settings", "marketplace-mcp", "audit"]) {
+    void queryClient.invalidateQueries({ queryKey: [key] });
+  }
+}
+
+/**
+ * Change the global MCP defaults. Admin-only.
+ *
+ * @Requirements GW_FACADE_0042
+ */
+export function useSetMcpDefaults() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: McpSettingsRequest) =>
+      api<McpSettings>("/api/v1/mcp/settings", { method: "PUT", body: JSON.stringify(request) }),
+    onSuccess: () => invalidateMcp(queryClient),
+  });
+}
+
+/**
+ * One MCP change applied to several marketplaces, and the only way to clear a marketplace's own
+ * setting. Like the vetting bulk change, the answer is read whole: a 207 carries `results`.
+ *
+ * @Requirements GW_FACADE_0042
+ */
+export function useBulkMcpSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: McpBulkChange) =>
+      api<BulkChainResult>("/api/v1/mcp/settings/bulk", {
+        method: "POST",
+        body: JSON.stringify(request),
+      }),
+    onSuccess: () => invalidateMcp(queryClient),
+  });
+}
+
+/**
+ * One marketplace's MCP endpoint, its two settings with where they come from, and the skills
+ * withheld from MCP. Readable by every portal role.
+ *
+ * @Requirements GW_FACADE_0042
+ */
+export function useMarketplaceMcp(name: string) {
+  return useQuery({
+    queryKey: ["marketplace-mcp", name],
+    queryFn: () => api<MarketplaceMcp>(`/api/v1/marketplaces/${encodeURIComponent(name)}/mcp`),
+  });
+}
+
+/** Change one marketplace's MCP settings. Admin-only. */
+export function useSetMarketplaceMcp(name: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: McpSettingsRequest) =>
+      api<MarketplaceMcp>(`/api/v1/marketplaces/${encodeURIComponent(name)}/mcp`, {
+        method: "PUT",
+        body: JSON.stringify(request),
+      }),
+    onSuccess: () => invalidateMcp(queryClient),
+  });
+}
+
+/**
+ * Skill loads over MCP in a window, with the caveats the API attaches to the figure. The window is
+ * part of the key so switching it refetches.
+ *
+ * @Requirements GW_OBSERVABILITY_0010
+ */
+export function useMcpLoads(days: number) {
+  return useQuery({
+    queryKey: ["adoption-loads", days],
+    queryFn: () => api<LoadsReport>(`/api/v1/adoption/loads?days=${days}`),
   });
 }
 

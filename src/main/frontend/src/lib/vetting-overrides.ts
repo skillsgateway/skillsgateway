@@ -17,6 +17,7 @@ import type {
   MarketplaceView,
   VetterToggle,
 } from "@/api/queries";
+import { marketplaceCount, type Change } from "@/lib/bulk-change";
 
 /** One vetter a marketplace overrides, and what it overrode it to. */
 export interface VetterOverride {
@@ -111,12 +112,7 @@ export function overrideSummary(row: MarketplaceOverride): string[] {
   return parts;
 }
 
-/** What a bulk action would do to one marketplace, said as before → after. */
-export interface Change {
-  marketplace: string;
-  before: string;
-  after: string;
-}
+export type { Change };
 
 /**
  * The before/after a confirm step shows, stated in terms of the marketplace's **own** setting —
@@ -179,7 +175,7 @@ export type BulkAction =
 
 /** The action as one sentence, for the confirm step's heading and the ledger-facing summary. */
 export function actionSentence(action: BulkAction, count: number): string {
-  const scope = `${count} ${count === 1 ? "marketplace" : "marketplaces"}`;
+  const scope = marketplaceCount(count);
   switch (action.kind) {
     case "set-mode":
       return action.mode === "stop-after-fail"
