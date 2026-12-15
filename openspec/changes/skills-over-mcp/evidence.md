@@ -2,23 +2,25 @@
 
 Implements issue #1061 under ADR 0026, in one PR.
 
-**Commit under test:** `31cc8413fac7f74d2db9cd68029f2cec23177ff0`, the last
-commit that changes code or tests. Later commits change only this file,
-`tasks.md`, and the archive move.
+**Commit under test:** `8525db03`, the last commit that changes code or tests.
+It restructures the MCP bearer filter for CodeQL; see the section on that
+below. Later commits change only documentation, this file, `tasks.md`, and the
+archive move with its spec sync. `mkdocs build --strict` and `openspec
+validate --all --strict` were rerun after them.
 
 ## Gates, one fresh run after the last code edit
 
 | Gate | Result |
 | --- | --- |
-| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1446, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 369 tests pass. Jar `skills-gateway-server-0.11.0-46-SNAPSHOT.jar` packaged |
-| `pnpm test:stories` | 32 files, 168 tests pass (third run, see below) |
+| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1446, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 369 tests pass. Jar `skills-gateway-server-0.11.0-49-SNAPSHOT.jar` packaged |
+| `pnpm test:stories` | 32 files, 168 tests pass |
 | `pnpm test:visual` | 32 files, 168 tests pass. 52 new baselines for the 13 new stories; no existing baseline changed |
-| `pnpm e2e` | 35 passed (2.8m), including `an_admin_takes_a_marketplace_out_of_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
+| `pnpm e2e` | 35 passed (3.1m), including `an_admin_takes_a_marketplace_out_of_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
 | `reqstool status local -p docs/reqstool` (after the runs above) | 435 requirements; 1496 passed, 0 failed, 0 skipped; 0 SVCs missing tests, 0 missing MVRs; exit 0 |
 | `openspec validate --all --strict` | 30 passed, 0 failed |
 | `mkdocs build --strict` | exit 0, no warnings |
 
-**Story tests ran three times, and the third run is the one recorded.** Two
+**An earlier gate pass, at `31cc8413`, needed three story-test runs.** Two
 runs failed before any assertion did:
 
 - The first stopped on a browser-harness error ("Cannot connect to the
@@ -28,7 +30,8 @@ runs failed before any assertion did:
   dynamically imported module") in eight unchanged story files while Vite
   re-optimised dependencies. 109 of 109 tests that ran had passed.
 
-The third run, with dependencies already optimised, passed whole.
+The third run, with dependencies already optimised, passed whole. The pass
+recorded above passed on its first run.
 
 **The first `clean verify` failed one existing test.**
 `HostedRemovalMigrationTests.a_fresh_database_and_an_upgraded_one_have_the_same_schema`,
@@ -37,6 +40,27 @@ for SVC_GW_AUTH_0110, migrated its "fresh" schema to the hard-coded then-latest
 carries `V4__mcp_settings.sql`. The fix compares at `latest`, so the test also
 covers upgrading from V1 and from V2 through V4. That makes it stronger, not
 weaker. The fix is `31cc8413`, and the run recorded above came after it.
+
+## CodeQL on the pull request
+
+CodeQL raised two alerts on the new code.
+
+- **`java/user-controlled-bypass`** (#22). In `McpBearerAuthenticationFilter`,
+  a ternary decided from the request's own header whether `authenticate` ran.
+  Skipping it left the request unauthenticated, and the chain then answered
+  401, so nothing was bypassed. `8525db03` gives the filter the facade bearer
+  filter's shape instead: return early when there is no credential, and
+  authenticate every credential presented. Behaviour is unchanged. The MCP
+  suites and the full gate pass above ran after it.
+- **`java/spring-disabled-csrf-protection`** (#21), on the `/mcp` chain. It is
+  the same false positive as alerts #4, #5, #9 and #12 on the other stateless
+  chains:
+  - the chain creates and honours no session or cookie;
+  - the credential comes only from the `Authorization` header;
+  - the gateway has no CORS configuration, so a cross-site page cannot send
+    that header.
+
+  Dismissing the alert is left to the owner.
 
 ## Changes to existing tests
 
