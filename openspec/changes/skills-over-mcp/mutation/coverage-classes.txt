@@ -1,0 +1,16 @@
+# Classes the MCP trust boundary added; each must reach the floor in coverage.sh.
+dev.skillsgateway.server.auth.McpBearerAuthenticationFilter
+dev.skillsgateway.server.auth.McpSecurityConfiguration
+dev.skillsgateway.server.mcp.McpAccess
+dev.skillsgateway.server.mcp.McpCursor
+dev.skillsgateway.server.mcp.McpFrontServlet
+dev.skillsgateway.server.mcp.McpParams
+dev.skillsgateway.server.mcp.McpProtectedResourceController
+dev.skillsgateway.server.mcp.McpRoute
+dev.skillsgateway.server.mcp.McpServerConfiguration
+dev.skillsgateway.server.mcp.McpSkillIndex
+dev.skillsgateway.server.mcp.McpSkillIndexes
+dev.skillsgateway.server.mcp.McpSkillReader
+dev.skillsgateway.server.mcp.McpUris
+dev.skillsgateway.server.mcp.SkillResourcesFeature
+dev.skillsgateway.server.mcp.SkillsFeature

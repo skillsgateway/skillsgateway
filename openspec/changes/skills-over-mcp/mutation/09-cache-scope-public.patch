@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillsSchema.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillsSchema.java
+index 95ebc14b..d75f92dc 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillsSchema.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillsSchema.java
+@@ -24,7 +24,7 @@ final class McpSkillsSchema {
+     /** The cache hints every result carries: a minute, for this credential only. A constant, not a setting. */
+     static final long TTL_MS = 60_000L;
+ 
+-    static final McpSchema.CacheScope CACHE_SCOPE = McpSchema.CacheScope.PRIVATE;
++    static final McpSchema.CacheScope CACHE_SCOPE = McpSchema.CacheScope.PUBLIC;
+ 
+     private McpSkillsSchema() {}
+ 

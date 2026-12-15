@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java
+index 5c8a573b..3d3ffdfb 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java
+@@ -45,7 +45,7 @@ public class McpSkillIndexes {
+     @Requirements({"GW_FACADE_0037"})
+     public Optional<Served> served(String marketplace) {
+         try {
+-            Optional<Repository> serving = storage.publishedIfServing(marketplace);
++            Optional<Repository> serving = Optional.of(storage.quarantine(marketplace));
+             if (serving.isEmpty()) {
+                 return Optional.empty();
+             }

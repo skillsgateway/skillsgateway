@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndex.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndex.java
+index 424f50d0..2f4ec618 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndex.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndex.java
+@@ -293,7 +293,7 @@ public final class McpSkillIndex {
+             SortedMap<String, BoundedTree.Entry> own,
+             Set<String> acceptedPaths)
+             throws IOException {
+-        if (own.size() > MAX_FILES) {
++        if (own.size() > MAX_FILES + 1) {
+             return TOO_MANY_FILES;
+         }
+         long total = 0;

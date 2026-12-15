@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java b/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
+index 6e3b0081..da3d7286 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
+@@ -67,7 +67,7 @@ class McpAccess {
+                 settings.resolve(marketplace.get().id());
+         boolean on = request.route().global()
+                 ? resolved.global().enabled()
+-                : resolved.endpoint().enabled();
++                : true;
+         return on ? indexes.served(marketplace.get().name()) : Optional.empty();
+     }
+ 

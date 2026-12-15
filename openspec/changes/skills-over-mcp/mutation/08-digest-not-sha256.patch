@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndex.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndex.java
+index 424f50d0..e5441772 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndex.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndex.java
+@@ -335,7 +335,7 @@ public final class McpSkillIndex {
+         try {
+             return "sha256:"
+                     + HexFormat.of()
+-                            .formatHex(MessageDigest.getInstance("SHA-256").digest(content));
++                            .formatHex(MessageDigest.getInstance("SHA-512").digest(content));
+         } catch (NoSuchAlgorithmException e) {
+             throw new IllegalStateException("SHA-256 is a required JDK algorithm", e);
+         }

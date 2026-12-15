@@ -12,6 +12,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 /**
  * With MCP off, the default, the MCP paths are not there at all (GW_FACADE_0037 — Skills over MCP
@@ -46,9 +53,12 @@ class McpDisabledTests {
     @Autowired
     private FetchLogRepository fetchLogRepository;
 
+    @Autowired
+    private WebApplicationContext webApplicationContext;
+
     @Test
     @SVCs({"SVC_GW_FACADE_0040"})
-    void with_mcp_disabled_the_mcp_path_answers_as_unknown_and_nothing_is_advertised() {
+    void with_mcp_disabled_the_mcp_path_answers_as_unknown_and_nothing_is_advertised() throws Exception {
         McpTestClient client = new McpTestClient(port);
         String name = "mcpoff" + Long.toString(System.nanoTime(), 36);
         marketplaceRepository.register(name, "https://git.example.invalid/" + name + ".git", null, null);
@@ -76,6 +86,28 @@ class McpDisabledTests {
             assertSameAsUnknown(metadata, unknown, route, route.replace("/mcp", "/mcq"));
         }
 
+        // A signed-in portal user is past the web chain, so only the endpoint's own absence answers as unknown.
+        MockMvc portal = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(SecurityMockMvcConfigurers.springSecurity())
+                .build();
+        for (String route : List.of("/mcp", "/mcp/" + name)) {
+            String path = "/.well-known/oauth-protected-resource" + route;
+            String unknownPath = path.replace("/mcp", "/mcq");
+            MockHttpServletResponse metadata = portal.perform(
+                            MockMvcRequestBuilders.get(path).with(SecurityMockMvcRequestPostProcessors.oidcLogin()))
+                    .andReturn()
+                    .getResponse();
+            MockHttpServletResponse unknown = portal.perform(MockMvcRequestBuilders.get(unknownPath)
+                            .with(SecurityMockMvcRequestPostProcessors.oidcLogin()))
+                    .andReturn()
+                    .getResponse();
+            assertThat(metadata.getStatus()).as("a session reading %s", path).isEqualTo(unknown.getStatus());
+            assertThat(normalise(metadata.getContentAsString(), path))
+                    .as("a session reading %s", path)
+                    .isEqualTo(normalise(unknown.getContentAsString(), unknownPath))
+                    .doesNotContain("bearer_methods_supported");
+        }
+
         assertThat(fetchLogRepository.list())
                 .as("the ledger records no MCP entry")
                 .noneMatch(entry -> String.valueOf(entry.get("event")).startsWith("mcp-"));
@@ -99,6 +131,8 @@ class McpDisabledTests {
 
     /** The error page names the requested path and the time; neither is the answer's shape. */
     private static String normalise(String body, String path) {
-        return body.replace(path, "<path>").replaceAll("\"timestamp\":\"[^\"]*\"", "\"timestamp\":\"<t>\"");
+        return body.replace(path, "<path>")
+                .replace(path.substring(1), "<path>")
+                .replaceAll("\"timestamp\":\"[^\"]*\"", "\"timestamp\":\"<t>\"");
     }
 }

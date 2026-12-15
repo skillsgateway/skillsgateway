@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java b/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
+index 6e3b0081..a69c0c69 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
+@@ -82,7 +82,7 @@ class McpAccess {
+             return false;
+         }
+         if (authentication.getDetails() instanceof AccessToken token) {
+-            return token.permitsMarketplace(marketplace);
++            return true;
+         }
+         return authentication instanceof IdpBearerAuthentication;
+     }

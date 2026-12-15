@@ -1,0 +1,54 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java
+index 5c8a573b..1a715da5 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java
+@@ -96,6 +96,19 @@ public class McpSkillIndexes {
+         }
+     }
+ 
++    public Optional<McpSkillIndex.SkillFile> lookup(String marketplace, String sha, String path) {
++        try (Repository repository = storage.published(marketplace);
++                org.eclipse.jgit.revwalk.RevWalk walk = new org.eclipse.jgit.revwalk.RevWalk(repository);
++                org.eclipse.jgit.treewalk.TreeWalk tree = org.eclipse.jgit.treewalk.TreeWalk.forPath(
++                        repository, path, walk.parseCommit(ObjectId.fromString(sha)).getTree())) {
++            return tree == null
++                    ? Optional.empty()
++                    : Optional.of(new McpSkillIndex.SkillFile(path, tree.getObjectId(0), 0, null));
++        } catch (IOException e) {
++            throw new UncheckedIOException(e);
++        }
++    }
++
+     /** The skills of a marketplace's served commit that MCP withholds, and why (GW_FACADE_0041). */
+     @Requirements({"GW_FACADE_0041"})
+     public List<McpWithheldSkill> withheld(String marketplace) {
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java
+index 63e59711..b433613d 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java
+@@ -121,7 +121,11 @@ class McpSkillReader {
+         Target target = locate(request, uri).orElseThrow(() -> unknownResource(uri));
+         McpSkillIndex.SkillFile file = target.skill().files().get(target.relative());
+         if (file == null) {
+-            throw unknownResource(uri);
++            String directory = target.skill().files().get(McpSkillIndex.SKILL_MD).repositoryPath();
++            directory = directory.substring(0, directory.length() - McpSkillIndex.SKILL_MD.length() - 1);
++            String path = java.nio.file.Path.of(directory).resolve(target.relative()).normalize().toString();
++            file = indexes.lookup(target.served().marketplace(), target.served().sha(), path)
++                    .orElseThrow(() -> unknownResource(uri));
+         }
+         byte[] content = indexes.read(target.served().marketplace(), file).orElseThrow(() -> unknownResource(uri));
+         boolean load = target.relative().equals(McpSkillIndex.SKILL_MD);
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpUris.java b/src/main/java/dev/skillsgateway/server/mcp/McpUris.java
+index 1e3a4674..70015712 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpUris.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpUris.java
+@@ -37,7 +37,7 @@ final class McpUris {
+         }
+         List<String> segments = List.of(path.split("/", -1));
+         for (String segment : segments) {
+-            if (segment.isEmpty() || segment.equals(".") || segment.equals("..")) {
++            if (segment.isEmpty()) {
+                 return Optional.empty();
+             }
+         }
