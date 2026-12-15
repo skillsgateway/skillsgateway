@@ -72,6 +72,12 @@ test is shown failing before the code that makes it pass.
       (design 15) — `@Requirements GW_VETTING_0073`; SVC_GW_VETTING_0081
 - [x] 4.3 Regenerate `openapi.json` and `types.gen.ts`
 
+- [x] 4.4 The ledger trim admits the five MCP read events, so MCP reads are kept
+      only as long as git reads (ADR 0026, Decision 2). GW_RETENTION_0009 is
+      revised and SVC_GW_RETENTION_0013 added; the test was shown failing
+      without the change. This was added after review found that the reads were
+      never trimmed.
+
 ## 5. Portal (GW_FACADE_0042, GW_OBSERVABILITY_0010)
 
 - [x] 5.1 Hooks in `queries.ts`, MSW fixtures and handlers

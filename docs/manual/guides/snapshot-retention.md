@@ -207,9 +207,11 @@ skills-gateway:
 Unset, zero or negative switches the trim off rather than making every entry
 instantly eligible: the mis-typed value must not be the one that deletes.
 
-**Administrative entries are never trimmed.** Only the two facade read events
-(`info-refs`, `upload-pack`) are eligible; approvals, rejections, revocations,
-registrations, token and sink lifecycle — the compliance-bearing half, and the
+**Administrative entries are never trimmed.** Only read events are eligible: the
+two facade reads (`info-refs`, `upload-pack`) and the five
+[MCP reads](../reference/mcp-skills.md) (`mcp-list`, `mcp-get`, `mcp-load`,
+`mcp-read`, `mcp-directory`). Approvals, rejections, revocations,
+registrations, MCP settings changes, token and sink lifecycle — the compliance-bearing half, and the
 low-volume one — survive every pass whatever their age. The admitted set is a
 closed allowlist, so a ledger event added to the gateway later is not trimmable
 until somebody deliberately admits it.

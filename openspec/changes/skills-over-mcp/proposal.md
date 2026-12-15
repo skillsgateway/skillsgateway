@@ -71,6 +71,9 @@ own observation, reported without identity).
 - `snapshot-vetting`: gains the `mcp-degraded` finding.
 - `admin-portal`: gains the Skills over MCP page, marketplace card and wizard
   option.
+- `snapshot-retention`: the ledger trim admits MCP read entries beside the
+  facade reads (GW_RETENTION_0009 — *Audit ledger read entries are trimmed only
+  behind every sink's export position*, revised; SVC_GW_RETENTION_0013).
 
 ## Requirement ids
 

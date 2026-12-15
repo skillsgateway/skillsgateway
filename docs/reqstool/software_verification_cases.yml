@@ -5381,3 +5381,13 @@ cases:
       WHEN the snapshot is vetted
       THEN each of the first three has an mcp-degraded finding naming what will not arrive, the plain skill has none, and the findings do not change the snapshot's verdict from what it is without them
     revision: "0.6.0"
+
+  - id: SVC_GW_RETENTION_0013
+    requirement_ids: ["GW_RETENTION_0009", "GW_RETENTION_0010"]
+    title: MCP read entries are trimmed like facade reads, and admitting them admits nothing else
+    verification: automated-test
+    description: |
+      GIVEN MCP listing, retrieval, load, file-read and directory-listing entries and MCP settings changes, all older than the configured maximum age and below every enabled sink's export position, and an MCP read entry above that position
+      WHEN the compaction pass trims the ledger
+      THEN every MCP read entry at or below the position is removed, the one above it survives, and every MCP settings entry survives
+    revision: "0.6.0"

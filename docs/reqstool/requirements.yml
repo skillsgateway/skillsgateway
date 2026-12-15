@@ -1702,12 +1702,12 @@ requirements:
   - id: GW_RETENTION_0009
     title: Audit ledger read entries are trimmed only behind every sink's export position
     significance: shall
-    description: "The system shall, while retention is enabled and a ledger maximum age is configured, remove during its scheduled hard-delete compaction pass those append-only audit ledger entries that record a facade read — a ref advertisement or a pack send — whose timestamp is older than that maximum age and whose ledger position is at or below the lowest export position held by any enabled audit export sink; shall remove nothing while no enabled sink exists or no maximum age is configured; shall bound each pass by a fixed work budget and resume on the next pass rather than exceed it; and shall report per pass how many entries it removed and which sink holds the position that bounded it."
+    description: "The system shall, while retention is enabled and a ledger maximum age is configured, remove during its scheduled hard-delete compaction pass those append-only audit ledger entries that record a read the gateway served — a facade ref advertisement or pack send, or an MCP skill listing, skill retrieval, file read or directory listing — whose timestamp is older than that maximum age and whose ledger position is at or below the lowest export position held by any enabled audit export sink; shall remove nothing while no enabled sink exists or no maximum age is configured; shall bound each pass by a fixed work budget and resume on the next pass rather than exceed it; and shall report per pass how many entries it removed and which sink holds the position that bounded it."
     rationale: "Nothing else bounds the one table that grows with every client poll, and an operator under a retention obligation has no mechanism at all today. The export position required by GW_AUDIT_0004 is the only evidence the gateway has that some other system now holds an entry, so trimming behind it is the one deletion that destroys no record; a deployment that exports nothing is deliberately left unbounded rather than silently stripped of its only copy of the evidence, which makes registering a destination the stated price of bounding the table rather than a surprise. The work budget exists because the pass shares a lease with compaction and must not hold it indefinitely on the first run against a table years deep."
     references:
       requirement_ids: ["GW_AUDIT_0004"]
     categories: ["security", "reliability"]
-    revision: 0.1.0
+    revision: 0.6.0
 
   - id: GW_RETENTION_0010
     title: Administrative ledger entries are never trimmed

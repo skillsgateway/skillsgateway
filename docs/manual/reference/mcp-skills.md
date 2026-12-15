@@ -239,7 +239,11 @@ The number is a **lower bound** (clients cache what they loaded), can
 measures **retrieval, not adherence**, and **does not see git consumers**.
 Who loaded a skill is answerable from the ledger only. The
 [ledger trim](../guides/snapshot-retention.md#7-bound-the-audit-ledger) removes
-only `info-refs` and `upload-pack` entries, so MCP entries are not trimmed.
+MCP read entries under the same rules as git reads, once they are older than the
+configured maximum age and every enabled audit sink has exported them
+(GW_RETENTION_0009 — *Audit ledger read entries are trimmed only behind every
+sink's export position*). MCP settings changes are administrative entries and are
+never trimmed.
 
 ## Git facade or MCP
 

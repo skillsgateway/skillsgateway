@@ -489,8 +489,9 @@ public class FetchLogRepository {
      *
      * <p>An <b>allowlist</b>, not a denylist, and the asymmetry is the whole reason: a ledger event
      * kind added later and forgotten here grows the table, while one forgotten from a denylist
-     * deletes evidence. These two are the facade reads — the rows that exist in their millions
-     * because every client poll writes one — and everything else in this table is the
+     * deletes evidence. These are the reads the gateway served, over git and over MCP (ADR 0026) —
+     * the rows that exist in their millions because every client poll writes one — and everything
+     * else in this table, MCP settings changes included, is the
      * administrative and publication record, which is the compliance-bearing half and also the
      * small one, so exempting all of it costs nothing.
      *
@@ -498,7 +499,8 @@ public class FetchLogRepository {
      * the client address on a facade entry and the literal {@code admin} only on an administrative
      * one, so it is an IP most of the time and cannot carry this decision.
      */
-    public static final Set<String> TRIMMABLE_EVENTS = Set.of("info-refs", "upload-pack");
+    public static final Set<String> TRIMMABLE_EVENTS =
+            Set.of("info-refs", "upload-pack", "mcp-list", "mcp-get", "mcp-load", "mcp-read", "mcp-directory");
 
     /**
      * Rows in the ledger, from the planner's estimate rather than a count (GW_OBSERVABILITY_0003).

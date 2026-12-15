@@ -200,6 +200,37 @@ class LedgerTrimTests extends AbstractGatewayTest {
         }
     }
 
+    /** MCP reads were admitted to the allowlist deliberately (ADR 0026); MCP settings changes were not. */
+    @Test
+    @SVCs({"SVC_GW_RETENTION_0013"})
+    void mcp_reads_are_trimmed_like_facade_reads_and_mcp_settings_changes_are_not() {
+        List<Long> reads = List.of(
+                oldRead("mcp-list"),
+                oldRead("mcp-get"),
+                oldRead("mcp-load"),
+                oldRead("mcp-read"),
+                oldRead("mcp-directory"));
+        List<Long> settings = List.of(
+                oldRead("mcp-endpoint-enabled"),
+                oldRead("mcp-endpoint-disabled"),
+                oldRead("mcp-global-included"),
+                oldRead("mcp-global-excluded"),
+                oldRead("mcp-setting-cleared"));
+        long watermark = reads.getLast();
+        long beyond = oldRead("mcp-load");
+
+        sink("takes-the-reads", watermark, true);
+        retentionService.trimLedger(RetentionService.POLICY_ACTOR);
+
+        for (long id : reads) {
+            assertThat(survives(id)).as("MCP read %d", id).isFalse();
+        }
+        assertThat(survives(beyond)).as("past the export position").isTrue();
+        for (long id : settings) {
+            assertThat(survives(id)).as("MCP settings entry %d", id).isTrue();
+        }
+    }
+
     /**
      * What an identity holds is its latest pack send, so that one row outlives the trim however
      * old it is; everything older, and every row naming no identity or commit, is still taken.
