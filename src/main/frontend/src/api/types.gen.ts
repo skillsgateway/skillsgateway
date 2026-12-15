@@ -409,7 +409,7 @@ export interface paths {
         };
         /**
          * A marketplace's MCP settings
-         * @description Whether MCP is enabled, the marketplace's endpoint address (null while MCP is off), its two settings with the source that decided each, and its withheld skills. Open to any session, as the marketplace's Settings page is.
+         * @description Whether MCP is enabled, the marketplace's endpoint address (null while MCP or its endpoint setting is off), its two settings with the source that decided each, and its withheld skills. Open to any session, as the marketplace's Settings page is.
          */
         get: operations["marketplace"];
         /**
@@ -2990,11 +2990,11 @@ export interface components {
             /** @description An illustrative body of the kind every marketplace.snapshot.* event other than marketplace.snapshot.approval_pending delivers. Example values, not a real delivery. */
             examplePayload: components["schemas"]["EventPayload"];
         };
-        /** @description An identity that fetched a snapshot's content through the git facade */
+        /** @description An identity that received a snapshot's content, through the git facade or over MCP */
         Fetcher: {
             /**
              * Format: int64
-             * @description How many times it received a pack for this commit
+             * @description How many times it received this commit's content
              */
             fetches?: number;
             /**
@@ -3444,14 +3444,14 @@ export interface components {
             enabled?: boolean;
             /** @description Whether the marketplace is served on its own endpoint */
             endpoint?: components["schemas"]["Resolution"];
-            /** @description The marketplace's own MCP endpoint, or null while the gateway does not serve MCP */
+            /** @description The marketplace's own MCP endpoint, or null while the gateway does not serve MCP or the marketplace's endpoint setting is off */
             endpointUrl?: string | null;
             /** @description Whether the marketplace is listed on the global endpoint */
             global?: components["schemas"]["Resolution"];
             /** @description The marketplace */
             name?: string;
-            /** @description Skills of the marketplace withheld from MCP */
-            withheld?: components["schemas"]["McpWithheldSkill"][];
+            /** @description Skills of the marketplace withheld from MCP, or null when its served snapshot could not be read */
+            withheld?: components["schemas"]["McpWithheldSkill"][] | null;
         };
         /** @description Payload of a marketplace administration event */
         MarketplacePayload: {
@@ -3472,8 +3472,8 @@ export interface components {
             global?: components["schemas"]["Resolution"];
             /** @description The marketplace */
             name?: string;
-            /** @description Skills of the marketplace withheld from MCP */
-            withheld?: components["schemas"]["McpWithheldSkill"][];
+            /** @description Skills of the marketplace withheld from MCP, or null when its served snapshot could not be read */
+            withheld?: components["schemas"]["McpWithheldSkill"][] | null;
         };
         /** @description A registered marketplace with its snapshots and forge metadata */
         MarketplaceView: {
@@ -3572,10 +3572,10 @@ export interface components {
             /** @description The marketplace the skill is in */
             marketplace?: string;
             /**
-             * @description Why it is withheld: over the extension's 512-file or 16 MiB limit, a frontmatter without a name and a description, or a name that differs from the directory, breaks the naming rules or would give it another skill's URI
+             * @description Why it is withheld: over the extension's 512-file or 16 MiB limit, a frontmatter without a name and a description, a name that differs from the directory or breaks the naming rules, or a URI equal to, or a directory of, another served skill's
              * @enum {string}
              */
-            reason?: "too-many-files" | "too-large" | "name-mismatch" | "invalid-frontmatter";
+            reason?: "too-many-files" | "too-large" | "name-mismatch" | "invalid-frontmatter" | "uri-collision";
             /** @description The skill's directory name */
             skill?: string;
         };

@@ -93,7 +93,7 @@ class McpIndexTests extends AbstractGatewayTest {
                         "nodescription", "invalid-frontmatter",
                         "mismatch", "name-mismatch",
                         "Bad_Name", "name-mismatch",
-                        "hello", "name-mismatch"));
+                        "hello", "uri-collision"));
         for (String withheld : List.of("skill://hello/mismatch/SKILL.md", "skill://hello/nofrontmatter/SKILL.md")) {
             assertThat(mcp.get("/mcp/" + name, pat, withheld)
                             .error()

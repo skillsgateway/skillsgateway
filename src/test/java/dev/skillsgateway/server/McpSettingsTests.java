@@ -13,6 +13,7 @@ import io.github.reqstool.annotations.SVCs;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -195,6 +196,22 @@ class McpSettingsTests extends AbstractGatewayTest {
         bulk(mallory, body(List.of(name), "set-endpoint", "\"value\": false")).andExpect(status().isForbidden());
         expectEndpoint(name, true, "default");
         assertThat(entries(name)).isEmpty();
+    }
+
+    @Test
+    void a_marketplace_whose_own_endpoint_is_off_offers_no_endpoint_address() throws Exception {
+        String name = register("mcpurl");
+        mockMvc.perform(get("/api/v1/marketplaces/{name}/mcp", name).with(root))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endpointUrl").value(Matchers.endsWith("/mcp/" + name)));
+
+        putMarketplace(name, "{\"endpoint\": false}", root)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.endpointUrl").value(Matchers.nullValue()));
+        mockMvc.perform(get("/api/v1/marketplaces/{name}/mcp", name).with(root))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endpointUrl").value(Matchers.nullValue()));
     }
 
     // --- helpers -----------------------------------------------------------------------------

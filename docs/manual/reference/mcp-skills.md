@@ -159,8 +159,9 @@ extension's limits are withheld*).
 | --- | --- |
 | `too-many-files` | More than 512 files. |
 | `too-large` | More than 16 MiB. |
-| `name-mismatch` | The frontmatter `name` differs from the directory, breaks the Agent Skills naming rule, or would give the skill another skill's URI. |
+| `name-mismatch` | The frontmatter `name` differs from the directory or breaks the Agent Skills naming rule. |
 | `invalid-frontmatter` | No `name`, or no `description`. |
+| `uri-collision` | Its URI would equal another served skill's, or be a directory of one, for example a plain skill `foo` beside plugin `foo`'s skills. |
 
 ## Settings
 
@@ -209,7 +210,7 @@ marketplace and the served SHA.
 
 | Event | Method | `ref` | `detail` |
 | --- | --- | --- | --- |
-| `mcp-list` | `skills/list` | The route, `/mcp` or `/mcp/{marketplace}` | None. One entry per marketplace that contributed to the page; on a marketplace route, one even for an empty listing. |
+| `mcp-list` | `skills/list` | The route, `/mcp` or `/mcp/{marketplace}` | None. One entry per marketplace that contributed to the page; on a marketplace route, one even for an empty listing; on `/mcp`, one with marketplace `-` for a page that lists nothing. |
 | `mcp-get` | `skills/get` | The route | `skill=<plugin>/<skill> path=SKILL.md` |
 | `mcp-load` | `resources/read` of a skill's `SKILL.md` | The route | `skill=<plugin>/<skill> path=SKILL.md` |
 | `mcp-read` | `resources/read` of any other file | The route | `skill=… path=<file>` |

@@ -6,8 +6,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.skillsgateway.server.approval.RevocationService;
+import dev.skillsgateway.server.storage.GitStorage;
 import io.github.reqstool.annotations.SVCs;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -18,6 +20,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import org.eclipse.jgit.lib.Repository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +44,9 @@ class McpServingTests extends AbstractGatewayTest {
 
     @Autowired
     private RevocationService revocationService;
+
+    @Autowired
+    private GitStorage storage;
 
     private McpTestClient mcp;
     private String pat;
@@ -374,5 +380,64 @@ class McpServingTests extends AbstractGatewayTest {
             reasons.put(skill.get("skill").asString(), skill.get("reason").asString());
         });
         assertThat(reasons).isEqualTo(Map.of("many", "too-many-files", "big", "too-large"));
+    }
+
+    @Test
+    void one_marketplace_whose_storage_fails_takes_down_neither_the_global_endpoint_nor_the_settings()
+            throws Exception {
+        String healthy = uniqueName("mcphealthy");
+        approve(registerAndIngest(healthy, createUpstream(MANIFEST)).snapshot().id());
+        String broken = uniqueName("mcpbroken");
+        approve(registerAndIngest(broken, createUpstream(MANIFEST)).snapshot().id());
+        String root = "/mcp/" + broken;
+        assertThat(mcp.listedUris(root, pat)).containsExactly("skill://hello/hello/SKILL.md");
+
+        Path ref;
+        try (Repository repository = storage.published(broken)) {
+            ref = repository.getDirectory().toPath().resolve("refs/heads/main");
+        }
+        String served = Files.exists(ref) ? Files.readString(ref) : null;
+        // The served ref names a commit the repository does not hold: its index cannot be built.
+        Files.writeString(ref, "0123456789abcdef0123456789abcdef01234567\n");
+        try {
+            List<String> global = mcp.listedUris("/mcp", pat);
+            assertThat(global).contains("skill://" + healthy + "/hello/hello/SKILL.md");
+            assertThat(global).noneMatch(uri -> uri.startsWith("skill://" + broken + "/"));
+            McpTestClient.Answer own = mcp.list(root, pat, null);
+            assertThat(own.error().get("code").asInt())
+                    .as("the broken marketplace's own route fails closed, never an empty answer")
+                    .isEqualTo(-32603);
+            assertThat(own.body()).doesNotContain(ref.getParent().toString());
+
+            var admin = oidcLogin().idToken(token -> token.subject("root"));
+            JsonNode one = McpTestClient.JSON.readTree(mockMvc.perform(
+                            get("/api/v1/marketplaces/{name}/mcp", broken).with(admin))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString());
+            assertThat(one.get("withheld").isNull())
+                    .as("unknown, not an empty list: %s", one)
+                    .isTrue();
+            JsonNode estate = McpTestClient.JSON.readTree(
+                    mockMvc.perform(get("/api/v1/mcp/settings").with(admin))
+                            .andExpect(status().isOk())
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString());
+            Map<String, JsonNode> rows = new TreeMap<>();
+            estate.get("marketplaces")
+                    .values()
+                    .forEach(row -> rows.put(row.get("name").asString(), row));
+            assertThat(rows.get(broken).get("withheld").isNull()).isTrue();
+            assertThat(rows.get(healthy).get("withheld").isArray()).isTrue();
+        } finally {
+            if (served == null) {
+                Files.delete(ref);
+            } else {
+                Files.writeString(ref, served);
+            }
+        }
+        assertThat(mcp.listedUris(root, pat)).containsExactly("skill://hello/hello/SKILL.md");
     }
 }

@@ -48,11 +48,13 @@ public class McpSecurityConfiguration {
         RequestMatcher metadata = new OrRequestMatcher(
                 PathPatternRequestMatcher.withDefaults().matcher(METADATA_PREFIX + McpRoute.PATH),
                 PathPatternRequestMatcher.withDefaults().matcher(METADATA_PREFIX + McpRoute.PATH + "/**"));
-        http.securityMatcher(new OrRequestMatcher(
-                        PathPatternRequestMatcher.withDefaults().matcher(McpRoute.PATH),
-                        PathPatternRequestMatcher.withDefaults().matcher(McpRoute.PATH + "/**"),
-                        metadata))
-                .csrf(csrf -> csrf.disable())
+        RequestMatcher chain = new OrRequestMatcher(
+                PathPatternRequestMatcher.withDefaults().matcher(McpRoute.PATH),
+                PathPatternRequestMatcher.withDefaults().matcher(McpRoute.PATH + "/**"),
+                metadata);
+        // Exempts every request the chain matches, as the /hooks chain does.
+        http.securityMatcher(chain)
+                .csrf(csrf -> csrf.ignoringRequestMatchers(chain))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .addFilterBefore(

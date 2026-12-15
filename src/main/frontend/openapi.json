@@ -1537,10 +1537,10 @@
         "type": "object"
       },
       "Fetcher": {
-        "description": "An identity that fetched a snapshot's content through the git facade",
+        "description": "An identity that received a snapshot's content, through the git facade or over MCP",
         "properties": {
           "fetches": {
-            "description": "How many times it received a pack for this commit",
+            "description": "How many times it received this commit's content",
             "format": "int64",
             "type": "integer"
           },
@@ -2283,7 +2283,7 @@
             "description": "Whether the marketplace is served on its own endpoint"
           },
           "endpointUrl": {
-            "description": "The marketplace's own MCP endpoint, or null while the gateway does not serve MCP",
+            "description": "The marketplace's own MCP endpoint, or null while the gateway does not serve MCP or the marketplace's endpoint setting is off",
             "type": [
               "string",
               "null"
@@ -2298,11 +2298,14 @@
             "type": "string"
           },
           "withheld": {
-            "description": "Skills of the marketplace withheld from MCP",
+            "description": "Skills of the marketplace withheld from MCP, or null when its served snapshot could not be read",
             "items": {
               "$ref": "#/components/schemas/McpWithheldSkill"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -2354,11 +2357,14 @@
             "type": "string"
           },
           "withheld": {
-            "description": "Skills of the marketplace withheld from MCP",
+            "description": "Skills of the marketplace withheld from MCP, or null when its served snapshot could not be read",
             "items": {
               "$ref": "#/components/schemas/McpWithheldSkill"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -2541,12 +2547,13 @@
             "type": "string"
           },
           "reason": {
-            "description": "Why it is withheld: over the extension's 512-file or 16 MiB limit, a frontmatter without a name and a description, or a name that differs from the directory, breaks the naming rules or would give it another skill's URI",
+            "description": "Why it is withheld: over the extension's 512-file or 16 MiB limit, a frontmatter without a name and a description, a name that differs from the directory or breaks the naming rules, or a URI equal to, or a directory of, another served skill's",
             "enum": [
               "too-many-files",
               "too-large",
               "name-mismatch",
-              "invalid-frontmatter"
+              "invalid-frontmatter",
+              "uri-collision"
             ],
             "type": "string"
           },
@@ -6028,7 +6035,7 @@
     },
     "/api/v1/marketplaces/{name}/mcp": {
       "get": {
-        "description": "Whether MCP is enabled, the marketplace's endpoint address (null while MCP is off), its two settings with the source that decided each, and its withheld skills. Open to any session, as the marketplace's Settings page is.",
+        "description": "Whether MCP is enabled, the marketplace's endpoint address (null while MCP or its endpoint setting is off), its two settings with the source that decided each, and its withheld skills. Open to any session, as the marketplace's Settings page is.",
         "operationId": "marketplace",
         "parameters": [
           {

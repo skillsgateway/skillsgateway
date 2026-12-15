@@ -250,6 +250,44 @@ class McpIdentityProviderTests extends AbstractIdentityProviderTest {
         assertThat(ledger(name)).hasSize(10);
     }
 
+    @Test
+    @SVCs({"SVC_GW_AUDIT_0011"})
+    void a_global_listing_that_lists_nothing_is_on_the_ledger_too() throws Exception {
+        String idle = uniqueName("mcpidle");
+        marketplaceRepository.register(idle, "https://forge.invalid/" + idle + ".git", null, null);
+        TokenService.IssuedToken scopedToNothingServed = tokenService.create("dave", "mcp-idle", List.of(idle), null);
+        TokenService.IssuedToken pastTheEnd = tokenService.create("erin", "mcp-past-the-end");
+        String beyond =
+                Base64.getUrlEncoder().withoutPadding().encodeToString("o:1000000".getBytes(StandardCharsets.US_ASCII));
+
+        assertThat(mcp.list("/mcp", McpTestClient.bearer(scopedToNothingServed.token()), null)
+                        .result()
+                        .get("skills")
+                        .size())
+                .isZero();
+        assertThat(mcp.list("/mcp", McpTestClient.bearer(pastTheEnd.token()), beyond)
+                        .result()
+                        .get("skills")
+                        .size())
+                .isZero();
+
+        for (TokenService.IssuedToken token : List.of(scopedToNothingServed, pastTheEnd)) {
+            assertThat(fetchLogRepository.list().stream()
+                            .filter(entry -> entry.get("token_id") instanceof Number id && id.longValue() == token.id())
+                            .toList())
+                    .as("one listing, one entry, though it named no marketplace")
+                    .singleElement()
+                    .satisfies(entry -> {
+                        assertThat(entry.get("event")).isEqualTo("mcp-list");
+                        assertThat(entry.get("marketplace")).isEqualTo("-");
+                        assertThat(entry.get("ref")).isEqualTo("/mcp");
+                        assertThat(entry.get("sha")).isNull();
+                        assertThat(Objects.toString(entry.get("credential_kind")))
+                                .isEqualTo("pat");
+                    });
+        }
+    }
+
     private List<Map<String, Object>> ledger(String marketplace) {
         return fetchLogRepository.list().stream()
                 .filter(entry -> marketplace.equals(entry.get("marketplace")))

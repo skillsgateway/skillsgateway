@@ -1125,7 +1125,9 @@ The settings across the estate.
 
 `globalEndpoint` is `null` while MCP is off. `defaults` is what a marketplace
 with no override resolves to. `withheld` lists the skills of that marketplace
-that [MCP does not serve](../mcp-skills.md#what-is-withheld).
+that [MCP does not serve](../mcp-skills.md#what-is-withheld), and is `null` when
+its served snapshot cannot be read, so one broken repository does not fail the
+page.
 
 | Status | Cause |
 | --- | --- |
@@ -1169,9 +1171,11 @@ One marketplace's settings.
  "withheld":[]}
 ```
 
-`endpointUrl` is `null` while MCP is off. The skill index behind `withheld` does
-not depend on MCP being on, so withheld skills are listed before an
-administrator turns it on.
+`endpointUrl` is `null` while MCP is off or the marketplace's own `endpoint`
+setting is off, so a client is never offered an endpoint that answers nothing.
+The skill index behind `withheld` does not depend on MCP being on, so withheld
+skills are listed before an administrator turns it on; `withheld` is `null` when
+the served snapshot cannot be read.
 
 | Status | Cause |
 | --- | --- |

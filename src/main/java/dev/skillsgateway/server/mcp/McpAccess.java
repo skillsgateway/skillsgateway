@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 
 /**
@@ -18,6 +20,8 @@ import org.springframework.security.core.Authentication;
  */
 @Requirements({"GW_FACADE_0038", "GW_AUTH_0092"})
 class McpAccess {
+
+    private static final Logger log = LoggerFactory.getLogger(McpAccess.class);
 
     private final MarketplaceRepository marketplaces;
     private final McpSettingsService settings;
@@ -32,7 +36,9 @@ class McpAccess {
     /**
      * Every marketplace the request may see: on a marketplace route that marketplace, on the global route
      * all of them, each only if it is live, its route's setting is on, the credential's scope allows it
-     * and a snapshot is served. Ordered by name.
+     * and a snapshot is served. Ordered by name. On the global route a marketplace whose served snapshot
+     * cannot be read is left out and logged, so one broken repository does not fail every listing; its
+     * own route still fails closed.
      */
     @Requirements({"GW_FACADE_0038", "GW_AUTH_0092"})
     List<McpSkillIndexes.Served> visible(McpRequest request) {
@@ -46,7 +52,14 @@ class McpAccess {
         List<McpSkillIndexes.Served> visible = new ArrayList<>();
         for (Marketplace marketplace : permitted) {
             if (resolved.get(marketplace.name()).global().enabled()) {
-                indexes.served(marketplace.name()).ifPresent(visible::add);
+                try {
+                    indexes.served(marketplace.name()).ifPresent(visible::add);
+                } catch (RuntimeException e) {
+                    log.warn(
+                            "MCP global listing left out marketplace {}: its served snapshot could not be read",
+                            marketplace.name(),
+                            e);
+                }
             }
         }
         return visible;

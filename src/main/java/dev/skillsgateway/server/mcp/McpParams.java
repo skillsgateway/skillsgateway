@@ -23,7 +23,11 @@ final class McpParams {
         } catch (RuntimeException e) {
             throw McpException.invalidParams("Malformed params");
         }
-        if (decoded == null || (uriRequired && decoded.uri() == null)) {
+        if (decoded == null) {
+            // Params are optional on a method that needs nothing from them, such as a first page.
+            decoded = new Params(null, null);
+        }
+        if (uriRequired && decoded.uri() == null) {
             throw McpException.invalidParams("params.uri is required");
         }
         return decoded;

@@ -388,8 +388,18 @@ None. ADR 0026 decided issue #1061's five open questions.
 ## Where the implementation departs from the text above
 
 - **Withheld reasons** gain `invalid-frontmatter` (no `name` or no
-  `description`). `name-mismatch` also covers a name that breaks the Agent
-  Skills naming rule or whose URI collides with another skill's.
+  `description`) and `uri-collision` (a URI equal to, or a directory of, another
+  served skill's). `name-mismatch` also covers a name that breaks the Agent
+  Skills naming rule.
+- **A read is pinned to the located commit.** `resources/read` re-resolves the
+  served ref and answers unknown unless it still names the commit the URI was
+  located in, so a revocation or approval in between cannot serve the old blob.
+- **An empty global listing is on the ledger** as one `mcp-list` entry with
+  marketplace `-`, so every listing served is recorded.
+- **One marketplace's unreadable storage** leaves it out of the global listing
+  (logged) and reports its `withheld` as `null` on the settings reads; its own
+  route still fails closed.
+- **`endpointUrl` is `null`** while the marketplace's own endpoint setting is off.
 - **Nested skills** are served only as supporting files of the skill that
   encloses them.
 - **The skill index is not conditional on MCP being enabled**, so the marketplace

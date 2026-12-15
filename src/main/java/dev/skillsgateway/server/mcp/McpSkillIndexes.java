@@ -78,16 +78,23 @@ public class McpSkillIndexes {
     }
 
     /**
-     * A file's bytes, from the published repository and only while it is served. Empty when the
-     * marketplace stopped being served since its index was read.
+     * A file's bytes, from the published repository and only while the commit it was located in is still
+     * the served one. Empty when the marketplace stopped being served, or now serves another commit,
+     * since its index was read: a revocation or an approval between locating a URI and reading it must
+     * not let the superseded commit's blob through (GW_FACADE_0037).
      */
-    public Optional<byte[]> read(String marketplace, McpSkillIndex.SkillFile file) {
+    @Requirements({"GW_FACADE_0037"})
+    public Optional<byte[]> read(Served served, McpSkillIndex.SkillFile file) {
         try {
-            Optional<Repository> serving = storage.publishedIfServing(marketplace);
+            Optional<Repository> serving = storage.publishedIfServing(served.marketplace());
             if (serving.isEmpty()) {
                 return Optional.empty();
             }
             try (Repository repository = serving.get()) {
+                ObjectId tip = repository.resolve(GitStorage.SERVED_REF);
+                if (tip == null || !tip.name().equals(served.sha())) {
+                    return Optional.empty();
+                }
                 return Optional.of(
                         repository.open(file.blob(), Constants.OBJ_BLOB).getCachedBytes(Integer.MAX_VALUE));
             }

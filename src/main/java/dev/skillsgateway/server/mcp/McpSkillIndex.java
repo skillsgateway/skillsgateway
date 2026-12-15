@@ -55,6 +55,7 @@ public final class McpSkillIndex {
     static final String TOO_LARGE = "too-large";
     static final String NAME_MISMATCH = "name-mismatch";
     static final String INVALID_FRONTMATTER = "invalid-frontmatter";
+    static final String URI_COLLISION = "uri-collision";
 
     static final String SKILL_MD = "SKILL.md";
 
@@ -321,7 +322,7 @@ public final class McpSkillIndex {
         String path = path(candidate);
         for (String other : acceptedPaths) {
             if (other.equals(path) || other.startsWith(path + "/") || path.startsWith(other + "/")) {
-                return NAME_MISMATCH;
+                return URI_COLLISION;
             }
         }
         return null;

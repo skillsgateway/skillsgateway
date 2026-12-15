@@ -32,6 +32,9 @@ class McpSkillReader {
     static final String EVENT_READ = "mcp-read";
     static final String EVENT_DIRECTORY = "mcp-directory";
 
+    /** The ledger's marketplace for an entry that names none. */
+    static final String NO_MARKETPLACE = "-";
+
     static final int SKILLS_PAGE = 100;
     static final int DIRECTORY_PAGE = 500;
 
@@ -104,6 +107,17 @@ class McpSkillReader {
         for (McpSkillIndexes.Served served : listed) {
             record(request, served, EVENT_LIST, null);
         }
+        if (listed.isEmpty()) {
+            // A global listing that named no marketplace was still served, so it is still on the ledger.
+            ledger.recordMcpRead(
+                    request.source(),
+                    request.authentication(),
+                    NO_MARKETPLACE,
+                    EVENT_LIST,
+                    request.route().path(),
+                    null,
+                    null);
+        }
         return new McpSkillsSchema.ListSkillsResult(page, more ? McpCursor.encode(offset + page.size()) : null);
     }
 
@@ -123,7 +137,7 @@ class McpSkillReader {
         if (file == null) {
             throw unknownResource(uri);
         }
-        byte[] content = indexes.read(target.served().marketplace(), file).orElseThrow(() -> unknownResource(uri));
+        byte[] content = indexes.read(target.served(), file).orElseThrow(() -> unknownResource(uri));
         boolean load = target.relative().equals(McpSkillIndex.SKILL_MD);
         record(request, target.served(), load ? EVENT_LOAD : EVENT_READ, detail(target.skill(), target.relative()));
         if (load) {

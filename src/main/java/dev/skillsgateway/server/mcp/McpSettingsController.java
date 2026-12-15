@@ -1,6 +1,5 @@
 package dev.skillsgateway.server.mcp;
 
-import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.persistence.Marketplace;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.roles.RoleService;
@@ -9,8 +8,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
  * The MCP settings (GW_FACADE_0039). Changing them is administrator-only; reading one marketplace's
@@ -35,20 +31,17 @@ public class McpSettingsController {
     private final McpSettingsService settingsService;
     private final MarketplaceRepository marketplaceRepository;
     private final RoleService roleService;
-    private final SkillsGatewayProperties properties;
-    private final McpSkillIndexes indexes;
+    private final McpSettingsViews views;
 
     public McpSettingsController(
             McpSettingsService settingsService,
             MarketplaceRepository marketplaceRepository,
             RoleService roleService,
-            SkillsGatewayProperties properties,
-            McpSkillIndexes indexes) {
+            McpSettingsViews views) {
         this.settingsService = settingsService;
         this.marketplaceRepository = marketplaceRepository;
         this.roleService = roleService;
-        this.properties = properties;
-        this.indexes = indexes;
+        this.views = views;
     }
 
     @Schema(description = "Change MCP settings; an omitted setting is left as it is")
@@ -62,55 +55,6 @@ public class McpSettingsController {
             @Schema(description = "Optional note recorded with the change and on the audit ledger")
             String reason) {}
 
-    @Schema(description = "One marketplace's MCP settings")
-    public record MarketplaceMcpView(
-            @Schema(description = "The marketplace") String name,
-
-            @Schema(description = "Whether the gateway serves MCP at all")
-            boolean enabled,
-
-            @Schema(
-                    description = "The marketplace's own MCP endpoint, or null while the gateway does not serve MCP",
-                    nullable = true)
-            String endpointUrl,
-
-            @Schema(description = "Whether the marketplace is served on its own endpoint")
-            McpSettingsService.Resolution endpoint,
-
-            @Schema(description = "Whether the marketplace is listed on the global endpoint")
-            McpSettingsService.Resolution global,
-
-            @Schema(description = "Skills of the marketplace withheld from MCP")
-            List<McpWithheldSkill> withheld) {}
-
-    @Schema(description = "One marketplace's row in the estate-wide MCP settings")
-    public record MarketplaceRow(
-            @Schema(description = "The marketplace") String name,
-            McpSettingsService.Resolution endpoint,
-            McpSettingsService.Resolution global,
-
-            @Schema(description = "Skills of the marketplace withheld from MCP")
-            List<McpWithheldSkill> withheld) {}
-
-    @Schema(description = "The global defaults")
-    public record Defaults(McpSettingsService.Resolution endpoint, McpSettingsService.Resolution global) {}
-
-    @Schema(description = "The MCP settings across the estate")
-    public record McpSettingsView(
-            @Schema(description = "Whether the gateway serves MCP at all")
-            boolean enabled,
-
-            @Schema(
-                    description = "The global MCP endpoint, or null while the gateway does not serve MCP",
-                    nullable = true)
-            String globalEndpoint,
-
-            @Schema(description = "What a marketplace with no override resolves to")
-            Defaults defaults,
-
-            @Schema(description = "Every marketplace and its two settings")
-            List<MarketplaceRow> marketplaces) {}
-
     @GetMapping("/mcp/settings")
     @Requirements({"GW_FACADE_0039"})
     @Tag(name = "MCP")
@@ -120,9 +64,9 @@ public class McpSettingsController {
                     + " marketplace's two settings, each with the source that decided it. Administrator-only.")
     @ApiResponse(responseCode = "200", description = "The MCP settings")
     @ApiResponse(responseCode = "403", description = "Caller does not hold the administrative role")
-    public McpSettingsView settings(Authentication authentication) {
+    public McpSettingsViews.McpSettingsView settings(Authentication authentication) {
         roleService.requireAdmin(authentication);
-        return view();
+        return views.estate();
     }
 
     @PutMapping("/mcp/settings")
@@ -136,10 +80,11 @@ public class McpSettingsController {
     @ApiResponse(responseCode = "200", description = "The MCP settings after the change")
     @ApiResponse(responseCode = "403", description = "Caller does not hold the administrative role")
     @ApiResponse(responseCode = "422", description = "Neither setting was given")
-    public McpSettingsView setDefaults(@RequestBody McpSettingsRequest request, Authentication authentication) {
+    public McpSettingsViews.McpSettingsView setDefaults(
+            @RequestBody McpSettingsRequest request, Authentication authentication) {
         roleService.requireAdmin(authentication);
         apply(request, null, authentication.getName());
-        return view();
+        return views.estate();
     }
 
     @GetMapping("/marketplaces/{name}/mcp")
@@ -147,13 +92,14 @@ public class McpSettingsController {
     @Tag(name = "Marketplaces")
     @Operation(
             summary = "A marketplace's MCP settings",
-            description = "Whether MCP is enabled, the marketplace's endpoint address (null while MCP is off),"
+            description = "Whether MCP is enabled, the marketplace's endpoint address (null while MCP or its endpoint"
+                    + " setting is off),"
                     + " its two settings with the source that decided each, and its withheld skills. Open to any"
                     + " session, as the marketplace's Settings page is.")
     @ApiResponse(responseCode = "200", description = "The marketplace's MCP settings")
     @ApiResponse(responseCode = "404", description = "Named marketplace not found")
-    public MarketplaceMcpView marketplace(@PathVariable String name) {
-        return marketplaceView(requireMarketplace(name));
+    public McpSettingsViews.MarketplaceMcpView marketplace(@PathVariable String name) {
+        return views.marketplace(requireMarketplace(name));
     }
 
     @PutMapping("/marketplaces/{name}/mcp")
@@ -168,12 +114,12 @@ public class McpSettingsController {
     @ApiResponse(responseCode = "403", description = "Caller does not hold the administrative role")
     @ApiResponse(responseCode = "404", description = "Named marketplace not found")
     @ApiResponse(responseCode = "422", description = "Neither setting was given")
-    public MarketplaceMcpView setMarketplace(
+    public McpSettingsViews.MarketplaceMcpView setMarketplace(
             @PathVariable String name, @RequestBody McpSettingsRequest request, Authentication authentication) {
         roleService.requireAdmin(authentication);
         Marketplace marketplace = requireMarketplace(name);
         apply(request, marketplace.name(), authentication.getName());
-        return marketplaceView(marketplace);
+        return views.marketplace(marketplace);
     }
 
     private void apply(McpSettingsRequest request, String marketplace, String principal) {
@@ -195,46 +141,5 @@ public class McpSettingsController {
                 .findByName(name)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "marketplace '%s' not found".formatted(name)));
-    }
-
-    private McpSettingsView view() {
-        List<Marketplace> marketplaces = marketplaceRepository.list();
-        Map<String, McpSettingsService.Resolved> all = settingsService.resolveAll(marketplaces);
-        McpSettingsService.Resolved defaults = settingsService.resolveDefaults();
-        boolean enabled = properties.mcp().enabled();
-        return new McpSettingsView(
-                enabled,
-                enabled ? baseUrl() + "/mcp" : null,
-                new Defaults(defaults.endpoint(), defaults.global()),
-                marketplaces.stream()
-                        .map(marketplace -> new MarketplaceRow(
-                                marketplace.name(),
-                                all.get(marketplace.name()).endpoint(),
-                                all.get(marketplace.name()).global(),
-                                withheld(marketplace.name())))
-                        .toList());
-    }
-
-    private MarketplaceMcpView marketplaceView(Marketplace marketplace) {
-        McpSettingsService.Resolved resolved = settingsService.resolve(marketplace.id());
-        boolean enabled = properties.mcp().enabled();
-        return new MarketplaceMcpView(
-                marketplace.name(),
-                enabled,
-                enabled ? baseUrl() + "/mcp/" + marketplace.name() : null,
-                resolved.endpoint(),
-                resolved.global(),
-                withheld(marketplace.name()));
-    }
-
-    /** The skills of the served snapshot that MCP withholds, and why (GW_FACADE_0041). */
-    @Requirements({"GW_FACADE_0041"})
-    private List<McpWithheldSkill> withheld(String marketplace) {
-        return indexes.withheld(marketplace);
-    }
-
-    /** The current request's base URL, which honours the forwarded headers Spring is configured to trust. */
-    private static String baseUrl() {
-        return ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
     }
 }
