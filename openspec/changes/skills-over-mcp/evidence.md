@@ -100,6 +100,11 @@ the `feat/1061-skills-over-mcp` worktree. Every command below exists in the
 repository; the mutation runner and coverage gate are in
 `openspec/changes/skills-over-mcp/mutation/`.
 
+The `mutation/` patches are frozen evidence of the runs recorded here. They
+target the `src/main` of those commits, are expected to stop applying as the
+code drifts, and are not run in CI; do not maintain them. A later change that
+wants mutation evidence writes its own.
+
 ### Spec approval
 
 **Obtained.** The requirements and verification cases (`docs/reqstool/`,
