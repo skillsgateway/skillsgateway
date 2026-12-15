@@ -178,7 +178,20 @@ flowchart LR
   (GW_AUTH_0040, ADR 0019) — so a client that speaks generic OAuth can authenticate
   against SSO with no token minted anywhere. Either way the fetch is attributed
   to an identity and the ledger records which kind of credential it was. This is
-  the only surface end users ever talk to.
+  the surface every consumer can use, and the only one that carries a whole
+  marketplace.
+- **MCP skills surface** (optional, off by default). A second read-only serving
+  surface beside the facade, decided in
+  [ADR 0026 — Skills over MCP is a second read-only serving surface, and a load is the gateway's own observation](https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0026-skills-over-mcp-is-a-second-read-only-surface.md),
+  which amends the one-surface decision of ADR 0008. It serves the skills of the
+  same approved, SHA-pinned snapshots over the Skills extension of the Model
+  Context Protocol, on a global endpoint and one per marketplace, and nothing
+  else: no plugins, hooks or bundled servers, and no write method of any kind. It
+  carries the facade's invariants: only `ApprovalService` publishes, quarantine is
+  never served, a credential is validated by the gateway itself and filters what it
+  may see, and every read lands on the ledger. The git facade stays the canonical
+  surface, and headless and CI consumers stay on it. See
+  [Skills over MCP](reference/mcp-skills.md).
 - **Machine API chain.** A stateless sibling of the façade's chain for
   `/api/**` requests carrying `Authorization: Bearer`, so infrastructure-as-code
   and CI can configure the gateway with no browser. It authenticates only a
@@ -259,8 +272,8 @@ flowchart LR
 - **Catalog & portal.** Search across gateway *and* federated
   repository-manager skills; per-skill page with scan history, owner, install count, trust
   signals; "request this upstream skill" button feeding the approval queue.
-- **Audit ledger.** Append-only record of every served fetch (who, what, which SHA,
-  when), every approval (who, what diff, which scan report), every recall.
+- **Audit ledger.** Append-only record of every served fetch and every MCP read
+  (who, what, which SHA, when), every approval (who, what diff, which scan report), every recall.
   Streams to the SIEM.
 - **Read-only forge mirror** (optional, off by default). Pushes a copy of what
   the façade serves for one marketplace to a repository on an external code
@@ -454,13 +467,21 @@ not one mechanism.
 
 ## 9. Observability
 
-- **Fetch-level audit:** every façade access logged `{identity, marketplace,
-  plugin, SHA, client UA, timestamp}` → SIEM. This alone answers T6.
+- **Fetch-level audit:** every façade fetch and every MCP read logged `{identity,
+  marketplace, plugin, SHA, client UA, timestamp}` → SIEM. This alone answers T6.
 - **Install inventory:** derived from fetch logs and the served commit trees —
   who holds a skill, never who invokes it
   ([presence report](reference/api/adoption.md#get-apiv1adoptionpresence)).
   Client-reported usage telemetry is not ingested
   ([ADR 0016 — Client invocation telemetry is not ingested; the gateway publishes presence instead](https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0016-client-invocation-telemetry-is-not-ingested.md)).
+- **Loads, beside presence:** over MCP the gateway itself serves each `SKILL.md`
+  to an authenticated identity, so it can report how often a skill was loaded
+  ([loads report](reference/api/adoption.md#get-apiv1adoptionloads)). It is a
+  figure the gateway observes, not one a client reports, so it does not reopen
+  ADR 0016; the metric carries no identity and the report states what the number
+  is not: a lower bound that can over-count, retrieval and not adherence, and blind
+  to git consumers
+  ([ADR 0026 — Skills over MCP is a second read-only serving surface, and a load is the gateway's own observation](https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0026-skills-over-mcp-is-a-second-read-only-surface.md)).
 - **Blast radius as a query:** "all identities that fetched
   `skill-x@*` in the last 90 days" is one ledger query, feeding recall (§5).
 - **Drift & threat-intel:** dashboards for upstream-moved-but-held snapshots,
