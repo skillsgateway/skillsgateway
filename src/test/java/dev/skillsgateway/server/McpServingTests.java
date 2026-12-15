@@ -131,12 +131,12 @@ class McpServingTests extends AbstractGatewayTest {
                         .as("the bytes of %s are the blob at the served SHA", file.getKey())
                         .isEqualTo(file.getValue());
             }
-            assertDirectoriesMatch(route, root, files.keySet());
+            assertDirectoriesMatch(route, root, files.keySet(), McpFixtures.frontmatter(files.get("SKILL.md")));
         }
     }
 
     /** Every directory level lists exactly its direct children, subdirectories as directory resources. */
-    private void assertDirectoriesMatch(String route, String root, Set<String> files) {
+    private void assertDirectoriesMatch(String route, String root, Set<String> files, Map<String, Object> frontmatter) {
         Map<String, Set<String>> expected = new TreeMap<>();
         for (String file : files) {
             String parent = "";
@@ -165,6 +165,17 @@ class McpServingTests extends AbstractGatewayTest {
             assertThat(children).as("the children of %s", uri).isEqualTo(want);
             children.forEach((child, mime) ->
                     assertThat(mime).as("mimeType of %s", child).isNotBlank());
+            if (directory.getKey().isEmpty()) {
+                JsonNode skillMd = result.get("resources").values().stream()
+                        .filter(child -> child.get("uri").asString().equals(root + "/SKILL.md"))
+                        .findFirst()
+                        .orElseThrow();
+                assertThat(skillMd.get("name").asString())
+                        .as("the SKILL.md resource is named by its frontmatter")
+                        .isEqualTo(frontmatter.get("name"));
+                assertThat(skillMd.get("description").asString()).isEqualTo(frontmatter.get("description"));
+                assertThat(skillMd.get("mimeType").asString()).isEqualTo("text/markdown");
+            }
         }
     }
 

@@ -95,6 +95,16 @@ public class GatewayMetrics {
         meters.counter(FACADE_FETCHES, "event", event).increment();
     }
 
+    /**
+     * Counts one skill load over MCP (GW_OBSERVABILITY_0009) by the kind of route that served it,
+     * {@code global} or {@code marketplace}. Which skill, marketplace and reader are on the ledger and in
+     * the adoption report, where the figure's caveats travel with it.
+     */
+    @Requirements({"GW_OBSERVABILITY_0009"})
+    public void mcpLoad(String route) {
+        meters.counter(MCP_LOADS, "route", route).increment();
+    }
+
     /** Counts one answer the revocation check gave (GW_FACADE_0031), by the state it reported. */
     @Requirements({"GW_OBSERVABILITY_0003", "GW_FACADE_0031"})
     public void heldContentAnswer(String state) {
