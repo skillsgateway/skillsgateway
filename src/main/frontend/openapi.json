@@ -1120,6 +1120,18 @@
         },
         "type": "object"
       },
+      "Defaults": {
+        "description": "The global defaults",
+        "properties": {
+          "endpoint": {
+            "$ref": "#/components/schemas/Resolution"
+          },
+          "global": {
+            "$ref": "#/components/schemas/Resolution"
+          }
+        },
+        "type": "object"
+      },
       "DiffEntryView": {
         "description": "One changed path between the served baseline and the pinned commit",
         "properties": {
@@ -2226,6 +2238,42 @@
         },
         "type": "object"
       },
+      "MarketplaceMcpView": {
+        "description": "One marketplace's MCP settings",
+        "properties": {
+          "enabled": {
+            "description": "Whether the gateway serves MCP at all",
+            "type": "boolean"
+          },
+          "endpoint": {
+            "$ref": "#/components/schemas/Resolution",
+            "description": "Whether the marketplace is served on its own endpoint"
+          },
+          "endpointUrl": {
+            "description": "The marketplace's own MCP endpoint, or null while the gateway does not serve MCP",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "global": {
+            "$ref": "#/components/schemas/Resolution",
+            "description": "Whether the marketplace is listed on the global endpoint"
+          },
+          "name": {
+            "description": "The marketplace",
+            "type": "string"
+          },
+          "withheld": {
+            "description": "Skills of the marketplace withheld from MCP",
+            "items": {
+              "$ref": "#/components/schemas/McpWithheldSkill"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "MarketplacePayload": {
         "description": "Payload of a marketplace administration event",
         "properties": {
@@ -2257,6 +2305,29 @@
           "marketplace",
           "occurredAt"
         ],
+        "type": "object"
+      },
+      "MarketplaceRow": {
+        "description": "One marketplace's row in the estate-wide MCP settings",
+        "properties": {
+          "endpoint": {
+            "$ref": "#/components/schemas/Resolution"
+          },
+          "global": {
+            "$ref": "#/components/schemas/Resolution"
+          },
+          "name": {
+            "description": "The marketplace",
+            "type": "string"
+          },
+          "withheld": {
+            "description": "Skills of the marketplace withheld from MCP",
+            "items": {
+              "$ref": "#/components/schemas/McpWithheldSkill"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "MarketplaceView": {
@@ -2341,6 +2412,112 @@
           },
           "url": {
             "description": "Upstream clone URL",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "McpBulkChange": {
+        "description": "One MCP settings change addressed to several marketplaces",
+        "properties": {
+          "action": {
+            "description": "Which change to make",
+            "enum": [
+              "set-endpoint",
+              "set-global",
+              "clear"
+            ],
+            "type": "string"
+          },
+          "marketplaces": {
+            "description": "The marketplaces the change applies to; each is attempted independently",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "description": "Note recorded with every change and on every ledger entry the request causes",
+            "type": "string"
+          },
+          "settings": {
+            "description": "For clear: which overrides to remove, any of endpoint and global; both when omitted",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "value": {
+            "description": "For set-endpoint and set-global: the value to set",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "McpSettingsRequest": {
+        "description": "Change MCP settings; an omitted setting is left as it is",
+        "properties": {
+          "endpoint": {
+            "description": "Whether the scope is served on its own MCP endpoint",
+            "type": "boolean"
+          },
+          "global": {
+            "description": "Whether the scope is listed on the global MCP endpoint",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Optional note recorded with the change and on the audit ledger",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "McpSettingsView": {
+        "description": "The MCP settings across the estate",
+        "properties": {
+          "defaults": {
+            "$ref": "#/components/schemas/Defaults",
+            "description": "What a marketplace with no override resolves to"
+          },
+          "enabled": {
+            "description": "Whether the gateway serves MCP at all",
+            "type": "boolean"
+          },
+          "globalEndpoint": {
+            "description": "The global MCP endpoint, or null while the gateway does not serve MCP",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "marketplaces": {
+            "description": "Every marketplace and its two settings",
+            "items": {
+              "$ref": "#/components/schemas/MarketplaceRow"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "McpWithheldSkill": {
+        "description": "A skill withheld from MCP",
+        "properties": {
+          "marketplace": {
+            "description": "The marketplace the skill is in",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why it is withheld",
+            "enum": [
+              "too-many-files",
+              "too-large",
+              "name-mismatch"
+            ],
+            "type": "string"
+          },
+          "skill": {
+            "description": "The skill's name",
             "type": "string"
           }
         },
@@ -3177,6 +3354,38 @@
           "reason": {
             "description": "Why the marketplace is being removed. Required and non-empty: it is recorded on the removal and on every withdrawal the removal makes",
             "example": "upstream moved to https://git.example.com/acme/skills.git",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Resolution": {
+        "description": "An MCP setting's effective value, and where it came from",
+        "properties": {
+          "enabled": {
+            "description": "Whether the setting is on",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "The reason recorded with the deciding setting, or null",
+            "type": "string"
+          },
+          "source": {
+            "description": "Which setting decided the value",
+            "enum": [
+              "marketplace",
+              "global",
+              "default"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "When the deciding setting was made, or null for the default",
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "description": "Who made the deciding setting, or null for the default",
             "type": "string"
           }
         },
@@ -5728,6 +5937,118 @@
         ]
       }
     },
+    "/api/v1/marketplaces/{name}/mcp": {
+      "get": {
+        "description": "Whether MCP is enabled, the marketplace's endpoint address (null while MCP is off), its two settings with the source that decided each, and its withheld skills. Open to any session, as the marketplace's Settings page is.",
+        "operationId": "marketplace",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceMcpView"
+                }
+              }
+            },
+            "description": "The marketplace's MCP settings"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Named marketplace not found"
+          }
+        },
+        "summary": "A marketplace's MCP settings",
+        "tags": [
+          "Marketplaces"
+        ]
+      },
+      "put": {
+        "description": "Sets the marketplace's own override of the endpoint and global settings. An omitted setting is left as it is. An override stays in force when it equals the global default. Each change is on the audit ledger. Administrator-only.",
+        "operationId": "setMarketplace",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceMcpView"
+                }
+              }
+            },
+            "description": "The marketplace's MCP settings after the change"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller does not hold the administrative role"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Named marketplace not found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Neither setting was given"
+          }
+        },
+        "summary": "Set a marketplace's MCP settings",
+        "tags": [
+          "Marketplaces"
+        ]
+      }
+    },
     "/api/v1/marketplaces/{name}/revet": {
       "post": {
         "description": "Runs the vetting chain again over every live approved snapshot of the marketplace, one run each, and applies the configured re-vetting mode to each result. This is the operational answer to a vetter rule set or advisory feed that has just been updated.",
@@ -6072,6 +6393,150 @@
         "summary": "A marketplace's vetting waivers",
         "tags": [
           "Vetting"
+        ]
+      }
+    },
+    "/api/v1/mcp/settings": {
+      "get": {
+        "description": "Whether MCP is enabled, the global endpoint, the global defaults and each marketplace's two settings, each with the source that decided it. Administrator-only.",
+        "operationId": "settings",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpSettingsView"
+                }
+              }
+            },
+            "description": "The MCP settings"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller does not hold the administrative role"
+          }
+        },
+        "summary": "The MCP settings across the estate",
+        "tags": [
+          "MCP"
+        ]
+      },
+      "put": {
+        "description": "Sets the global default of the endpoint and global settings; a marketplace with no override resolves from them. An omitted setting is left as it is. Each change is on the audit ledger. Administrator-only.",
+        "operationId": "setDefaults",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpSettingsView"
+                }
+              }
+            },
+            "description": "The MCP settings after the change"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller does not hold the administrative role"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Neither setting was given"
+          }
+        },
+        "summary": "Set the global MCP defaults",
+        "tags": [
+          "MCP"
+        ]
+      }
+    },
+    "/api/v1/mcp/settings/bulk": {
+      "post": {
+        "description": "Sets the endpoint setting, sets the global setting, or removes overrides, across the named marketplaces, as a single act. The request's shape is validated whole: an unknown action or setting, a missing value or an empty selection is refused with 422 and nothing is stored or recorded. Each marketplace is then attempted independently: the answer is 200 when every one succeeded and 207 when any did not, and 'results' reports the outcome per marketplace either way. A marketplace already holding the value, or with no override to clear, is unchanged and writes nothing. Each marketplace changed receives its own ledger entry carrying the response's correlationId. Administrator-only.",
+        "operationId": "bulk_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpBulkChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkChainResult"
+                }
+              }
+            },
+            "description": "Every named marketplace was applied or already in that state"
+          },
+          "207": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkChainResult"
+                }
+              }
+            },
+            "description": "At least one named marketplace was refused; see 'results'"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Caller does not hold the administrative role"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unknown action or setting, a missing value, or an empty selection"
+          }
+        },
+        "summary": "Apply one MCP settings change to several marketplaces",
+        "tags": [
+          "MCP"
         ]
       }
     },
@@ -8664,7 +9129,7 @@
     "/api/v1/vetting/chain-settings": {
       "get": {
         "description": "Every administrative chain-mode and vetter-order setting — the global settings and the per-marketplace overrides. Administrator-only: the settings that decide how much evidence stands behind an approval are not shown to marketplace-scoped approvers.",
-        "operationId": "settings",
+        "operationId": "settings_1",
         "responses": {
           "200": {
             "content": {
