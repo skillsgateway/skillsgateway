@@ -35,31 +35,31 @@ test is shown failing before the code that makes it pass.
 
 ## 3. The MCP surface (trust boundary; old-coder)
 
-- [ ] 3.1 Dependency: MCP Java SDK BOM + `mcp-core` + Jackson 3 JSON module,
+- [x] 3.1 Dependency: MCP Java SDK BOM + `mcp-core` + Jackson 3 JSON module,
       2.2.x (design 1)
-- [ ] 3.2 Write SVC_GW_FACADE_0039–0044, 0047, SVC_GW_AUTH_0114–0116 and
+- [x] 3.2 Write SVC_GW_FACADE_0039–0044, 0047, SVC_GW_AUTH_0114–0116 and
       SVC_GW_AUDIT_0011 tests first; record that each fails
-- [ ] 3.3 `McpBearerAuthenticationFilter` and the `@Order(2)` chain, all
+- [x] 3.3 `McpBearerAuthenticationFilter` and the `@Order(2)` chain, all
       conditional on `skills-gateway.mcp.enabled` (design 3, 4) —
       `@Requirements GW_AUTH_0092`
-- [ ] 3.4 `McpSkillIndex` per `(marketplace, sha)` with LRU, digests, sizes,
+- [x] 3.4 `McpSkillIndex` per `(marketplace, sha)` with LRU, digests, sizes,
       limits and withheld reasons; the withheld list on the marketplace MCP
       status (design 6) — `@Requirements GW_FACADE_0037, GW_FACADE_0041`
-- [ ] 3.5 `McpAccess` route and scope resolution (design 7) —
+- [x] 3.5 `McpAccess` route and scope resolution (design 7) —
       `@Requirements GW_FACADE_0038, GW_AUTH_0092`
-- [ ] 3.6 Front servlet, transport, `McpServer`, `SkillsFeature`,
+- [x] 3.6 Front servlet, transport, `McpServer`, `SkillsFeature`,
       `SkillResourcesFeature`, strict URI parsing (design 1, 2, 6)
-- [ ] 3.7 Ledger entries for reads (design 10) — `@Requirements GW_AUDIT_0011`
-- [ ] 3.8 Protected Resource Metadata endpoints (design 5) —
+- [x] 3.7 Ledger entries for reads (design 10) — `@Requirements GW_AUDIT_0011`
+- [x] 3.8 Protected Resource Metadata endpoints (design 5) —
       `@Requirements GW_AUTH_0093`
-- [ ] 3.9 Load counter in `GatewayMetrics`, tagged by route kind only
+- [x] 3.9 Load counter in `GatewayMetrics`, tagged by route kind only
       (design 12) — `@Requirements GW_OBSERVABILITY_0009`;
       SVC_GW_OBSERVABILITY_0009
-- [ ] 3.10 Conformance suite devDependency, script and `McpConformanceTests`
+- [x] 3.10 Conformance suite devDependency, script and `McpConformanceTests`
       (design 11) — SVC_GW_FACADE_0049
-- [ ] 3.11 MCP enabled in the shared test context; the disabled posture test
+- [x] 3.11 MCP enabled in the shared test context; the disabled posture test
       SVC_GW_FACADE_0040; `ContextBudgetTests` by at most one
-- [ ] 3.12 Gauntlet for the package: mutation testing (PIT, if the build has
+- [x] 3.12 Gauntlet for the package: mutation testing (PIT, if the build has
       it) or a recorded reason it was skipped; the old-coder evidence lines in
       `evidence.md`
 
