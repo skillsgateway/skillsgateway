@@ -109,6 +109,46 @@ test is shown failing before the code that makes it pass.
       `capability-map.md` (new row, admin-portal page count), the vetting docs
       for `mcp-degraded`
 
+## 8. Review follow-ups (PR #1062)
+
+Each item names the review comments it answers. The commits are recorded in the
+replies on the PR.
+
+- [x] 8.1 The CodeQL alerts. The bearer filter now returns early when no
+      credential is sent. The MCP chain uses `csrf.ignoringRequestMatchers`
+      instead of `disable()`.
+- [x] 8.2 Settings and estate (`34be1ffd`):
+      - declared MCP values are pinned as overrides, and the estate defaults
+        are reconciled first;
+      - revocation's affected consumers now include MCP readers;
+      - a reason-only change is stored;
+      - the leaked test row is cleaned up;
+      - the bulk and settings helpers are shared with vetting;
+      - the compatibility constructors are removed;
+      - `severityOf` has its Javadoc again.
+- [x] 8.3 The serving core (`782ccf95`, `9052198e`, `b6aefeed`, `f8998df9`):
+      - reads are pinned to the served SHA;
+      - `skills/list` works without params;
+      - one marketplace's failure is isolated;
+      - `endpointUrl` is null while the endpoint is off;
+      - an empty global listing is on the ledger;
+      - a URI collision is withheld as `uri-collision`;
+      - each index is built once, with a bounded cache;
+      - files are hashed as streams;
+      - the manifest is capped and concurrent reads are bounded;
+      - the skill layout is shared with the vetter;
+      - the index is split into smaller classes;
+      - symlinks and gitlinks are tested.
+- [x] 8.4 Portal and docs (`038df21d`, `9fa57918`, `628f7626`, `b588ecba`,
+      `be0cba52`):
+      - the wizard and card follow `endpointUrl`;
+      - `uri-collision` and unreadable withheld lists have labels;
+      - the MCP query is guarded;
+      - unused exports are removed and the bulk planning is shared;
+      - `pages/mcp.tsx` is split;
+      - the re-registration fail-open is documented;
+      - the mutation patches are described as frozen evidence.
+
 ## 7. Gates, evidence and archive
 
 - [x] 7.1 One fresh run of every gate after the last code edit; `evidence.md`

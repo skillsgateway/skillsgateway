@@ -2,21 +2,21 @@
 
 Implements issue #1061 under ADR 0026, in one PR.
 
-**Commit under test:** `8525db03`, the last commit that changes code or tests.
-It restructures the MCP bearer filter for CodeQL; see the section on that
-below. Later commits change only documentation, this file, `tasks.md`, and the
-archive move with its spec sync. `mkdocs build --strict` and `openspec
-validate --all --strict` were rerun after them.
+**Commit under test:** `be0cba52`. It is the last commit that changes code,
+tests or docs, after the PR review follow-ups (section 8 of `tasks.md`) and a
+rebase onto `main` at `f40f1121`. Later commits change only this file,
+`tasks.md`, and the archive move with its spec sync. `openspec validate --all
+--strict` was rerun after them.
 
 ## Gates, one fresh run after the last code edit
 
 | Gate | Result |
 | --- | --- |
-| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1446, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 369 tests pass. Jar `skills-gateway-server-0.11.0-49-SNAPSHOT.jar` packaged |
-| `pnpm test:stories` | 32 files, 168 tests pass |
-| `pnpm test:visual` | 32 files, 168 tests pass. 52 new baselines for the 13 new stories; no existing baseline changed |
-| `pnpm e2e` | 35 passed (3.1m), including `an_admin_takes_a_marketplace_out_of_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
-| `reqstool status local -p docs/reqstool` (after the runs above) | 435 requirements; 1496 passed, 0 failed, 0 skipped; 0 SVCs missing tests, 0 missing MVRs; exit 0 |
+| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1462, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 372 tests pass. Jar `skills-gateway-server-0.11.0-62-SNAPSHOT.jar` packaged |
+| `pnpm test:stories` | 32 files, 170 tests pass |
+| `pnpm test:visual` | 32 files, 170 tests pass. Baselines: 60 new for the 15 new stories. The 4 `No-Endpoint-Of-Its-Own` baselines changed because that story now models a null `endpointUrl`. No other existing baseline changed |
+| `pnpm e2e` | 35 passed (2.8m), including `an_admin_takes_a_marketplace_out_of_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
+| `reqstool status local -p docs/reqstool` (after the runs above) | 1504 passed, 0 failed, 0 skipped; 0 SVCs missing tests, 0 missing MVRs; exit 0 |
 | `openspec validate --all --strict` | 30 passed, 0 failed |
 | `mkdocs build --strict` | exit 0, no warnings |
 
