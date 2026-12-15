@@ -2,7 +2,8 @@ import { MemoryRouter } from "react-router-dom";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { mcpBulkApplied, mcpSettings } from "@/test/msw-handlers";
-import { McpBulkEditor, McpDefaultsCard, McpEndpointsCard, McpMarketplacesCard } from "./mcp";
+import { McpBulkEditor } from "@/components/mcp-bulk-editor";
+import { McpDefaultsCard, McpEndpointsCard, McpMarketplacesCard } from "@/components/mcp-estate-cards";
 
 const meta = {
   title: "Configuration/SkillsOverMcp",

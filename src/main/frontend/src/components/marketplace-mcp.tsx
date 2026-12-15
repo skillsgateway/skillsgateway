@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  ON_OFF,
   SETTING_LABEL,
   claudeMcpAddCommand,
   onOff,
@@ -20,11 +21,6 @@ import {
   withheldReasonText,
   type McpSettingName,
 } from "@/lib/mcp-settings";
-
-const ON_OFF = [
-  { value: "on", label: "On" },
-  { value: "off", label: "Off" },
-] as const;
 
 function SettingControl({
   setting,
