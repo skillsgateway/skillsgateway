@@ -34,6 +34,7 @@ class SkillConformanceVetterTests {
             metadata:
               author: example-org
               version: "1.0"
+            allowed-tools: Bash(git:*) Read
             ---
             # Hello
 
@@ -50,7 +51,13 @@ class SkillConformanceVetterTests {
         Verdict verdict = advisory().vet(snapshotOf(Map.of(PATH, CONFORMANT)));
 
         assertThat(verdict.state()).isEqualTo(VerdictState.PASS);
-        assertThat(verdict.findings()).isEmpty();
+        assertThat(conformance(verdict)).isEmpty();
+        // Its allowed-tools is conformant, and is the one thing MCP clients ignore (GW_VETTING_0073).
+        assertThat(verdict.findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.id()).isEqualTo("mcp-degraded");
+            assertThat(finding.severity()).isEqualTo(Severity.INFO);
+            assertThat(finding.location()).isEqualTo(PATH);
+        });
         // A clean pass still states what it examined (GW_VETTING_0023), naming the pin it examined against.
         assertThat(verdict.summary()).contains("scanned 1 SKILL.md file(s)").contains("agentskills-2026-08-04");
     }
@@ -308,7 +315,7 @@ class SkillConformanceVetterTests {
 
         Verdict verdict = advisory().vet(snapshotOf(files));
 
-        assertThat(verdict.findings())
+        assertThat(conformance(verdict))
                 .singleElement()
                 .satisfies(finding -> assertThat(finding.location()).isEqualTo("plugins/hello/skills/broken/SKILL.md"));
         assertThat(verdict.summary()).contains("scanned 3 SKILL.md file(s)");
@@ -385,7 +392,11 @@ class SkillConformanceVetterTests {
 
     /** The conformance findings; the separate {@code mcp-degraded} advisory has its own tests. */
     private static List<Finding> findings(String skillMarkdown) {
-        return advisory().vet(snapshotOf(Map.of(PATH, skillMarkdown))).findings().stream()
+        return conformance(advisory().vet(snapshotOf(Map.of(PATH, skillMarkdown))));
+    }
+
+    private static List<Finding> conformance(Verdict verdict) {
+        return verdict.findings().stream()
                 .filter(finding -> !"mcp-degraded".equals(finding.id()))
                 .toList();
     }
