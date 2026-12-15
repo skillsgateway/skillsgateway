@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
 import java.io.IOException;
 import java.util.Optional;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -46,16 +47,40 @@ class McpFrontServlet extends HttpServlet {
     @Override
     protected void service(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        // A status, never sendError: see StatusOnlyErrors.
         Optional<McpRoute> route = McpRoute.of(request.getPathInfo());
         if (route.isEmpty()) {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
         request.setAttribute(
                 ATTRIBUTE,
                 new McpRequest(
                         route.get(), SecurityContextHolder.getContext().getAuthentication(), request.getRemoteAddr()));
-        transport.service(new AtTransportPath(request), response);
+        transport.service(new AtTransportPath(request), new StatusOnlyErrors(response));
+    }
+
+    /**
+     * The transport's refusals (405, 413, 415, 403 for a foreign origin) as plain statuses. An error
+     * dispatch would leave this chain for the web chain, which answers it with its own 401.
+     */
+    private static final class StatusOnlyErrors extends HttpServletResponseWrapper {
+
+        StatusOnlyErrors(HttpServletResponse response) {
+            super(response);
+        }
+
+        @Override
+        public void sendError(int status) {
+            setStatus(status);
+        }
+
+        @Override
+        public void sendError(int status, String message) throws IOException {
+            setStatus(status);
+            setContentType("text/plain;charset=UTF-8");
+            getWriter().write(message == null ? "" : message);
+        }
     }
 
     /** The request as the transport expects it: at {@code /mcp}, its endpoint, whatever route it came by. */
