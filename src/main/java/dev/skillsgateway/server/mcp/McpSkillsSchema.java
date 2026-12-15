@@ -2,6 +2,7 @@ package dev.skillsgateway.server.mcp;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import dev.skillsgateway.server.ingestion.SkillLayout;
 import io.modelcontextprotocol.modern.McpSchema;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +40,19 @@ final class McpSkillsSchema {
     record Skill(
             @JsonProperty("uri") String uri,
             @JsonProperty("frontmatter") Map<String, Object> frontmatter,
-            @JsonProperty("resources") List<SkillResource> resources) {}
+            @JsonProperty("resources") List<SkillResource> resources) {
+
+        /** The entry of a served skill whose URIs start with {@code base}. */
+        static Skill of(String base, McpSkillIndex.Skill skill) {
+            List<SkillResource> resources = skill.files().entrySet().stream()
+                    .map(file -> new SkillResource(
+                            base + "/" + file.getKey(),
+                            file.getValue().digest(),
+                            file.getValue().size()))
+                    .toList();
+            return new Skill(base + "/" + SkillLayout.SKILL_MD, skill.frontmatter(), resources);
+        }
+    }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record ListSkillsResult(

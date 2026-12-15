@@ -338,6 +338,14 @@ class SkillConformanceVetterTests {
         files.put("plugins/served/skills/served/SKILL.md", plain.formatted("served"));
         files.put("plugins/served/.mcp.json", "{\"mcpServers\":{\"srv\":{\"command\":\"node\",\"args\":[\"x.js\"]}}}");
         files.put("plugins/plain/skills/plain/SKILL.md", plain.formatted("plain"));
+        // Named by the manifest, so each skill's MCP name is <plugin>/<skill>.
+        files.put(".claude-plugin/marketplace.json", """
+                {"name": "m", "plugins": [
+                  {"name": "tools", "source": "./plugins/tools"},
+                  {"name": "hooked", "source": "./plugins/hooked"},
+                  {"name": "served", "source": "./plugins/served"},
+                  {"name": "plain", "source": "./plugins/plain"}]}
+                """);
 
         for (SkillConformanceVetter vetter : List.of(advisory(), enforcing())) {
             Verdict verdict = vetter.vet(snapshotOf(files));
@@ -378,6 +386,37 @@ class SkillConformanceVetterTests {
                     .startsWith("skill hello will arrive degraded")
                     .contains("allowed-tools");
         });
+    }
+
+    @Test
+    @SVCs({"SVC_GW_VETTING_0081"})
+    void theAdvisoryCoversEverySkillMcpServesUnderTheNameMcpServesItBy() {
+        String tools = "---\nname: %s\ndescription: Says hello. Use when greeting.\nallowed-tools: Read\n---\n";
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put(
+                ".claude-plugin/marketplace.json",
+                "{\"name\": \"m\", \"plugins\": [{\"name\": \"greeter\", \"source\": \"./plugins/hello\"}]}");
+        files.put("plugins/hello/skills/hello/SKILL.md", tools.formatted("hello"));
+        // A skills directory the plugin declares outside the skills/<name>/ shape: MCP serves it too.
+        files.put("plugins/hello/.claude-plugin/plugin.json", "{\"name\": \"greeter\", \"skills\": [\"./extra\"]}");
+        files.put("plugins/hello/extra/deep/SKILL.md", tools.formatted("deep"));
+        // No named plugin claims this one, so MCP serves it as a plain skill.
+        files.put("plugins/loose/skills/loose/SKILL.md", tools.formatted("loose"));
+
+        Verdict verdict = advisory().vet(snapshotOf(files));
+
+        Map<String, String> messages = new LinkedHashMap<>();
+        verdict.findings().stream()
+                .filter(finding -> "mcp-degraded".equals(finding.id()))
+                .forEach(finding -> messages.put(finding.location(), finding.message()));
+        assertThat(messages)
+                .containsOnlyKeys(
+                        "plugins/hello/skills/hello/SKILL.md",
+                        "plugins/hello/extra/deep/SKILL.md",
+                        "plugins/loose/skills/loose/SKILL.md");
+        assertThat(messages.get("plugins/hello/skills/hello/SKILL.md")).startsWith("skill greeter/hello will");
+        assertThat(messages.get("plugins/hello/extra/deep/SKILL.md")).startsWith("skill greeter/deep will");
+        assertThat(messages.get("plugins/loose/skills/loose/SKILL.md")).startsWith("skill loose will");
     }
 
     private static String messages(Verdict verdict, String skill) {

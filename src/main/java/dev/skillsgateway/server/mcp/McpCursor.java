@@ -11,6 +11,9 @@ final class McpCursor {
 
     private McpCursor() {}
 
+    /** A decoded cursor: where in the listing a page starts. */
+    record Offset(int value) {}
+
     static String encode(int offset) {
         return Base64.getUrlEncoder()
                 .withoutPadding()
@@ -18,16 +21,16 @@ final class McpCursor {
     }
 
     /** The offset a cursor names; {@code 0} for none. */
-    static int decode(String cursor) {
+    static Offset decode(String cursor) {
         if (cursor == null) {
-            return 0;
+            return new Offset(0);
         }
         try {
             String decoded = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.US_ASCII);
             if (decoded.startsWith(PREFIX)) {
                 int offset = Integer.parseInt(decoded.substring(PREFIX.length()));
                 if (offset >= 0) {
-                    return offset;
+                    return new Offset(offset);
                 }
             }
         } catch (IllegalArgumentException e) {

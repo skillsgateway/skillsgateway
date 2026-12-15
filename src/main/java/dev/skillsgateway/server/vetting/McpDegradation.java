@@ -2,6 +2,7 @@ package dev.skillsgateway.server.vetting;
 
 import dev.skillsgateway.server.ingestion.ManifestPolicy;
 import dev.skillsgateway.server.ingestion.PluginComponents;
+import dev.skillsgateway.server.ingestion.SkillLayout;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -15,14 +16,14 @@ import java.util.Set;
 /**
  * What a skill relies on that does not arrive over MCP (GW_VETTING_0073): frontmatter fields MCP clients
  * ignore, and the hooks or MCP servers of the plugin it ships in. Facts about content, read once per
- * snapshot; the vetter turns them into findings that never affect the verdict.
+ * snapshot; the vetter turns them into findings that never affect the verdict. Which skills MCP serves,
+ * and under what name, is {@link SkillLayout}'s answer, the one the MCP index uses.
  */
 final class McpDegradation {
 
     /** Frontmatter fields an MCP client does not act on. */
     static final List<String> IGNORED_FIELDS = List.of("allowed-tools", "model", "agent", "context", "hooks");
 
-    private static final String MANIFEST_PATH = ".claude-plugin/marketplace.json";
     private static final String PLUGIN_JSON = ".claude-plugin/plugin.json";
 
     private final SnapshotUnderVetting snapshot;
@@ -30,6 +31,7 @@ final class McpDegradation {
     private PluginComponents.Files files;
     private PluginComponents.Manifest manifest;
     private Map<String, List<String>> entries;
+    private List<SkillLayout.Skill> served;
     private final PluginComponents.Cache cache = new PluginComponents.Cache();
 
     McpDegradation(SnapshotUnderVetting snapshot) {
@@ -44,11 +46,10 @@ final class McpDegradation {
         return IGNORED_FIELDS.stream().filter(fields::containsKey).toList();
     }
 
-    /** The plugin root of a skill's SKILL.md: everything before its {@code skills/<name>/SKILL.md} tail. */
-    static String rootOf(String skillPath) {
-        String directory = skillPath.substring(0, skillPath.lastIndexOf('/'));
-        String skills = directory.substring(0, directory.lastIndexOf('/'));
-        return skills.equals("skills") ? "" : skills.substring(0, skills.length() - "/skills".length());
+    /** The skills MCP would serve from this snapshot, each with the name MCP serves it under. */
+    List<SkillLayout.Skill> served() throws IOException {
+        load();
+        return served;
     }
 
     /** What the plugin at {@code root} ships beyond its skills, e.g. {@code "hooks and MCP servers"}, or null. */
@@ -90,20 +91,15 @@ final class McpDegradation {
 
             @Override
             public byte[] read(String path) throws IOException {
-                return snapshot.read(path);
+                // Capped as the MCP index caps declarations, so both read the same manifest or neither.
+                byte[] content = snapshot.read(path);
+                return content == null || content.length > PluginComponents.MAX_DECLARATION_BYTES ? null : content;
             }
         };
         entries = new HashMap<>();
-        if (all.contains(MANIFEST_PATH)) {
-            byte[] content = snapshot.read(MANIFEST_PATH);
-            try {
-                manifest = content == null ? null : PluginComponents.Manifest.parse(MANIFEST_PATH, content);
-            } catch (IOException | RuntimeException e) {
-                manifest = null;
-            }
-            if (manifest != null) {
-                entries.putAll(PluginComponents.entriesByRoot(manifest, ManifestPolicy.MAX_PLUGINS));
-            }
+        manifest = all.contains(PluginComponents.MANIFEST_PATH) ? SkillLayout.manifest(files) : null;
+        if (manifest != null) {
+            entries.putAll(PluginComponents.entriesByRoot(manifest, ManifestPolicy.MAX_PLUGINS));
         }
         for (String path : all) {
             if (path.equals(PLUGIN_JSON) || path.endsWith("/" + PLUGIN_JSON)) {
@@ -112,6 +108,7 @@ final class McpDegradation {
                         java.util.Collections.singletonList(null));
             }
         }
+        served = SkillLayout.skills(files, manifest);
     }
 
     @Requirements({"GW_VETTING_0073"})

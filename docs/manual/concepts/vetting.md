@@ -711,7 +711,10 @@ waivable like any other finding.
 reason: the skill is fine over git, which is the delivery the verdict is about
 (GW_VETTING_0073 — *Skills degraded over MCP are reported*). The reviewer sees
 that a skill depends on something [Skills over MCP](../reference/mcp-skills.md)
-does not carry; nothing is blocked and no waiver is needed.
+does not carry; nothing is blocked and no waiver is needed. It covers every
+skill MCP would serve, including a skills directory a plugin declares outside
+`skills/`, and names each as MCP does: `<plugin>/<skill>` by the manifest's
+plugin name, or `<skill>` for a skill directory no named plugin claims.
 
 `skill-field-unknown` stays informational under both postures. The pinned
 specification is a snapshot of a document that still moves, and the
