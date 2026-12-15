@@ -65,12 +65,12 @@ test is shown failing before the code that makes it pass.
 
 ## 4. Loads and vetting
 
-- [ ] 4.1 `LoadsService` and `GET /api/v1/adoption/loads` (design 12) —
+- [x] 4.1 `LoadsService` and `GET /api/v1/adoption/loads` (design 12) —
       `@Requirements GW_OBSERVABILITY_0010`; SVC_GW_OBSERVABILITY_0010;
       `MachineApiRegistry` if adoption routes are listed there
-- [ ] 4.2 `mcp-degraded` in `SkillConformanceVetter`, `version()` bump
+- [x] 4.2 `mcp-degraded` in `SkillConformanceVetter`, `version()` bump
       (design 15) — `@Requirements GW_VETTING_0073`; SVC_GW_VETTING_0081
-- [ ] 4.3 Regenerate `openapi.json` and `types.gen.ts`
+- [x] 4.3 Regenerate `openapi.json` and `types.gen.ts`
 
 ## 5. Portal (GW_FACADE_0042, GW_OBSERVABILITY_0010)
 

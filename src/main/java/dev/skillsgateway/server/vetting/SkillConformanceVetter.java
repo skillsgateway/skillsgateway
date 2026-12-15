@@ -6,6 +6,7 @@ import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
@@ -65,7 +66,7 @@ public class SkillConformanceVetter implements Vetter {
     @Override
     @Requirements({"GW_INGEST_0028"})
     public String version() {
-        return spec.version() + "+" + (enforce ? "enforce" : "advisory");
+        return spec.version() + "+mcp1+" + (enforce ? "enforce" : "advisory");
     }
 
     @Override
@@ -81,6 +82,7 @@ public class SkillConformanceVetter implements Vetter {
     public Verdict vet(SnapshotUnderVetting snapshot) {
         List<Finding> findings = new ArrayList<>();
         int[] counts = new int[2]; // {examined, unread}
+        McpDegradation degradation = new McpDegradation(snapshot);
         try {
             snapshot.walk(SkillConformanceVetter::skillDefinition, (path, content) -> {
                 String text = ContentRules.text(content);
@@ -98,9 +100,11 @@ public class SkillConformanceVetter implements Vetter {
                     return;
                 }
                 counts[0]++;
-                for (SkillSpec.Defect defect : spec.validate(directoryOf(path), SkillFrontmatter.parse(text))) {
+                SkillFrontmatter.Parsed frontmatter = SkillFrontmatter.parse(text);
+                for (SkillSpec.Defect defect : spec.validate(directoryOf(path), frontmatter)) {
                     findings.add(new Finding(defect.ruleId(), severityOf(defect), path, defect.message()));
                 }
+                mcpDegraded(degradation, path, frontmatter).ifPresent(findings::add);
             });
         } catch (IOException e) {
             // Reading the snapshot failed midway; the chain records this as an error, which blocks.
@@ -116,6 +120,31 @@ public class SkillConformanceVetter implements Vetter {
      * specification has no opinion about — so blocking on an unrecognised key would turn next
      * month's field into this month's blocked marketplace.
      */
+    /**
+     * What will not arrive over MCP (GW_VETTING_0073). Always INFO and never through
+     * {@link #conformanceSeverity()}: the skill works over git, so enforce mode must not raise it.
+     */
+    @Requirements({"GW_VETTING_0073"})
+    private static Optional<Finding> mcpDegraded(
+            McpDegradation degradation, String path, SkillFrontmatter.Parsed frontmatter) {
+        List<String> fields = McpDegradation.ignoredFields(frontmatter.fields());
+        String shipped;
+        try {
+            shipped = degradation.shipped(McpDegradation.rootOf(path));
+        } catch (IOException | RuntimeException e) {
+            // Unreadable plugin declarations are the executable-surface vetter's finding, not this one's.
+            shipped = null;
+        }
+        if (fields.isEmpty() && shipped == null) {
+            return Optional.empty();
+        }
+        String directory = directoryOf(path);
+        String root = McpDegradation.rootOf(path);
+        String plugin = root.isEmpty() ? "" : root.substring(root.lastIndexOf('/') + 1) + "/";
+        return Optional.of(new Finding(
+                "mcp-degraded", Severity.INFO, path, McpDegradation.message(plugin + directory, fields, shipped)));
+    }
+
     private Severity severityOf(SkillSpec.Defect defect) {
         return SkillSpec.FIELD_UNKNOWN.equals(defect.ruleId()) ? Severity.INFO : conformanceSeverity();
     }
