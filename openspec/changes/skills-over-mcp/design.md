@@ -384,3 +384,29 @@ setting `skills-gateway.mcp.enabled=false`; the table can stay.
 ## Open Questions
 
 None. ADR 0026 decided issue #1061's five open questions.
+
+## Where the implementation departs from the text above
+
+- **Withheld reasons** gain `invalid-frontmatter` (no `name` or no
+  `description`). `name-mismatch` also covers a name that breaks the Agent
+  Skills naming rule or whose URI collides with another skill's.
+- **Nested skills** are served only as supporting files of the skill that
+  encloses them.
+- **The skill index is not conditional on MCP being enabled**, so the marketplace
+  MCP status lists withheld skills before an administrator turns MCP on.
+- **`resources/templates/list`** answers an empty page, like `resources/list`.
+- **Directory listings** name and describe `SKILL.md` from its frontmatter.
+- **Conformance suite** is `@modelcontextprotocol/conformance` 0.2.0-alpha.12,
+  because 0.1.16 has no Skills scenarios. The suite cannot send a header, so it
+  runs through a loopback proxy that adds the bearer token. Two SHOULD checks
+  in its manifest scenario are untestable, because `resources/list` is empty by
+  decision 1.
+- **`ClientTelemetryBoundaryTests`** (GW_OBSERVABILITY_0008 — *No
+  client-reported usage telemetry is ingested or reported*) admits exactly the
+  `/mcp` and `/mcp/*` servlet mappings. It gains an assertion that
+  report-shaped methods are unknown over MCP.
+- **Error dispatch.** A `sendError` from the front servlet or the SDK transport
+  used to be re-authenticated by the web chain and answered as `401`. MCP
+  refusals now stay on the MCP chain.
+- **The metadata endpoint** is mounted only while MCP is enabled. The first
+  mutation run showed that a portal session could read it otherwise.
