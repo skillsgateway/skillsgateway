@@ -41,9 +41,9 @@ class ClientTelemetryBoundaryTests extends AbstractGatewayTest {
 
     /**
      * The servlets that may be mounted: Spring's dispatcher, whose routes are walked above, the
-     * read-only facade.
+     * read-only facade, and the read-only MCP surface (ADR 0026), whose methods are checked below.
      */
-    private static final Set<String> SERVLET_MAPPINGS = Set.of("/", "/git/*");
+    private static final Set<String> SERVLET_MAPPINGS = Set.of("/", "/git/*", "/mcp", "/mcp/*");
 
     private static final List<String> OTLP_PATHS = List.of("/v1/metrics", "/v1/logs", "/v1/traces");
 
@@ -81,6 +81,15 @@ class ClientTelemetryBoundaryTests extends AbstractGatewayTest {
                     .getResponse()
                     .getStatus();
             assertThat(status).as("POST %s is not mapped", path).isEqualTo(404);
+        }
+
+        // The MCP servlet answers only the methods it serves; one that would carry a report is unknown.
+        McpTestClient mcp = new McpTestClient(port);
+        for (String method : List.of("telemetry/report", "notifications/message", "usage/record")) {
+            McpTestClient.Answer answer = mcp.call("/mcp", McpTestClient.bearer(newPat()), method, java.util.Map.of());
+            assertThat(answer.error().get("code").asInt())
+                    .as("%s over MCP", method)
+                    .isEqualTo(-32601);
         }
 
         // The adoption reports read the ledger, the served tips and the published commit tree, and
