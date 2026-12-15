@@ -109,6 +109,12 @@ skills-gateway:
 - **`estate.marketplaces[].mcp.endpoint` and `.global`** set that marketplace's
   own override. A declared value pins the marketplace even when it equals the
   default, so a later change to the default does not reach it.
+- **Prefer defaults off where assurance matters.** A marketplace's override is
+  deleted with it, and the built-in default is on, so a marketplace removed and
+  registered again under the same name is served over MCP until someone
+  switches it off. Declaring `estate.mcp.endpoint: false` and
+  `estate.mcp.global: false` makes MCP opt-in and closes that gap; see
+  [Settings](../reference/mcp-skills.md#settings).
 - **A key you leave out is not managed.** It is never touched, and there is no way
   to *clear* an override by declaring: removing a key leaves the stored setting as
   it was. Clear it with the [bulk change](../reference/api/marketplaces.md#post-mcpsettingsbulk)

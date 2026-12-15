@@ -74,7 +74,7 @@ only files the skill's index listed can be read.
 | Method | Answer |
 | --- | --- |
 | `server/discover` | The server's capabilities, including the Skills extension with `directoryRead: true`. |
-| `skills/list` | Every skill the request may see, 100 per page, with an opaque cursor. |
+| `skills/list` | Every skill the request may see, 100 per page, with an opaque cursor. A request without params is the first page. |
 | `skills/get` | One skill's entry, by its `SKILL.md` URI. |
 | `resources/read` | One file's bytes (text, or base64 for anything that is not well-formed UTF-8). |
 | `resources/directory/read` | A directory's children, from the same tree. `SKILL.md` is named and described from its frontmatter. |
@@ -171,6 +171,12 @@ extension's limits are withheld*).
 | `invalid-frontmatter` | No `name`, or no `description`. |
 | `uri-collision` | Its URI would equal another served skill's, or be a directory of one, for example a plain skill `foo` beside plugin `foo`'s skills. |
 
+A marketplace whose index cannot be built at all, for example because its
+`marketplace.json` is larger than 1 MiB, withholds nothing skill by skill: the
+settings report `withheld: null` (the portal says *could not be read*). Its own
+route fails closed, answering as unknown; the global listing skips it, logs
+why, and lists the other marketplaces.
+
 ## Settings
 
 Two runtime settings per marketplace, independent of each other
@@ -198,9 +204,23 @@ marketplace's own override. Each setting reports where it came from, as `source`
 - **One change reaches every marketplace without an override.** To make MCP
   opt-in, set the global defaults off once and turn on the few marketplaces that
   should be served.
+- **A reason alone is a change.** A settings request that carries only a
+  `reason` stores it and writes a ledger entry, so the note an administrator
+  gives is never silently dropped.
 - **An override pins.** An override that equals the default still pins the
   marketplace, so a later change to the global default does not reach it. Only
   *clearing* the override returns the marketplace to the global default.
+
+!!! warning "Settings do not outlive their marketplace"
+    A marketplace's own override is deleted with the marketplace. If an
+    administrator had switched one off over MCP, removed it and registers it
+    again under the same name, it resolves from the defaults, and the
+    built-in default is **on**: the first approved snapshot is served on both
+    endpoints. For a high-assurance deployment, make MCP opt-in by
+    [declaring](../guides/declarative-estate.md#skills-over-mcp) both global
+    defaults off (`skills-gateway.estate.mcp.endpoint: false` and
+    `skills-gateway.estate.mcp.global: false`) and turn on only the
+    marketplaces that should be served, so a re-registered name starts off.
 
 Change them in the portal ([Skills over MCP](portal.md#skills-over-mcp)), in the
 [settings API](api/marketplaces.md#skills-over-mcp-settings), across many

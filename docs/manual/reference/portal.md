@@ -532,7 +532,10 @@ the card is not shown. Its heading is *Skills over MCP*, and it shows:
   [wizard](#connect-a-client-over-mcp) composes it;
 - the skills **withheld** from MCP and why, from
   [`GET /api/v1/marketplaces/{name}/mcp`](api/marketplaces.md#get-marketplacesnamemcp).
-  They still work over git. Skills that would arrive *degraded* are the vetting
+  They still work over git. When the marketplace's skills could not be read at
+  all, the card says so rather than reporting that nothing is withheld. While
+  the marketplace's own endpoint is off there is no endpoint to show, and the card
+  says so and keeps the settings so an administrator can turn it back on. Skills that would arrive *degraded* are the vetting
   findings called
   [`mcp-degraded`](../concepts/vetting.md#skill-conformance).
 
