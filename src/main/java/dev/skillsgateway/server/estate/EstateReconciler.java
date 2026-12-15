@@ -19,6 +19,7 @@ import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredWebhook;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.Estate;
 import dev.skillsgateway.server.estate.EstateReconciliation.Entry;
 import dev.skillsgateway.server.mcp.McpSetting;
+import dev.skillsgateway.server.mcp.McpSettingSource;
 import dev.skillsgateway.server.mcp.McpSettingsService;
 import dev.skillsgateway.server.persistence.AuditSink;
 import dev.skillsgateway.server.persistence.Marketplace;
@@ -121,11 +122,12 @@ public class EstateReconciler {
     @Requirements({"GW_ESTATE_0001", "GW_ESTATE_0005"})
     public synchronized EstateReconciliation reconcile(Estate estate, String trigger) {
         List<Entry> entries = new ArrayList<>();
-        for (DeclaredMarketplace declared : estate.marketplaces()) {
-            entries.add(isolated("marketplace", declared.name(), () -> reconcileMarketplace(declared)));
-        }
+        // Defaults first, so a marketplace pin is decided against the defaults the estate declares.
         if (estate.mcp() != null && !estate.mcp().isEmpty()) {
             entries.add(isolated("mcp", "global-defaults", () -> reconcileMcpDefaults(estate.mcp())));
+        }
+        for (DeclaredMarketplace declared : estate.marketplaces()) {
+            entries.add(isolated("marketplace", declared.name(), () -> reconcileMarketplace(declared)));
         }
         for (DeclaredGrant declared : estate.grants()) {
             String name = grantName(declared);
@@ -342,15 +344,28 @@ public class EstateReconciler {
 
     private Optional<String> applyMcp(DeclaredMcp declared, McpSettingsService.Resolved stored, String marketplace) {
         List<String> changes = new ArrayList<>();
-        if (declared.endpoint() != null && stored.endpoint().enabled() != declared.endpoint()) {
+        if (needsWrite(declared.endpoint(), stored.endpoint(), marketplace)) {
             mcpSettingsService.set(McpSetting.ENDPOINT, declared.endpoint(), marketplace, null, ACTOR, null);
             changes.add("mcp.endpoint=" + declared.endpoint());
         }
-        if (declared.global() != null && stored.global().enabled() != declared.global()) {
+        if (needsWrite(declared.global(), stored.global(), marketplace)) {
             mcpSettingsService.set(McpSetting.GLOBAL, declared.global(), marketplace, null, ACTOR, null);
             changes.add("mcp.global=" + declared.global());
         }
         return changes.isEmpty() ? Optional.empty() : Optional.of(String.join("; ", changes));
+    }
+
+    /**
+     * A declared marketplace value is an override even when it equals what the marketplace resolves
+     * to now, so a later change to the global default cannot move it (GW_FACADE_0039). The global
+     * defaults have nothing above them to pin against, so only a differing value is written.
+     */
+    private static boolean needsWrite(Boolean declared, McpSettingsService.Resolution stored, String marketplace) {
+        if (declared == null) {
+            return false;
+        }
+        boolean pinned = marketplace == null || stored.source() == McpSettingSource.MARKETPLACE;
+        return !pinned || stored.enabled() != declared;
     }
 
     /** The automatic-approval service's refusals are this entry's failure, as the API's are its 4xx. */

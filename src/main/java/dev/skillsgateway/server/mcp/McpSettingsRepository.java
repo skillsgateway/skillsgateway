@@ -2,8 +2,10 @@ package dev.skillsgateway.server.mcp;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -52,6 +54,16 @@ public class McpSettingsRepository {
                 .param("marketplaceId", marketplaceId)
                 .query(McpSettingsRepository::map)
                 .list();
+    }
+
+    /** One scope's row for one setting; a null marketplace id is the global default. */
+    Optional<McpSettingRow> find(Long marketplaceId, McpSetting setting) {
+        return jdbc.sql("SELECT * FROM mcp_settings WHERE marketplace_id IS NOT DISTINCT FROM :marketplaceId"
+                        + " AND setting = :setting::mcp_setting")
+                .param("marketplaceId", marketplaceId, Types.BIGINT)
+                .param("setting", setting.wire())
+                .query(McpSettingsRepository::map)
+                .optional();
     }
 
     List<McpSettingRow> findGlobal() {

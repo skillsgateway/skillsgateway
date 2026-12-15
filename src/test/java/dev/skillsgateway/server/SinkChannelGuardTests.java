@@ -125,6 +125,7 @@ class SinkChannelGuardTests extends AbstractGatewayTest {
                                         null,
                                         "sibling-secret-0123456789abcdef")),
                         null,
+                        null,
                         null),
                 "api");
 

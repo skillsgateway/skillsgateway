@@ -35,48 +35,6 @@ public record SkillsGatewayProperties(
         Ingestion ingestion,
         Mirror mirror) {
 
-    /** The shape before MCP, kept so that code constructing the properties directly need not name it. */
-    public SkillsGatewayProperties(
-            Path dataDir,
-            List<String> allowedUrlSchemes,
-            Boolean devInsecureAuth,
-            Webhooks webhooks,
-            AuditExport auditExport,
-            Retention retention,
-            Vetting vetting,
-            Approval approval,
-            Sync sync,
-            Catalog catalog,
-            Tokens tokens,
-            Roles roles,
-            Oidc oidc,
-            Facade facade,
-            Estate estate,
-            Storage storage,
-            Ingestion ingestion,
-            Mirror mirror) {
-        this(
-                dataDir,
-                allowedUrlSchemes,
-                devInsecureAuth,
-                webhooks,
-                auditExport,
-                retention,
-                vetting,
-                approval,
-                sync,
-                catalog,
-                null,
-                tokens,
-                roles,
-                oidc,
-                facade,
-                estate,
-                storage,
-                ingestion,
-                mirror);
-    }
-
     @ConstructorBinding
     public SkillsGatewayProperties {
         if (dataDir == null) {
@@ -712,15 +670,6 @@ public record SkillsGatewayProperties(
             policyRules = policyRules == null ? List.of() : List.copyOf(policyRules);
         }
 
-        public Estate(
-                List<DeclaredMarketplace> marketplaces,
-                List<DeclaredGrant> grants,
-                List<DeclaredWebhook> webhooks,
-                List<DeclaredAuditSink> auditSinks,
-                List<DeclaredPolicyRule> policyRules) {
-            this(marketplaces, grants, webhooks, auditSinks, policyRules, null);
-        }
-
         public boolean isEmpty() {
             return marketplaces.isEmpty()
                     && grants.isEmpty()
@@ -761,20 +710,6 @@ public record SkillsGatewayProperties(
 
         @ConstructorBinding
         public DeclaredMarketplace {}
-
-        public DeclaredMarketplace(
-                String name,
-                String url,
-                String syncMode,
-                String origin,
-                String pushPolicy,
-                DeclaredAutoApproval autoApproval) {
-            this(name, url, syncMode, origin, pushPolicy, autoApproval, null);
-        }
-
-        public DeclaredMarketplace(String name, String url, String syncMode, String origin, String pushPolicy) {
-            this(name, url, syncMode, origin, pushPolicy, null, null);
-        }
     }
 
     /**

@@ -114,13 +114,6 @@ public class SkillConformanceVetter implements Vetter {
     }
 
     /**
-     * A defect's severity is the posture, with one exception: a frontmatter key the pinned
-     * specification does not define never rises above informational. The pin is a snapshot of a
-     * moving document, and {@code metadata} exists precisely so clients can carry properties the
-     * specification has no opinion about — so blocking on an unrecognised key would turn next
-     * month's field into this month's blocked marketplace.
-     */
-    /**
      * What will not arrive over MCP (GW_VETTING_0073). Always INFO and never through
      * {@link #conformanceSeverity()}: the skill works over git, so enforce mode must not raise it.
      */
@@ -145,6 +138,13 @@ public class SkillConformanceVetter implements Vetter {
                 "mcp-degraded", Severity.INFO, path, McpDegradation.message(plugin + directory, fields, shipped)));
     }
 
+    /**
+     * A defect's severity is the posture, with one exception: a frontmatter key the pinned
+     * specification does not define never rises above informational. The pin is a snapshot of a
+     * moving document, and {@code metadata} exists precisely so clients can carry properties the
+     * specification has no opinion about — so blocking on an unrecognised key would turn next
+     * month's field into this month's blocked marketplace.
+     */
     private Severity severityOf(SkillSpec.Defect defect) {
         return SkillSpec.FIELD_UNKNOWN.equals(defect.ruleId()) ? Severity.INFO : conformanceSeverity();
     }

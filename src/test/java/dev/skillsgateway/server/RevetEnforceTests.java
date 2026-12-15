@@ -277,6 +277,25 @@ class RevetEnforceTests extends AbstractGatewayTest {
         assertThat(events).contains(WebhookEvent.SNAPSHOT_REVET_VIOLATION, WebhookEvent.SNAPSHOT_REVOKED);
     }
 
+    /** The same blast radius over MCP: a skill load or resource read delivered the content, a listing did not. */
+    @Test
+    @SVCs({"SVC_GW_VETTING_0016"})
+    void aViolationNamesTheIdentitiesThatReadTheSnapshotOverMcp() throws Exception {
+        Registered registered = approvedWithLapsedWaiver("revetmcp");
+        String name = registered.marketplace().name();
+        String sha = registered.snapshot().sha();
+        fetchLogRepository.append("mcp", "erin", name, "mcp-load", "/mcp", sha, "skill=a path=SKILL.md");
+        fetchLogRepository.append("mcp", "frank", name, "mcp-read", "/mcp", sha, "skill=a path=SKILL.md");
+        fetchLogRepository.append("mcp", "grace", name, "mcp-list", "/mcp", sha, null);
+
+        RevetService.RevetResult result =
+                revetService.revetSnapshot(registered.snapshot().id(), "alice");
+
+        assertThat(result.affected())
+                .extracting(FetchLogRepository.Fetcher::principal)
+                .containsExactlyInAnyOrder("erin", "frank");
+    }
+
     /** Every step of a retraction and its reversal, readable from the ledger alone. */
     @Test
     @SVCs({"SVC_GW_VETTING_0017"})

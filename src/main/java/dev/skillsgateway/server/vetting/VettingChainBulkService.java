@@ -1,11 +1,11 @@
 package dev.skillsgateway.server.vetting;
 
+import dev.skillsgateway.server.admin.BulkRequests;
 import io.github.reqstool.annotations.Requirements;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -43,10 +43,11 @@ public class VettingChainBulkService {
     @Requirements({"GW_VETTING_0036", "GW_VETTING_0037"})
     public BulkChainResult apply(BulkChainChange request, String principal) {
         if (request == null || request.action() == null || request.action().isBlank()) {
-            throw unprocessable("the 'action' field is required (set-mode, set-order, set-vetter or clear)");
+            throw BulkRequests.unprocessable(
+                    "the 'action' field is required (set-mode, set-order, set-vetter or clear)");
         }
-        BulkChainChange.Action action = parse(() -> BulkChainChange.Action.of(request.action()));
-        List<String> marketplaces = distinctNames(request.marketplaces());
+        BulkChainChange.Action action = BulkRequests.parse(() -> BulkChainChange.Action.of(request.action()));
+        List<String> marketplaces = BulkRequests.distinctNames(request.marketplaces());
         Plan plan = validate(action, request);
 
         String correlationId = UUID.randomUUID().toString();
@@ -54,15 +55,8 @@ public class VettingChainBulkService {
         for (String marketplace : marketplaces) {
             results.add(applyOne(action, plan, request, marketplace, principal, correlationId));
         }
-        // The counts are derived from the outcomes rather than tallied alongside them: a summary
-        // that could disagree with the list it summarises is the failure this response shape exists
-        // to prevent, and two places to increment is how that disagreement arrives.
-        return new BulkChainResult(
-                correlationId,
-                count(results, BulkChainResult.Status.APPLIED),
-                count(results, BulkChainResult.Status.UNCHANGED),
-                count(results, BulkChainResult.Status.FAILED),
-                results);
+        // The counts are derived from the outcomes, never tallied alongside them.
+        return BulkChainResult.of(correlationId, results);
     }
 
     /** The request's shape, once it is known to be one the gateway could carry out. */
@@ -76,29 +70,30 @@ public class VettingChainBulkService {
         return switch (action) {
             case SET_MODE -> {
                 if (request.mode() == null || request.mode().isBlank()) {
-                    throw unprocessable("the 'mode' field is required (run-all or stop-after-fail)");
+                    throw BulkRequests.unprocessable("the 'mode' field is required (run-all or stop-after-fail)");
                 }
                 try {
                     yield new Plan(ChainMode.of(request.mode()), null, null);
                 } catch (IllegalArgumentException e) {
-                    throw unprocessable(e.getMessage());
+                    throw BulkRequests.unprocessable(e.getMessage());
                 }
             }
             case SET_ORDER -> new Plan(null, settingsService.validateOrder(request.vetters()), null);
             case SET_VETTER -> {
                 toggleService.requireKnown(request.vetter());
                 if (request.enabled() == null) {
-                    throw unprocessable("the 'enabled' field is required (true or false)");
+                    throw BulkRequests.unprocessable("the 'enabled' field is required (true or false)");
                 }
                 yield new Plan(null, null, null);
             }
             case CLEAR -> {
                 if (request.clear() == null || request.clear().isEmpty()) {
-                    throw unprocessable("the 'clear' field must name at least one of mode, order or vetters");
+                    throw BulkRequests.unprocessable(
+                            "the 'clear' field must name at least one of mode, order or vetters");
                 }
                 LinkedHashSet<BulkChainChange.Clear> kinds = new LinkedHashSet<>();
                 for (String kind : request.clear()) {
-                    kinds.add(parse(() -> BulkChainChange.Clear.of(kind)));
+                    kinds.add(BulkRequests.parse(() -> BulkChainChange.Clear.of(kind)));
                 }
                 yield new Plan(null, null, List.copyOf(kinds));
             }
@@ -173,43 +168,7 @@ public class VettingChainBulkService {
                 : applied(marketplace, "cleared " + String.join(", ", cleared));
     }
 
-    private static int count(List<BulkChainResult.Outcome> results, BulkChainResult.Status status) {
-        return (int)
-                results.stream().filter(outcome -> outcome.status() == status).count();
-    }
-
     private static BulkChainResult.Outcome applied(String marketplace, String detail) {
         return new BulkChainResult.Outcome(marketplace, BulkChainResult.Status.APPLIED, detail);
-    }
-
-    /**
-     * The named marketplaces, blanks refused and duplicates folded. A name given twice would be two
-     * ledger entries for one decision, which is the shape this endpoint exists to avoid.
-     */
-    private static List<String> distinctNames(List<String> requested) {
-        if (requested == null || requested.isEmpty()) {
-            throw unprocessable("the 'marketplaces' field must name at least one marketplace");
-        }
-        LinkedHashSet<String> names = new LinkedHashSet<>();
-        for (String name : requested) {
-            if (name == null || name.isBlank()) {
-                throw unprocessable("a marketplace name in 'marketplaces' is blank");
-            }
-            names.add(name.trim());
-        }
-        return List.copyOf(names);
-    }
-
-    /** A wire name the gateway does not know is a request it can carry out no part of, so 422. */
-    private static <T> T parse(java.util.function.Supplier<T> parser) {
-        try {
-            return parser.get();
-        } catch (IllegalArgumentException e) {
-            throw unprocessable(e.getMessage());
-        }
-    }
-
-    private static ResponseStatusException unprocessable(String message) {
-        return new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, message);
     }
 }

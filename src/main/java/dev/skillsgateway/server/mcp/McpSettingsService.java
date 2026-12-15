@@ -1,6 +1,7 @@
 package dev.skillsgateway.server.mcp;
 
 import dev.skillsgateway.server.admin.AdminAuditLogger;
+import dev.skillsgateway.server.admin.LedgerScope;
 import dev.skillsgateway.server.persistence.Marketplace;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import io.github.reqstool.annotations.Requirements;
@@ -29,9 +30,6 @@ public class McpSettingsService {
     public static final String EVENT_GLOBAL_INCLUDED = "mcp-global-included";
     public static final String EVENT_GLOBAL_EXCLUDED = "mcp-global-excluded";
     public static final String EVENT_CLEARED = "mcp-setting-cleared";
-
-    /** The ledger's marketplace column is NOT NULL; the global defaults use this placeholder. */
-    private static final String GLOBAL_SCOPE = "-";
 
     private final McpSettingsRepository repository;
     private final MarketplaceRepository marketplaceRepository;
@@ -102,8 +100,9 @@ public class McpSettingsService {
 
     /**
      * Sets a setting globally ({@code marketplaceName} null) or for one marketplace. An override that
-     * already holds the value is left alone and unaudited, so a repeat changes nothing; one that
-     * differs, or none at all, is written and recorded. Answers whether anything was written.
+     * already holds the value and the reason is left alone and unaudited, so a repeat changes
+     * nothing; one that differs in either, or none at all, is written and recorded. A blank reason
+     * on a repeat does not erase the stored one. Answers whether anything was written.
      */
     @Requirements({"GW_FACADE_0039"})
     public boolean set(
@@ -113,20 +112,16 @@ public class McpSettingsService {
             String reason,
             String principal,
             String correlationId) {
-        Scope scope = scopeOf(marketplaceName);
-        McpSettingRow existing = rowOf(scope, setting);
-        if (existing != null && existing.enabled() == enabled) {
+        LedgerScope scope = scopeOf(marketplaceName);
+        String newReason = blankToNull(reason);
+        McpSettingRow existing = repository.find(scope.marketplaceId(), setting).orElse(null);
+        if (existing != null
+                && existing.enabled() == enabled
+                && (newReason == null || newReason.equals(existing.reason()))) {
             return false;
         }
-        repository.upsert(scope.marketplaceId(), setting, enabled, blankToNull(reason), principal);
-        auditLogger.record(
-                principal,
-                scope.ledgerMarketplace(),
-                eventFor(setting, enabled),
-                null,
-                "setting=%s scope=%s%s%s"
-                        .formatted(
-                                setting.wire(), scope.description(), reasonSuffix(reason), bulkSuffix(correlationId)));
+        repository.upsert(scope.marketplaceId(), setting, enabled, newReason, principal);
+        audit(principal, scope, eventFor(setting, enabled), setting, reason, correlationId);
         return true;
     }
 
@@ -137,7 +132,7 @@ public class McpSettingsService {
     @Requirements({"GW_FACADE_0039"})
     public boolean clear(
             McpSetting setting, String marketplaceName, String reason, String principal, String correlationId) {
-        Scope scope = scopeOf(marketplaceName);
+        LedgerScope scope = scopeOf(marketplaceName);
         if (scope.marketplaceId() == null) {
             throw new ResponseStatusException(
                     HttpStatus.UNPROCESSABLE_CONTENT, "an override is cleared for a marketplace, not globally");
@@ -145,15 +140,28 @@ public class McpSettingsService {
         if (!repository.delete(scope.marketplaceId(), setting)) {
             return false;
         }
+        audit(principal, scope, EVENT_CLEARED, setting, reason, correlationId);
+        return true;
+    }
+
+    private void audit(
+            String principal,
+            LedgerScope scope,
+            String event,
+            McpSetting setting,
+            String reason,
+            String correlationId) {
         auditLogger.record(
                 principal,
                 scope.ledgerMarketplace(),
-                EVENT_CLEARED,
+                event,
                 null,
                 "setting=%s scope=%s%s%s"
                         .formatted(
-                                setting.wire(), scope.description(), reasonSuffix(reason), bulkSuffix(correlationId)));
-        return true;
+                                setting.wire(),
+                                scope.description(),
+                                LedgerScope.reasonSuffix(reason),
+                                LedgerScope.bulkSuffix(correlationId)));
     }
 
     private static String eventFor(McpSetting setting, boolean enabled) {
@@ -161,16 +169,6 @@ public class McpSettingsService {
             case ENDPOINT -> enabled ? EVENT_ENDPOINT_ENABLED : EVENT_ENDPOINT_DISABLED;
             case GLOBAL -> enabled ? EVENT_GLOBAL_INCLUDED : EVENT_GLOBAL_EXCLUDED;
         };
-    }
-
-    private McpSettingRow rowOf(Scope scope, McpSetting setting) {
-        List<McpSettingRow> rows =
-                scope.marketplaceId() == null ? repository.findGlobal() : repository.findFor(scope.marketplaceId());
-        return rows.stream()
-                .filter(row -> row.setting() == setting
-                        && java.util.Objects.equals(row.marketplaceId(), scope.marketplaceId()))
-                .findFirst()
-                .orElse(null);
     }
 
     private static Resolved resolved(List<McpSettingRow> rows, Long marketplaceId) {
@@ -202,35 +200,8 @@ public class McpSettingsService {
         return new Resolution(row.enabled(), source, row.reason(), row.updatedBy(), row.updatedAt());
     }
 
-    private record Scope(Long marketplaceId, String name) {
-
-        String ledgerMarketplace() {
-            return marketplaceId == null ? GLOBAL_SCOPE : name;
-        }
-
-        String description() {
-            return marketplaceId == null ? "global" : "marketplace(" + name + ")";
-        }
-    }
-
-    private Scope scopeOf(String marketplaceName) {
-        if (marketplaceName == null || marketplaceName.isBlank()) {
-            return new Scope(null, null);
-        }
-        Marketplace marketplace = marketplaceRepository
-                .findByName(marketplaceName)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "marketplace '%s' not found".formatted(marketplaceName)));
-        return new Scope(marketplace.id(), marketplace.name());
-    }
-
-    /** The thread that ties one marketplace's entry to the estate-wide act it was part of. */
-    static String bulkSuffix(String correlationId) {
-        return correlationId == null || correlationId.isBlank() ? "" : " bulk=" + correlationId;
-    }
-
-    private static String reasonSuffix(String reason) {
-        return reason == null || reason.isBlank() ? "" : " reason=" + reason;
+    private LedgerScope scopeOf(String marketplaceName) {
+        return LedgerScope.of(marketplaceRepository, marketplaceName);
     }
 
     private static String blankToNull(String value) {

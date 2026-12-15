@@ -1,12 +1,12 @@
 package dev.skillsgateway.server.mcp;
 
+import dev.skillsgateway.server.admin.BulkRequests;
 import dev.skillsgateway.server.vetting.BulkChainResult;
 import io.github.reqstool.annotations.Requirements;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -30,15 +30,15 @@ public class McpBulkService {
     @Requirements({"GW_FACADE_0040"})
     public BulkChainResult apply(McpBulkChange request, String principal) {
         if (request == null || request.action() == null || request.action().isBlank()) {
-            throw unprocessable("the 'action' field is required (set-endpoint, set-global or clear)");
+            throw BulkRequests.unprocessable("the 'action' field is required (set-endpoint, set-global or clear)");
         }
-        McpBulkChange.Action action = parse(() -> McpBulkChange.Action.of(request.action()));
-        List<String> marketplaces = distinctNames(request.marketplaces());
+        McpBulkChange.Action action = BulkRequests.parse(() -> McpBulkChange.Action.of(request.action()));
+        List<String> marketplaces = BulkRequests.distinctNames(request.marketplaces());
         List<McpSetting> toClear = List.of();
         if (action == McpBulkChange.Action.CLEAR) {
             toClear = clearKinds(request.settings());
         } else if (request.value() == null) {
-            throw unprocessable("the 'value' field is required (true or false)");
+            throw BulkRequests.unprocessable("the 'value' field is required (true or false)");
         }
 
         String correlationId = UUID.randomUUID().toString();
@@ -46,12 +46,7 @@ public class McpBulkService {
         for (String marketplace : marketplaces) {
             results.add(applyOne(action, toClear, request, marketplace, principal, correlationId));
         }
-        return new BulkChainResult(
-                correlationId,
-                count(results, BulkChainResult.Status.APPLIED),
-                count(results, BulkChainResult.Status.UNCHANGED),
-                count(results, BulkChainResult.Status.FAILED),
-                results);
+        return BulkChainResult.of(correlationId, results);
     }
 
     private BulkChainResult.Outcome applyOne(
@@ -104,40 +99,8 @@ public class McpBulkService {
         }
         LinkedHashSet<McpSetting> kinds = new LinkedHashSet<>();
         for (String name : requested) {
-            kinds.add(parse(() -> McpSetting.of(name)));
+            kinds.add(BulkRequests.parse(() -> McpSetting.of(name)));
         }
         return List.copyOf(kinds);
-    }
-
-    private static int count(List<BulkChainResult.Outcome> results, BulkChainResult.Status status) {
-        return (int)
-                results.stream().filter(outcome -> outcome.status() == status).count();
-    }
-
-    /** Blanks refused and duplicates folded: a name given twice would be two ledger entries for one decision. */
-    private static List<String> distinctNames(List<String> requested) {
-        if (requested == null || requested.isEmpty()) {
-            throw unprocessable("the 'marketplaces' field must name at least one marketplace");
-        }
-        LinkedHashSet<String> names = new LinkedHashSet<>();
-        for (String name : requested) {
-            if (name == null || name.isBlank()) {
-                throw unprocessable("a marketplace name in 'marketplaces' is blank");
-            }
-            names.add(name.trim());
-        }
-        return List.copyOf(names);
-    }
-
-    private static <T> T parse(java.util.function.Supplier<T> parser) {
-        try {
-            return parser.get();
-        } catch (IllegalArgumentException e) {
-            throw unprocessable(e.getMessage());
-        }
-    }
-
-    private static ResponseStatusException unprocessable(String message) {
-        return new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, message);
     }
 }

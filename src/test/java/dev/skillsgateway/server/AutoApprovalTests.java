@@ -536,6 +536,7 @@ class AutoApprovalTests extends AbstractExternalSourceTest {
                 null,
                 null,
                 null,
+                null,
                 null);
 
         EstateReconciliation report = estateReconciler.reconcile(estate, "api");
@@ -668,11 +669,11 @@ class AutoApprovalTests extends AbstractExternalSourceTest {
     }
 
     private static Estate estateOf(DeclaredMarketplace marketplace) {
-        return new Estate(List.of(marketplace), null, null, null, null);
+        return new Estate(List.of(marketplace), null, null, null, null, null);
     }
 
     private static DeclaredMarketplace declared(String name, String url, DeclaredAutoApproval autoApproval) {
-        return new DeclaredMarketplace(name, url, null, null, null, autoApproval);
+        return new DeclaredMarketplace(name, url, null, null, null, autoApproval, null);
     }
 
     private static String forgeUrl() {

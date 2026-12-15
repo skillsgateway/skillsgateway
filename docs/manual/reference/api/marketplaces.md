@@ -1343,7 +1343,7 @@ A `rejected` or `revoked` snapshot is refused with `409`.
 | `revoked` | Whether this run revoked and unpublished the snapshot. Always `false` in `warn` mode and for `INCONCLUSIVE`. |
 | `mode` | The re-vetting mode in force. |
 | `uncovered` | The blocking findings no active waiver covers — the reason for a violation. |
-| `affected` | Identities that had already fetched this snapshot's content. |
+| `affected` | Identities that had already received this snapshot's content, over git or MCP. |
 
 | Status | Cause |
 | --- | --- |
@@ -1369,7 +1369,7 @@ and the individual `results`.
 ### `GET /snapshots/{id}/fetchers`
 
 Every authenticated identity this snapshot's content was **sent** to through
-the git facade **from this snapshot's marketplace**, with how often and when it
+the git facade or over MCP (a skill load or a resource read) **from this snapshot's marketplace**, with how often and when it
 last was — the blast radius of a retroactive violation, read from the fetch
 ledger. The same commit served by another marketplace reached another audience,
 and is not reported here.

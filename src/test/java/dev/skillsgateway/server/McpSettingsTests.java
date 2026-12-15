@@ -51,6 +51,20 @@ class McpSettingsTests extends AbstractGatewayTest {
 
     @Test
     @SVCs({"SVC_GW_FACADE_0045"})
+    void a_reason_only_change_is_stored_and_audited_but_a_repeat_is_not() throws Exception {
+        String name = register("mcp-reason");
+        putMarketplace(name, "{\"endpoint\": false, \"reason\": \"old\"}", root).andExpect(status().isOk());
+        putMarketplace(name, "{\"endpoint\": false, \"reason\": \"new\"}", root).andExpect(status().isOk());
+        putMarketplace(name, "{\"endpoint\": false, \"reason\": \"new\"}", root).andExpect(status().isOk());
+
+        assertThat(entries(name)).hasSize(2);
+        assertThat(entries(name).get(1)[1]).contains("setting=endpoint", "reason=new");
+        mockMvc.perform(get("/api/v1/marketplaces/{name}/mcp", name).with(root))
+                .andExpect(jsonPath("$.endpoint.reason").value("new"));
+    }
+
+    @Test
+    @SVCs({"SVC_GW_FACADE_0045"})
     void settings_resolve_from_default_global_default_and_override_and_clearing_returns_to_the_global_default()
             throws Exception {
         String plain = register("mcp-plain");
@@ -129,7 +143,8 @@ class McpSettingsTests extends AbstractGatewayTest {
         }
         List<String> preset = names.subList(0, 3);
         for (String name : preset) {
-            putMarketplace(name, "{\"endpoint\": false}", root).andExpect(status().isOk());
+            putMarketplace(name, "{\"endpoint\": false, \"reason\": \"opt-in\"}", root)
+                    .andExpect(status().isOk());
         }
         String missing = uniqueName("mcp-gone");
         List<String> requested = new ArrayList<>(names);

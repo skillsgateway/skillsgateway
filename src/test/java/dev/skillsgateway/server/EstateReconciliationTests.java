@@ -36,8 +36,10 @@ import dev.skillsgateway.server.webhook.WebhookEvent;
 import io.github.reqstool.annotations.SVCs;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
 
 /**
@@ -106,6 +108,15 @@ class EstateReconciliationTests extends AbstractGatewayTest {
 
     @Autowired
     private PolicyRuleService policyRuleService;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    /** The global MCP defaults are shared by every test in the context; none may leave one behind. */
+    @AfterEach
+    void noGlobalMcpDefaults() {
+        jdbc.sql("DELETE FROM mcp_settings WHERE marketplace_id IS NULL").update();
+    }
 
     @Test
     @SVCs({"SVC_GW_ESTATE_0001"})
@@ -222,6 +233,41 @@ class EstateReconciliationTests extends AbstractGatewayTest {
         assertThat(fetchLogRepository.maxId()).isEqualTo(ledgerAfterFirst);
     }
 
+    /** A declared value equal to the current default is still a pin, or a later default change moves it. */
+    @Test
+    @SVCs({"SVC_GW_ESTATE_0007"})
+    void a_declared_mcp_value_equal_to_the_default_is_pinned_against_a_later_default_change() {
+        String pinned = uniqueName("estate-mcp-pinned");
+        Estate estate = new Estate(
+                List.of(new DeclaredMarketplace(
+                        pinned,
+                        "https://example.invalid/" + pinned + ".git",
+                        null,
+                        null,
+                        null,
+                        null,
+                        new DeclaredMcp(true, null))),
+                null,
+                null,
+                null,
+                null,
+                null);
+
+        // Declared on while the built-in default is also on: it must still be written as an override.
+        assertThat(reconciler.reconcile(estate, "api").failed()).isZero();
+        long id = marketplaceRepository.findByName(pinned).orElseThrow().id();
+        assertThat(mcpSettingsService.resolve(id).endpoint().source()).isEqualTo(McpSettingSource.MARKETPLACE);
+
+        mcpSettingsService.set(McpSetting.ENDPOINT, false, null, null, "root", null);
+
+        assertThat(mcpSettingsService.resolve(id).endpoint().enabled()).isTrue();
+
+        // And it converges: another pass writes nothing.
+        long ledger = fetchLogRepository.maxId();
+        assertThat(reconciler.reconcile(estate, "api").updated()).isZero();
+        assertThat(fetchLogRepository.maxId()).isEqualTo(ledger);
+    }
+
     @Test
     @SVCs({"SVC_GW_ESTATE_0001"})
     void a_converged_estate_reconciles_with_zero_writes_and_zero_ledger_entries() throws Exception {
@@ -282,13 +328,25 @@ class EstateReconciliationTests extends AbstractGatewayTest {
         String fresh = uniqueName("estate-fresh");
         Estate estate = new Estate(
                 List.of(
-                        new DeclaredMarketplace("estate-evil", "ssh://evil.invalid/repo.git", null, null, null),
-                        new DeclaredMarketplace("catalog", "https://example.invalid/catalog.git", null, null, null),
-                        new DeclaredMarketplace(drift, "https://example.invalid/other.git", null, null, null),
-                        new DeclaredMarketplace(typo, "https://example.invalid/corrected.git", null, null, null),
                         new DeclaredMarketplace(
-                                "estate-webhookmode", "https://example.invalid/wh.git", "webhook", null, null),
-                        new DeclaredMarketplace(fresh, "https://example.invalid/fresh.git", "scheduled", null, null)),
+                                "estate-evil", "ssh://evil.invalid/repo.git", null, null, null, null, null),
+                        new DeclaredMarketplace(
+                                "catalog", "https://example.invalid/catalog.git", null, null, null, null, null),
+                        new DeclaredMarketplace(
+                                drift, "https://example.invalid/other.git", null, null, null, null, null),
+                        new DeclaredMarketplace(
+                                typo, "https://example.invalid/corrected.git", null, null, null, null, null),
+                        new DeclaredMarketplace(
+                                "estate-webhookmode",
+                                "https://example.invalid/wh.git",
+                                "webhook",
+                                null,
+                                null,
+                                null,
+                                null),
+                        new DeclaredMarketplace(
+                                fresh, "https://example.invalid/fresh.git", "scheduled", null, null, null, null)),
+                null,
                 null,
                 null,
                 null,
@@ -360,6 +418,7 @@ class EstateReconciliationTests extends AbstractGatewayTest {
                         new DeclaredGrant("estate-orphan", "approver", "estate-no-such-marketplace")),
                 null,
                 null,
+                null,
                 null);
 
         EstateReconciliation report = reconciler.reconcile(estate, "api");
@@ -393,6 +452,7 @@ class EstateReconciliationTests extends AbstractGatewayTest {
                                 new DeclaredGrant(padded, "auditor", null),
                                 new DeclaredGrant(bidi, "auditor", null),
                                 new DeclaredGrant(good, "auditor", null)),
+                        null,
                         null,
                         null,
                         null),
@@ -430,6 +490,7 @@ class EstateReconciliationTests extends AbstractGatewayTest {
                 null,
                 List.of(new DeclaredWebhook("estate-rotate", "https://rotate.invalid/hook", null, first)),
                 List.of(new DeclaredAuditSink("estate-rotate-sink", "https://rotate.invalid/sink", first, 5L, 100)),
+                null,
                 null);
         reconciler.reconcile(v1, "api");
         WebhookSubscriber hook =
@@ -444,6 +505,7 @@ class EstateReconciliationTests extends AbstractGatewayTest {
                 null,
                 List.of(new DeclaredWebhook("estate-rotate", "https://rotate.invalid/hook", null, second)),
                 List.of(new DeclaredAuditSink("estate-rotate-sink", "https://rotate.invalid/sink", second, 999L, 200)),
+                null,
                 null);
         EstateReconciliation rotated = reconciler.reconcile(v2, "api");
         assertThat(rotated.updated()).isEqualTo(2);
@@ -479,6 +541,7 @@ class EstateReconciliationTests extends AbstractGatewayTest {
                         new DeclaredWebhook("estate-weak", "https://rotate.invalid/hook", null, " "),
                         new DeclaredWebhook("estate-short", "https://rotate.invalid/hook", null, "tooshort")),
                 List.of(new DeclaredAuditSink("estate-weak-sink", "https://rotate.invalid/sink", "short", null, null)),
+                null,
                 null);
         EstateReconciliation refused = reconciler.reconcile(weak, "api");
         assertThat(refused.failed()).isEqualTo(3);
@@ -524,6 +587,7 @@ class EstateReconciliationTests extends AbstractGatewayTest {
                                 List.of("snapshot.approval-pending"),
                                 "estate-pending-secret-0123456789")),
                 null,
+                null,
                 null);
 
         EstateReconciliation report = reconciler.reconcile(estate, "api");
@@ -542,8 +606,11 @@ class EstateReconciliationTests extends AbstractGatewayTest {
         String good = uniqueName("estate-isolated");
         Estate estate = new Estate(
                 List.of(
-                        new DeclaredMarketplace("estate-broken", "ssh://evil.invalid/repo.git", null, null, null),
-                        new DeclaredMarketplace(good, "https://example.invalid/good.git", null, null, null)),
+                        new DeclaredMarketplace(
+                                "estate-broken", "ssh://evil.invalid/repo.git", null, null, null, null, null),
+                        new DeclaredMarketplace(
+                                good, "https://example.invalid/good.git", null, null, null, null, null)),
+                null,
                 null,
                 null,
                 null,
@@ -578,7 +645,8 @@ class EstateReconciliationTests extends AbstractGatewayTest {
                 null,
                 List.of(
                         new DeclaredPolicyRule(fresh, "fixture", "snapshot.marketplace == \"nowhere\"", null),
-                        new DeclaredPolicyRule(broken, "fixture", "skills.exists(s,", null)));
+                        new DeclaredPolicyRule(broken, "fixture", "skills.exists(s,", null)),
+                null);
 
         EstateReconciliation report = reconciler.reconcile(estate, "api");
         assertThat(actionOf(report, fresh)).isEqualTo("created");
@@ -595,7 +663,8 @@ class EstateReconciliationTests extends AbstractGatewayTest {
                 null,
                 null,
                 null,
-                List.of(new DeclaredPolicyRule(fresh, "fixture", "snapshot.marketplace == \"nowhere\"", null)));
+                List.of(new DeclaredPolicyRule(fresh, "fixture", "snapshot.marketplace == \"nowhere\"", null)),
+                null);
         EstateReconciliation again = reconciler.reconcile(converged, "api");
         assertThat(actionOf(again, fresh)).isEqualTo("unchanged");
 
@@ -605,7 +674,8 @@ class EstateReconciliationTests extends AbstractGatewayTest {
                 null,
                 null,
                 null,
-                List.of(new DeclaredPolicyRule(fresh, "fixture", "snapshot.marketplace == \"elsewhere\"", false)));
+                List.of(new DeclaredPolicyRule(fresh, "fixture", "snapshot.marketplace == \"elsewhere\"", false)),
+                null);
         EstateReconciliation updated = reconciler.reconcile(drifted, "api");
         assertThat(actionOf(updated, fresh)).isEqualTo("updated");
         PolicyRule stored = policyRuleService.find(fresh).orElseThrow();
@@ -630,8 +700,15 @@ class EstateReconciliationTests extends AbstractGatewayTest {
         Estate estate = new Estate(
                 List.of(
                         new DeclaredMarketplace(
-                                unreachable, "http://127.0.0.1:%d/acme/skills.git".formatted(closed), null, null, null),
-                        new DeclaredMarketplace(reachable, readableUpstream(), null, null, null)),
+                                unreachable,
+                                "http://127.0.0.1:%d/acme/skills.git".formatted(closed),
+                                null,
+                                null,
+                                null,
+                                null,
+                                null),
+                        new DeclaredMarketplace(reachable, readableUpstream(), null, null, null, null, null)),
+                null,
                 null,
                 null,
                 null,

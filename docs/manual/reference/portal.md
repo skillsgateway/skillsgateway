@@ -960,7 +960,7 @@ it is still published* (warn mode), or *revoked by a re-vetting violation*
 (enforce mode). Why the snapshot was revoked is the card's own `violation` line.
 
 **Already fetched by** lists every identity that received the snapshot's content
-through the facade, each with a fetch count and a last-fetch time, from
+through the git facade or over MCP, each with a fetch count and a last-fetch time, from
 `GET /api/v1/snapshots/{id}/fetchers`. It is only requested for a revoked snapshot.
 When nobody fetched it, the panel says so rather than showing an empty list.
 This read is privileged — admin or an approver of this marketplace — so the

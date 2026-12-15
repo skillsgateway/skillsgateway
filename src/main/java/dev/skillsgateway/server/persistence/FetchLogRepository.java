@@ -228,12 +228,14 @@ public class FetchLogRepository {
     }
 
     /**
-     * Every identity that has fetched one commit through the facade, with how often and when it
-     * last did (GW_VETTING_0016) — the blast-radius report of ARCHITECTURE.md §5, answered from the ledger
+     * Every identity that has received one commit's content, through the git facade or over MCP, with
+     * how often and when it last did (GW_VETTING_0016) — the blast-radius report of ARCHITECTURE.md §5, answered from the ledger
      * the gateway has been keeping all along rather than from anything new.
      *
-     * <p>Only {@code upload-pack} entries count. A ref advertisement ({@code info-refs}) happens on
-     * every {@code git fetch} whether or not anything is transferred, so counting it would name
+     * <p>Only deliveries count: {@code upload-pack}, and {@code mcp-load} and {@code mcp-read}, which
+     * hand the same skill content over MCP. Listing a skill ({@code mcp-list}, {@code mcp-get})
+     * delivers none of it, and a ref advertisement ({@code info-refs}) happens on
+     * every {@code git fetch} whether or not anything is transferred; counting either would name
      * teams that never received the content and bury the ones that did.
      *
      * <p>This names principals, not teams: the gateway knows who authenticated, and mapping a
@@ -245,7 +247,7 @@ public class FetchLogRepository {
         // Bound to the marketplace (GW_AUTH_0056): one commit served by two marketplaces reached two
         // audiences, and this report is read by one marketplace's approver.
         return jdbc.sql("SELECT principal, COUNT(*) AS fetches, MAX(ts) AS last_fetch FROM fetch_log"
-                        + " WHERE marketplace_id = :marketplaceId AND sha = :sha AND event = 'upload-pack'"
+                        + " WHERE marketplace_id = :marketplaceId AND sha = :sha AND event IN ('upload-pack', 'mcp-load', 'mcp-read')"
                         + " AND principal IS NOT NULL GROUP BY principal ORDER BY MAX(ts) DESC")
                 .param("marketplaceId", marketplaceId)
                 .param("sha", sha)
@@ -255,12 +257,12 @@ public class FetchLogRepository {
     }
 
     /** One identity that received a snapshot's content through the facade. */
-    @Schema(description = "An identity that fetched a snapshot's content through the git facade")
+    @Schema(description = "An identity that received a snapshot's content, through the git facade or over MCP")
     public record Fetcher(
             @Schema(description = "Authenticated identity that fetched it")
             String principal,
 
-            @Schema(description = "How many times it received a pack for this commit")
+            @Schema(description = "How many times it received this commit's content")
             long fetches,
 
             @Schema(description = "The most recent of those fetches")

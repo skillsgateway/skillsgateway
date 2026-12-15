@@ -427,7 +427,7 @@ class SkillConformanceVetterTests {
                 null, null, null, null, null, null, null, null, new SkillsGatewayProperties.Conformance(enforce));
         return new SkillsGatewayProperties(
                 null, null, null, null, null, null, vetting, null, null, null, null, null, null, null, null, null, null,
-                null);
+                null, null);
     }
 
     private static SnapshotUnderVetting snapshotOf(Map<String, String> files) {
