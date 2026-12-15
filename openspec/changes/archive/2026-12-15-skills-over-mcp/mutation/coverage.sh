@@ -3,7 +3,7 @@
 # attached from the command line (the build has no coverage plugin). Fails when any class listed in
 # coverage-classes.txt is below the floor, is missing from the report, or the report is absent.
 #
-#   openspec/changes/skills-over-mcp/mutation/coverage.sh
+#   openspec/changes/archive/2026-12-15-skills-over-mcp/mutation/coverage.sh
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$(git -C "$here" rev-parse --show-toplevel)"

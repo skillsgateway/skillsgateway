@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Manual mutation run for the MCP trust boundary (old-coder gauntlet; the build has no PIT).
 #
-#   openspec/changes/skills-over-mcp/mutation/run.sh [list]   # default: mutants.txt
+#   openspec/changes/archive/2026-12-15-skills-over-mcp/mutation/run.sh [list]   # default: mutants.txt
 #
 # Each line of the list names a patch and the tests that must fail with it applied. The run fails
 # closed: a dirty tree, a patch that does not apply, a build that fails before any test reports, or a

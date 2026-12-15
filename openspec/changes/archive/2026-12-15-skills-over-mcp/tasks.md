@@ -153,5 +153,5 @@ replies on the PR.
 
 - [x] 7.1 One fresh run of every gate after the last code edit; `evidence.md`
       with commands, result tails and the commit SHA
-- [ ] 7.2 `openspec archive skills-over-mcp` through the archive skill, as the
+- [x] 7.2 `openspec archive skills-over-mcp` through the archive skill, as the
       PR's final commit

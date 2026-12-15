@@ -2,9 +2,10 @@
 
 Implements issue #1061 under ADR 0026, in one PR.
 
-**Commit under test:** `be0cba52`. It is the last commit that changes code,
-tests or docs, after the PR review follow-ups (section 8 of `tasks.md`) and a
-rebase onto `main` at `f40f1121`. Later commits change only this file,
+**Commit under test:** `8ae684e2`, the last commit that changes code. It
+narrows the MCP bearer filter's guard for CodeQL alert #23; see "CodeQL on the
+pull request". It follows the PR review follow-ups (section 8 of `tasks.md`) and
+the rebase onto `main` at `f40f1121`. Later commits change only this file,
 `tasks.md`, and the archive move with its spec sync. `openspec validate --all
 --strict` was rerun after them.
 
@@ -12,15 +13,15 @@ rebase onto `main` at `f40f1121`. Later commits change only this file,
 
 | Gate | Result |
 | --- | --- |
-| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1462, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 372 tests pass. Jar `skills-gateway-server-0.11.0-62-SNAPSHOT.jar` packaged |
-| `pnpm test:stories` | 32 files, 170 tests pass |
+| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1462, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 372 tests pass. Jar `skills-gateway-server-0.11.0-65-SNAPSHOT.jar` packaged |
+| `pnpm test:stories` | 32 files, 170 tests pass (second run; the first failed to import nine unchanged story files while Vite re-optimised dependencies after `clean`, and 103 of 103 tests that ran had passed) |
 | `pnpm test:visual` | 32 files, 170 tests pass. Baselines: 60 new for the 15 new stories. The 4 `No-Endpoint-Of-Its-Own` baselines changed because that story now models a null `endpointUrl`. No other existing baseline changed |
-| `pnpm e2e` | 35 passed (2.8m), including `an_admin_takes_a_marketplace_out_of_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
+| `pnpm e2e` | 35 passed (2.7m), including `an_admin_takes_a_marketplace_out_of_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
 | `reqstool status local -p docs/reqstool` (after the runs above) | 1504 passed, 0 failed, 0 skipped; 0 SVCs missing tests, 0 missing MVRs; exit 0 |
 | `openspec validate --all --strict` | 30 passed, 0 failed |
 | `mkdocs build --strict` | exit 0, no warnings |
 
-**An earlier gate pass, at `31cc8413`, needed three story-test runs.** Two
+**An earlier gate pass, at `e7c4c047`, needed three story-test runs.** Two
 runs failed before any assertion did:
 
 - The first stopped on a browser-harness error ("Cannot connect to the
@@ -39,16 +40,16 @@ for SVC_GW_AUTH_0110, migrated its "fresh" schema to the hard-coded then-latest
 `V3`. It then compared that schema with the application's own, which now
 carries `V4__mcp_settings.sql`. The fix compares at `latest`, so the test also
 covers upgrading from V1 and from V2 through V4. That makes it stronger, not
-weaker. The fix is `31cc8413`, and the run recorded above came after it.
+weaker. The fix is `e7c4c047`, and the run recorded above came after it.
 
 ## CodeQL on the pull request
 
-CodeQL raised two alerts on the new code.
+CodeQL raised three alerts on the new code.
 
 - **`java/user-controlled-bypass`** (#22). In `McpBearerAuthenticationFilter`,
   a ternary decided from the request's own header whether `authenticate` ran.
   Skipping it left the request unauthenticated, and the chain then answered
-  401, so nothing was bypassed. `8525db03` gives the filter the facade bearer
+  401, so nothing was bypassed. `a1b94bf2` gives the filter the facade bearer
   filter's shape instead: return early when there is no credential, and
   authenticate every credential presented. Behaviour is unchanged. The MCP
   suites and the full gate pass above ran after it.
@@ -64,6 +65,14 @@ CodeQL raised two alerts on the new code.
   `csrf.ignoringRequestMatchers(<the chain's matchers>)`, as the `/hooks`
   chain does. Behaviour is unchanged: `McpIdentityProviderTests`' session
   cookie case still gets `401` and no `Set-Cookie`.
+- **`java/user-controlled-bypass` again** (#23). The early return from #22
+  still tested `secret.isEmpty()`, and CodeQL read that as a user-controlled
+  condition deciding whether `authenticate` runs. `8ae684e2` guards on a missing
+  credential only, like the facade filter. An empty bearer reaches
+  `authenticate()`, which refuses it like any credential it cannot verify. The
+  "empty bearer" case in `McpIdentityProviderTests` still gets the anonymous
+  answer. The three mutation patches that target this filter (02, 13 and 15)
+  still apply.
 
 ## Changes to existing tests
 
@@ -98,7 +107,7 @@ With the fix restored it passes, and all 11 `LedgerTrimTests` pass.
 Old-coder Tier 3 (authentication, scope, served-content invariants). Worked in
 the `feat/1061-skills-over-mcp` worktree. Every command below exists in the
 repository; the mutation runner and coverage gate are in
-`openspec/changes/skills-over-mcp/mutation/`.
+`openspec/changes/archive/2026-12-15-skills-over-mcp/mutation/`.
 
 The `mutation/` patches are frozen evidence of the runs recorded here. They
 target the `src/main` of those commits, are expected to stop applying as the
@@ -116,7 +125,7 @@ section.
 
 ### RED — each test observed failing before the code existed
 
-Tests committed first in `4e0ef2e3` (on top of the dependency in `f55e63a7`),
+Tests committed first in `14f6d6b8` (on top of the dependency in `72df9d47`),
 then run with no MCP code in the tree:
 `./mvnw test -Dtest='Mcp*Tests' -Dskip.pnpm -Dskip.installnodepnpm -Dskip.ui.verify=true`
 → `Tests run: 19, Failures: 13` (the other six were section 2's settings and
@@ -151,12 +160,12 @@ one.
 
 ### GREEN
 
-Implementation in `d1ff1afe` (index, withheld report), `f161e395` (chain,
-metadata), `6ab22735` (server, features, ledger, metric). On the first run
+Implementation in `65a396b4` (index, withheld report), `5b922000` (chain,
+metadata), `bf8f5740` (server, features, ledger, metric). On the first run
 after it every test above passed: `Tests run: 19, Failures: 0`.
 
 Two defects were then found by tests added for the coverage layer and fixed
-RED→GREEN in `d41aac8a`: a path naming no route answered 401 where 404 was
+RED→GREEN in `b4d6d96d`: a path naming no route answered 401 where 404 was
 due (`McpProtocolTests.a_path_that_names_no_route_is_not_found`: `expected:
 404 but was: 401`), and the transport's own refusals were rewritten the same
 way (`…the_transport_refuses_what_it_does_not_serve_with_its_own_status`:
@@ -164,7 +173,7 @@ way (`…the_transport_refuses_what_it_does_not_serve_with_its_own_status`:
 chain through an error dispatch.
 
 Final fresh run of the MCP suites, from the coverage gate below at
-`b161193f`: `Tests run: 33, Failures: 0, Errors: 0, Skipped: 0`
+`93f29870`: `Tests run: 33, Failures: 0, Errors: 0, Skipped: 0`
 (McpServingTests 4, McpEndpointsTests 2, McpAuthenticationTests 3,
 McpIdentityProviderTests 3, McpDisabledTests 1, McpLoadMetricTests 1,
 McpConformanceTests 1, McpProtocolTests 7, McpIndexTests 1, McpUrisTests 2,
@@ -175,13 +184,13 @@ McpSettingsTests 3 and McpSettingsMigrationTests 1).
 
 | Layer | Command | Result |
 | --- | --- | --- |
-| MCP suites | `openspec/changes/skills-over-mcp/mutation/coverage.sh` (runs `-Dtest='Mcp*Tests'`) | 33 run, 0 failures |
-| Regression, suites the change reaches | `./mvnw test -Dtest='ContextBudgetTests,ConfigSurfaceBudgetTests,OpenApiContractTests,OpenApiDocsTests,FacadeTests,IdpBearer*…,ClientTelemetryBoundaryTests,…'` (32 classes: security chains, facade, sessions, forwarded headers, roles, machine API, SPA routes, error contract, estate, adoption, ledger, API contract) | 128 run, 1 failure: `ClientTelemetryBoundaryTests` pinned the mounted servlets to `/` and `/git/*`. Admitted `/mcp` and `/mcp/*` only, with a new check that a report-carrying method is not found over MCP (`b161193f`); rerun green. The other 127 passed |
+| MCP suites | `openspec/changes/archive/2026-12-15-skills-over-mcp/mutation/coverage.sh` (runs `-Dtest='Mcp*Tests'`) | 33 run, 0 failures |
+| Regression, suites the change reaches | `./mvnw test -Dtest='ContextBudgetTests,ConfigSurfaceBudgetTests,OpenApiContractTests,OpenApiDocsTests,FacadeTests,IdpBearer*…,ClientTelemetryBoundaryTests,…'` (32 classes: security chains, facade, sessions, forwarded headers, roles, machine API, SPA routes, error contract, estate, adoption, ledger, API contract) | 128 run, 1 failure: `ClientTelemetryBoundaryTests` pinned the mounted servlets to `/` and `/git/*`. Admitted `/mcp` and `/mcp/*` only, with a new check that a report-carrying method is not found over MCP (`93f29870`); rerun green. The other 127 passed |
 | Full suite | — | **Delegated**: the orchestrator runs `./mvnw clean verify` with all gates; this section ran targeted suites only, to keep the shared machine's memory free |
 | Context budget | `ContextBudgetTests` (in the regression run) | 28 distinct contexts, unchanged: `McpDisabledTests` shares `SessionCookieTests`' context, `McpIdentityProviderTests` the identity-provider one |
 | Format, lint | `./mvnw spotless:check checkstyle:check` | clean |
-| Coverage, changed classes | `coverage.sh` (JaCoCo 0.8.15 from the command line, 90% line floor per new class, exits 1 below it) | at the time, all 15 classes (25 after the review follow-up, below) at or above the floor; lowest McpParams 90%, McpSkillIndex 95%; the filter, the chain, the URI parser, the front servlet and the features 100%. Negative control: its first run exited 1 with five classes below the floor, which is what led to the tests in `d41aac8a` |
-| Mutation | `openspec/changes/skills-over-mcp/mutation/run.sh` (no PIT in the build, so hand-written mutants; fails closed on a patch that does not apply, a build that never reaches a test, or a restore that leaves `src` changed) | fresh at `b161193f`: `mutants: 15, killed: 15, survived: 0`, runner exit 0; after the review follow-up, at `f8998df9`: `mutants: 22, killed: 22, survived: 0`. Negative control `controls.txt` (a comment-only change): `SURVIVED`, runner exit 1. The first run, before `c487634a`, had one survivor (12, the metadata endpoint registered while MCP is off, reachable by a portal session); `McpDisabledTests` now probes as a session and kills it |
+| Coverage, changed classes | `coverage.sh` (JaCoCo 0.8.15 from the command line, 90% line floor per new class, exits 1 below it) | at the time, all 15 classes (25 after the review follow-up, below) at or above the floor; lowest McpParams 90%, McpSkillIndex 95%; the filter, the chain, the URI parser, the front servlet and the features 100%. Negative control: its first run exited 1 with five classes below the floor, which is what led to the tests in `b4d6d96d` |
+| Mutation | `openspec/changes/archive/2026-12-15-skills-over-mcp/mutation/run.sh` (no PIT in the build, so hand-written mutants; fails closed on a patch that does not apply, a build that never reaches a test, or a restore that leaves `src` changed) | fresh at `93f29870`: `mutants: 15, killed: 15, survived: 0`, runner exit 0; after the review follow-up, at `f8998df9`: `mutants: 22, killed: 22, survived: 0`. Negative control `controls.txt` (a comment-only change): `SURVIVED`, runner exit 1. The first run, before `79d7daac`, had one survivor (12, the metadata endpoint registered while MCP is off, reachable by a portal session); `McpDisabledTests` now probes as a session and kills it |
 | Property | `McpUrisTests` (200,000 generated URIs biased to `.`, `%`, `\`, `/`; every accepted URI is exactly its segments rejoined and no segment is empty, `.`, `..` or holds an escape character) | passes; proven non-vacuous by letting dot segments through, which both tests caught (`Expecting an empty Optional but was containing value: ["a", "..", "b"]`) |
 | Real execution | `McpConformanceTests` runs `@modelcontextprotocol/conformance` 0.2.0-alpha.12 from Node against the running gateway | `sep-2640-skills-enumeration` 32/32, `-manifest` 4/4 (two SHOULD checks untestable because `resources/list` is an empty page by design 1), `-directory` 7/7 |
 | Supply chain | `pnpm audit`; licences from the POMs | MCP SDK 2.2.1 MIT, Reactor Apache-2.0, conformance MIT. The audit's two moderate findings are `glob` through `testcontainers`, present before this change; none comes from the conformance package |

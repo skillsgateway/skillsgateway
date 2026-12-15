@@ -1,3 +1,6 @@
+## Purpose
+Approved skills served over the Model Context Protocol Skills extension, beside the git facade: the global and per-marketplace MCP endpoints, their authentication and authorization discovery, the per-marketplace settings that decide which endpoint serves a marketplace and their bulk change, and the ledger entries every MCP read leaves.
+
 ## ADDED Requirements
 
 ### Requirement: GW_FACADE_0037
