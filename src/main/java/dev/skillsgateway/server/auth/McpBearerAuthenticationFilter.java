@@ -42,7 +42,12 @@ public class McpBearerAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String secret = FacadeBearerAuthenticationFilter.bearerValue(request);
-        Authentication authenticated = secret == null || secret.isEmpty() ? null : authenticate(secret);
+        if (secret == null || secret.isEmpty()) {
+            // No credential: the request stays unauthenticated and reaches the chain's own 401.
+            chain.doFilter(request, response);
+            return;
+        }
+        Authentication authenticated = authenticate(secret);
         if (authenticated == null) {
             chain.doFilter(request, response);
             return;
