@@ -4,19 +4,25 @@ import dev.skillsgateway.server.storage.GitStorage;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Repository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * The skill index of each marketplace's served commit, cached per {@code (marketplace, SHA)}. A commit
- * never changes, so an entry never goes stale; the served SHA is read from the ref on every call, which
- * is how an approval or a revocation reaches the next request with nothing to invalidate.
+ * The skill index of each marketplace's served commit. A commit never changes, so an index never goes
+ * stale; the served SHA is read from the ref on every call, which is how an approval or a revocation
+ * reaches the next request with nothing to invalidate.
+ *
+ * <p>One entry per marketplace, replaced when its served commit changes and dropped when it serves
+ * nothing, so the cache holds at most one index per serving marketplace and a superseded commit's index
+ * is never kept. An index is built once however many requests ask for it at the same time.
  *
  * <p>Not conditional on {@code skills-gateway.mcp.enabled}: it serves nothing, and the marketplace's MCP
  * status reports withheld skills from it so they can be seen before MCP is turned on.
@@ -24,18 +30,27 @@ import org.springframework.stereotype.Component;
 @Component
 public class McpSkillIndexes {
 
-    static final int MAX_ENTRIES = 256;
+    /** Builds the index of one commit; {@link McpSkillIndex#build} outside tests. */
+    @FunctionalInterface
+    interface Builder {
+        McpSkillIndex build(Repository repository, String sha) throws IOException;
+    }
+
+    /** A marketplace's cached index: the commit it is of, complete once built. */
+    private record Entry(String sha, CompletableFuture<McpSkillIndex> index) {}
 
     private final GitStorage storage;
-    private final Map<String, McpSkillIndex> cache = new LinkedHashMap<>(64, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, McpSkillIndex> eldest) {
-            return size() > MAX_ENTRIES;
-        }
-    };
+    private final Builder builder;
+    private final ConcurrentHashMap<String, Entry> cache = new ConcurrentHashMap<>();
 
+    @Autowired
     public McpSkillIndexes(GitStorage storage) {
+        this(storage, McpSkillIndex::build);
+    }
+
+    McpSkillIndexes(GitStorage storage, Builder builder) {
         this.storage = storage;
+        this.builder = builder;
     }
 
     /** A marketplace's served commit and its index. */
@@ -47,11 +62,13 @@ public class McpSkillIndexes {
         try {
             Optional<Repository> serving = storage.publishedIfServing(marketplace);
             if (serving.isEmpty()) {
+                cache.remove(marketplace);
                 return Optional.empty();
             }
             try (Repository repository = serving.get()) {
                 ObjectId tip = repository.resolve(GitStorage.SERVED_REF);
                 if (tip == null) {
+                    cache.remove(marketplace);
                     return Optional.empty();
                 }
                 return Optional.of(new Served(marketplace, tip.name(), index(repository, marketplace, tip.name())));
@@ -61,20 +78,30 @@ public class McpSkillIndexes {
         }
     }
 
+    /** The index of {@code sha}: built by the first request to ask, awaited by any that ask meanwhile. */
     private McpSkillIndex index(Repository repository, String marketplace, String sha) throws IOException {
-        // NUL cannot occur in a marketplace name or a hex SHA.
-        String key = marketplace + '\0' + sha;
-        synchronized (cache) {
-            McpSkillIndex cached = cache.get(key);
-            if (cached != null) {
-                return cached;
+        CompletableFuture<McpSkillIndex> mine = new CompletableFuture<>();
+        Entry entry = cache.compute(
+                marketplace,
+                (name, current) -> current != null && current.sha().equals(sha) ? current : new Entry(sha, mine));
+        if (entry.index() == mine) {
+            McpSkillIndex built;
+            try {
+                built = builder.build(repository, sha);
+            } catch (IOException | RuntimeException | Error e) {
+                // Not cached: the next request tries again.
+                cache.remove(marketplace, entry);
+                mine.completeExceptionally(e);
+                throw e;
             }
+            mine.complete(built);
+            return built;
         }
-        McpSkillIndex built = McpSkillIndex.build(repository, sha);
-        synchronized (cache) {
-            cache.put(key, built);
+        try {
+            return entry.index().join();
+        } catch (CompletionException e) {
+            throw new IOException("the index of " + marketplace + " at " + sha + " could not be built", e.getCause());
         }
-        return built;
     }
 
     /**
@@ -111,5 +138,10 @@ public class McpSkillIndexes {
                         .map(skill -> new McpWithheldSkill(marketplace, skill.skill(), skill.reason()))
                         .toList())
                 .orElse(List.of());
+    }
+
+    /** How many indexes the cache holds. */
+    int cached() {
+        return cache.size();
     }
 }

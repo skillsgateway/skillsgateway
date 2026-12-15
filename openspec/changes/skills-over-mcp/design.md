@@ -400,6 +400,17 @@ None. ADR 0026 decided issue #1061's five open questions.
   (logged) and reports its `withheld` as `null` on the settings reads; its own
   route still fails closed.
 - **`endpointUrl` is `null`** while the marketplace's own endpoint setting is off.
+- **One skill layout.** `SkillLayout` (ingestion) holds the
+  `…/skills/<name>/SKILL.md` shape and the enumeration of plugin and plain
+  skills. The index, `SkillConformanceVetter` and `McpDegradation` all use it,
+  so `mcp-degraded` covers every skill MCP serves and names it as MCP does.
+- **The index cache** holds one entry per serving marketplace, replaced when its
+  served commit changes, and builds each index once per commit however many
+  requests ask at once (no LRU of 256). Files are hashed as streams and
+  `SKILL.md` is read once. `marketplace.json` is read only up to the 1 MiB
+  declaration cap ingestion uses.
+- **Reads share a budget** of 64 MiB of file content in flight, waiting up to
+  10 s for a share before answering `-32603`.
 - **Nested skills** are served only as supporting files of the skill that
   encloses them.
 - **The skill index is not conditional on MCP being enabled**, so the marketplace

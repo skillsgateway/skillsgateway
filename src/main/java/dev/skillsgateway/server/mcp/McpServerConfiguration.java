@@ -39,8 +39,8 @@ public class McpServerConfiguration {
             ObjectProvider<BuildProperties> build) {
         // A mapper of its own: the wire format is the protocol's, not whatever the REST API configures.
         McpJsonMapper json = new JacksonMcpJsonMapper(JsonMapper.builder().build());
-        McpSkillReader reader =
-                new McpSkillReader(new McpAccess(marketplaces, settings, indexes), indexes, ledger, metrics);
+        McpSkillReader reader = new McpSkillReader(
+                new McpAccess(marketplaces, settings, indexes), indexes, ledger, metrics, new McpReadBudget());
         BuildProperties properties = build.getIfAvailable();
         McpServer server = McpServer.builder()
                 .serverInfo(McpSchema.Implementation.builder(

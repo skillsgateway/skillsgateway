@@ -8,8 +8,18 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Supplier;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.ObjectId;
@@ -134,5 +144,70 @@ class McpSkillIndexesTests {
         assertThat(indexes.read(
                         now, now.index().skills().iterator().next().files().get("SKILL.md")))
                 .isPresent();
+    }
+
+    @Test
+    void concurrent_cold_requests_for_one_commit_build_its_index_once() throws Exception {
+        int callers = 8;
+        Repository serving = repository(true);
+        AtomicInteger asked = new AtomicInteger();
+        AtomicInteger builds = new AtomicInteger();
+        McpSkillIndexes indexes = new McpSkillIndexes(
+                new StandIn(() -> {
+                    asked.incrementAndGet();
+                    serving.incrementOpen();
+                    return Optional.of(serving);
+                }),
+                (repository, sha) -> {
+                    builds.incrementAndGet();
+                    // Held until every caller has asked, so any caller that would build its own has begun to.
+                    long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+                    while (asked.get() < callers && System.nanoTime() < deadline) {
+                        LockSupport.parkNanos(1_000_000);
+                    }
+                    return McpSkillIndex.build(repository, sha);
+                });
+        ExecutorService pool = Executors.newFixedThreadPool(callers);
+        try {
+            List<Future<McpSkillIndexes.Served>> answers = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                answers.add(pool.submit(() -> indexes.served("acme").orElseThrow()));
+            }
+            Set<McpSkillIndex> built = new HashSet<>();
+            for (Future<McpSkillIndexes.Served> answer : answers) {
+                built.add(answer.get(30, TimeUnit.SECONDS).index());
+            }
+            assertThat(builds.get()).as("one build, shared by every caller").isEqualTo(1);
+            assertThat(built).hasSize(1);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void the_cache_holds_one_index_per_serving_marketplace_and_drops_a_superseded_one() throws Exception {
+        Repository serving = repository(true);
+        boolean[] served = {true};
+        McpSkillIndexes indexes =
+                new McpSkillIndexes(new StandIn(() -> served[0] ? Optional.of(serving) : Optional.empty()));
+        String first = indexes.served("acme").orElseThrow().sha();
+        assertThat(indexes.cached()).isEqualTo(1);
+
+        Files.writeString(
+                serving.getWorkTree().toPath().resolve("skills/a/SKILL.md"), "---\nname: a\ndescription: B.\n---\n");
+        try (Git git = Git.wrap(serving)) {
+            git.add().addFilepattern(".").call();
+            git.commit().setMessage("newer").setSign(false).call();
+        }
+        assertThat(indexes.served("acme").orElseThrow().sha()).isNotEqualTo(first);
+        assertThat(indexes.cached())
+                .as("the superseded commit's index is dropped")
+                .isEqualTo(1);
+
+        served[0] = false;
+        assertThat(indexes.served("acme")).isEmpty();
+        assertThat(indexes.cached())
+                .as("a marketplace that serves nothing holds no index")
+                .isZero();
     }
 }

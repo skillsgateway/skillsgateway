@@ -145,7 +145,15 @@ per credential; neither is configurable.
 
 A newly approved snapshot appears on the next request, and a withdrawn one
 disappears on the next, with no cache to invalidate: each request resolves the
-served commit afresh, and an index per commit is immutable.
+served commit afresh, and an index per commit is immutable. A file read also
+checks that the commit is still the served one, so a revocation between
+listing and reading answers the read as unknown.
+
+The gateway keeps one index per serving marketplace, built once per served
+commit however many requests ask for it at the same time. Reads share a budget
+of 64 MiB of file content in flight; a read that cannot get its share within
+10 seconds answers a `-32603` internal error and can be retried. Neither bound
+is configurable.
 
 ### What is withheld
 

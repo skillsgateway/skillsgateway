@@ -37,12 +37,19 @@ class McpSkillReader {
     private final McpSkillIndexes indexes;
     private final FetchAuditHook ledger;
     private final GatewayMetrics metrics;
+    private final McpReadBudget budget;
 
-    McpSkillReader(McpAccess access, McpSkillIndexes indexes, FetchAuditHook ledger, GatewayMetrics metrics) {
+    McpSkillReader(
+            McpAccess access,
+            McpSkillIndexes indexes,
+            FetchAuditHook ledger,
+            GatewayMetrics metrics,
+            McpReadBudget budget) {
         this.access = access;
         this.indexes = indexes;
         this.ledger = ledger;
         this.metrics = metrics;
+        this.budget = budget;
     }
 
     /** One skill of a listing, with the marketplace it is served from. */
@@ -88,16 +95,18 @@ class McpSkillReader {
     McpSchema.ReadResourceResult read(McpRequest request, String uri) {
         McpTarget target = locate(request, uri).orElseThrow(() -> unknownResource(uri));
         McpSkillIndex.SkillFile file = target.located().file().orElseThrow(() -> unknownResource(uri));
-        byte[] content = indexes.read(target.served(), file).orElseThrow(() -> unknownResource(uri));
-        boolean load = target.located().isSkillMd();
-        record(request, target.served(), load ? EVENT_LOAD : EVENT_READ, target.detail());
-        if (load) {
-            metrics.mcpLoad(request.route().kind());
+        try (McpReadBudget.Lease lease = budget.acquire(file.size())) {
+            byte[] content = indexes.read(target.served(), file).orElseThrow(() -> unknownResource(uri));
+            boolean load = target.located().isSkillMd();
+            record(request, target.served(), load ? EVENT_LOAD : EVENT_READ, target.detail());
+            if (load) {
+                metrics.mcpLoad(request.route().kind());
+            }
+            return McpSchema.ReadResourceResult.builder(List.of(McpResourceContent.of(uri, target.relative(), content)))
+                    .ttlMs(McpSkillsSchema.TTL_MS)
+                    .cacheScope(McpSkillsSchema.CACHE_SCOPE)
+                    .build();
         }
-        return McpSchema.ReadResourceResult.builder(List.of(McpResourceContent.of(uri, target.relative(), content)))
-                .ttlMs(McpSkillsSchema.TTL_MS)
-                .cacheScope(McpSkillsSchema.CACHE_SCOPE)
-                .build();
     }
 
     @Requirements({"GW_FACADE_0037", "GW_AUDIT_0011"})
