@@ -5181,3 +5181,203 @@ cases:
       WHEN a marketplace is registered asking for the hosted origin with and without a URL, with a push policy, and asking for the upstream origin, a token is created naming push scopes, an estate entry declares the hosted origin and another a push policy, and the path publishers pushed to is requested with and without credentials
       THEN each hosted or push request is refused naming the removal, the upstream origin registers as before, the estate entries fail naming the removal, the old push path answers exactly as a path that never existed does, and no marketplace, token or estate response carries an origin, push policy, publish path or push scope
     revision: "0.5.0"
+
+  - id: SVC_GW_FACADE_0039
+    requirement_ids: ["GW_FACADE_0037"]
+    title: A client lists, gets and reads an approved skill over MCP and its digests match the served commit
+    verification: automated-test
+    description: |
+      GIVEN MCP enabled and a marketplace whose approved snapshot is served, containing a plugin skill and a plain skill directory with supporting files
+      WHEN a client discovers the server, lists skills, gets each skill and reads every file and directory it names
+      THEN discovery advertises the Skills extension with directory reads, the listing names both skills, each skill's frontmatter equals its SKILL.md verbatim, every file's SHA-256 and size equal those of the blob at the served SHA, the bytes read equal that blob, every result is private with a time to live, and none is dynamic
+    revision: "0.6.0"
+
+  - id: SVC_GW_FACADE_0040
+    requirement_ids: ["GW_FACADE_0037"]
+    title: With MCP disabled the MCP path answers as unknown and nothing is advertised
+    verification: automated-test
+    description: |
+      GIVEN MCP disabled, the default
+      WHEN a valid access token requests discovery, a listing and a read on the global and a marketplace endpoint, and the protected resource metadata
+      THEN each answers exactly as an unknown path does, no MCP capability or metadata is returned, and the ledger records no MCP entry
+    revision: "0.6.0"
+
+  - id: SVC_GW_FACADE_0041
+    requirement_ids: ["GW_FACADE_0037"]
+    title: Quarantined, held and withdrawn content is unreachable over MCP
+    verification: automated-test
+    description: |
+      GIVEN a marketplace with a held snapshot never approved, and another whose served snapshot is then revoked
+      WHEN a client lists skills and reads by URI the skills each snapshot contains, before and after the revocation
+      THEN the held snapshot's skills are never listed or readable, the revoked snapshot's skills are listed and readable before and unknown after, and no answer contains bytes from quarantine
+    revision: "0.6.0"
+
+  - id: SVC_GW_FACADE_0042
+    requirement_ids: ["GW_FACADE_0037"]
+    title: A URI escaping its skill directory is refused as unknown
+    verification: automated-test
+    description: |
+      GIVEN a served skill and, in the same commit, a file outside every skill directory
+      WHEN a client reads URIs that name that file through dot segments, percent-encoded separators, encoded dot segments, a doubled slash, an absolute path and another skill's prefix
+      THEN each answers exactly as an unknown resource does and no bytes of the file are returned
+    revision: "0.6.0"
+
+  - id: SVC_GW_FACADE_0049
+    requirement_ids: ["GW_FACADE_0037"]
+    title: The MCP conformance suite's Skills extension server scenarios pass
+    verification: automated-test
+    description: |
+      GIVEN a gateway with MCP enabled serving a marketplace with skills
+      WHEN the MCP conformance suite runs its Skills extension server scenarios against the marketplace endpoint
+      THEN every scenario passes
+    revision: "0.6.0"
+
+  - id: SVC_GW_FACADE_0043
+    requirement_ids: ["GW_FACADE_0038"]
+    title: The global and marketplace endpoints serve the same skill under their own URIs
+    verification: automated-test
+    description: |
+      GIVEN two served marketplaces with default settings, both holding a skill of the same name
+      WHEN a client lists skills on each marketplace endpoint and on the global endpoint, and reads each listed URI on the endpoint that listed it
+      THEN a marketplace endpoint names its skills skill://<plugin>/<skill>/SKILL.md, the global endpoint names them skill://<marketplace>/<plugin>/<skill>/SKILL.md, both same-named skills appear on the global endpoint as distinct URIs, the last segment before SKILL.md equals the skill's name, and every read returns the same bytes on either endpoint
+    revision: "0.6.0"
+
+  - id: SVC_GW_FACADE_0044
+    requirement_ids: ["GW_FACADE_0038"]
+    title: A marketplace with its endpoint or global setting off is unknown on that route
+    verification: automated-test
+    description: |
+      GIVEN one marketplace with its endpoint setting off and another with its global setting off
+      WHEN a client discovers, lists and reads the first through its own endpoint and the second through the global endpoint, and each through the route still on
+      THEN the routes that are off answer exactly as an unknown marketplace or skill, the global listing omits the second marketplace, and the routes still on serve both
+    revision: "0.6.0"
+
+  - id: SVC_GW_FACADE_0045
+    requirement_ids: ["GW_FACADE_0039"]
+    title: MCP settings resolve from default, global default and override, and clearing returns to the global default
+    verification: automated-test
+    description: |
+      GIVEN three marketplaces, one with no override, one with an override equal to the global default, and one with an override that differs
+      WHEN an administrator reads their settings, sets the global default to the opposite value, reads them again, and clears the second's override
+      THEN the first resolves DEFAULT and then GLOBAL with the new value, the second and third resolve MARKETPLACE and keep their values through the global change, the second resolves GLOBAL after its clear, a non-administrator's change is refused and changes nothing, and each change and clear is one ledger entry naming the setting, value and reason
+    revision: "0.6.0"
+
+  - id: SVC_GW_FACADE_0046
+    requirement_ids: ["GW_FACADE_0040"]
+    title: A bulk MCP change is validated whole, applied per marketplace, and audited as one act
+    verification: automated-test
+    description: |
+      GIVEN thirty marketplaces, three of them already set to the target value
+      WHEN an administrator sends an invalid bulk change, then a valid one naming the thirty and one unknown marketplace, then a clear naming one marketplace with and one without an override, and a non-administrator sends a valid change
+      THEN the invalid request is refused and changes nothing, the valid one answers multi-status with twenty-seven applied, three unchanged and the unknown one failed with its reason, the ledger holds twenty-seven entries sharing the returned correlation identifier, the clear reports one applied and one unchanged, and the non-administrator is refused
+    revision: "0.6.0"
+
+  - id: SVC_GW_FACADE_0047
+    requirement_ids: ["GW_FACADE_0041"]
+    title: A skill over the per-skill limits is withheld whole and reported
+    verification: automated-test
+    description: |
+      GIVEN a served snapshot with one skill of 513 files, one of more than 16 MiB, and one within both limits
+      WHEN a client lists the skills and reads each oversized skill's SKILL.md by URI, and an administrator reads the marketplace's MCP status
+      THEN only the skill within the limits is listed, the oversized skills answer as unknown, and the status reports each withheld skill with the limit it exceeds
+    revision: "0.6.0"
+
+  - id: SVC_GW_FACADE_0048
+    requirement_ids: ["GW_FACADE_0042"]
+    title: The portal shows MCP settings, previews a bulk change and shows the endpoint and snippet per marketplace
+    verification: automated-test
+    description: |
+      GIVEN MCP settings for several marketplaces with sources DEFAULT, GLOBAL and MARKETPLACE
+      WHEN an administrator opens the Skills over MCP page, selects marketplaces for a bulk change, reviews it and applies it with one failure, and opens a marketplace's settings and the set-up wizard
+      THEN each marketplace shows its two settings and their source, the review shows each selected marketplace's settings now and after, the result shows each marketplace's outcome, the marketplace card shows the endpoint, settings, source and a client snippet, and the wizard offers MCP
+    revision: "0.6.0"
+
+  - id: SVC_GW_AUTH_0114
+    requirement_ids: ["GW_AUTH_0092"]
+    title: A token scoped to one marketplace cannot see another over MCP on either endpoint
+    verification: automated-test
+    description: |
+      GIVEN marketplaces A and B served, and a token scoped to A
+      WHEN the token lists on the global endpoint, discovers and lists on B's endpoint, and gets and reads B's skills by URI on both endpoints
+      THEN the global listing holds only A's skills, and every request about B answers exactly, status and body, as the same request about a marketplace that does not exist
+    revision: "0.6.0"
+
+  - id: SVC_GW_AUTH_0115
+    requirement_ids: ["GW_AUTH_0092"]
+    title: Every credential the facade refuses is refused over MCP, and no session or header stands in for one
+    verification: automated-test
+    description: |
+      GIVEN a revoked token, an expired token, a malformed token, a machine credential, a token sent as Basic, a portal session cookie, an identity-provider token for another audience, one signed by a foreign key, one when identity-provider bearer tokens are disabled, and a valid token sent with a forwarded-user header naming someone else
+      WHEN each is presented to an MCP endpoint
+      THEN each refused credential gets the same unauthenticated answer as no credential, and the valid token is recorded on the ledger as its own principal and not as the header's
+    revision: "0.6.0"
+
+  - id: SVC_GW_AUTH_0116
+    requirement_ids: ["GW_AUTH_0093"]
+    title: Protected resource metadata names the gateway and the identity provider, and the challenge points to it
+    verification: automated-test
+    description: |
+      GIVEN MCP enabled, once with identity-provider bearer tokens enabled and once without
+      WHEN an unauthenticated request reaches an MCP endpoint and the protected resource metadata is read
+      THEN the challenge is a bearer challenge naming the metadata's location, the metadata names the gateway's MCP endpoint as the resource, and it names the configured issuer as authorization server only when identity-provider bearer tokens are enabled
+    revision: "0.6.0"
+
+  - id: SVC_GW_AUDIT_0011
+    requirement_ids: ["GW_AUDIT_0011"]
+    title: Every MCP read is on the ledger, attributed, with loads distinguished
+    verification: automated-test
+    description: |
+      GIVEN MCP enabled and a served marketplace
+      WHEN an access token and an identity-provider token each list, get a skill, read its SKILL.md, read a supporting file and list a directory
+      THEN the ledger holds one entry per request, each with the principal, credential kind, marketplace, served SHA, skill and file, the SKILL.md read is recorded as a load and the supporting-file read is not, and a request refused for scope records no read
+    revision: "0.6.0"
+
+  - id: SVC_GW_OBSERVABILITY_0009
+    requirement_ids: ["GW_OBSERVABILITY_0009"]
+    title: Loads are counted per marketplace and skill with no identity on the metric
+    verification: automated-test
+    description: |
+      GIVEN MCP enabled and a served marketplace with two skills
+      WHEN two principals each load one skill and one of them reads a supporting file
+      THEN the load counter rises by two for that marketplace and skill and not for the other skill or the supporting file, and no tag on it carries a principal, token or credential kind
+    revision: "0.6.0"
+
+  - id: SVC_GW_OBSERVABILITY_0010
+    requirement_ids: ["GW_OBSERVABILITY_0010"]
+    title: The adoption API reports loads per skill and window with its caveats and no identities
+    verification: automated-test
+    description: |
+      GIVEN load entries on the ledger for several skills, some outside the window
+      WHEN an auditor, an administrator and a viewer read the loads report for a window
+      THEN the auditor and administrator get per-skill counts of loads in the window only, the response states that the figure is a lower bound, can over-count, measures retrieval not adherence and does not see git consumers, no principal appears in it, and the viewer is refused
+    revision: "0.6.0"
+
+  - id: SVC_GW_OBSERVABILITY_0011
+    requirement_ids: ["GW_OBSERVABILITY_0010"]
+    title: The adoption page shows loads beside presence with the caveats on the page
+    verification: automated-test
+    description: |
+      GIVEN a loads report for several skills
+      WHEN the adoption page renders it
+      THEN loads appear per skill beside presence, labelled as loads over MCP, and the four caveats are shown on the page
+    revision: "0.6.0"
+
+  - id: SVC_GW_ESTATE_0007
+    requirement_ids: ["GW_ESTATE_0007"]
+    title: The estate reconciles declared MCP settings through the audited path and leaves the rest alone
+    verification: automated-test
+    description: |
+      GIVEN an estate declaring one marketplace's endpoint setting off and the global default for the global setting off, and another marketplace with an override set through the API and nothing declared
+      WHEN the estate is reconciled, and reconciled again unchanged
+      THEN the declared values are in force with source MARKETPLACE and GLOBAL, each change is one ledger entry like the API's, the undeclared override is untouched, and the second reconciliation changes nothing and records nothing
+    revision: "0.6.0"
+
+  - id: SVC_GW_VETTING_0081
+    requirement_ids: ["GW_VETTING_0073"]
+    title: A skill that would arrive degraded over MCP gets a non-blocking finding
+    verification: automated-test
+    description: |
+      GIVEN a snapshot with a skill using allowed-tools, a skill in a plugin that ships hooks, a skill in a plugin that ships an MCP server, and a plain skill using none of these
+      WHEN the snapshot is vetted
+      THEN each of the first three has an mcp-degraded finding naming what will not arrive, the plain skill has none, and the findings do not change the snapshot's verdict from what it is without them
+    revision: "0.6.0"
