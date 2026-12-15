@@ -1,5 +1,71 @@
 # Evidence: skills-over-mcp
 
+Implements issue #1061 under ADR 0026, in one PR.
+
+**Commit under test:** `31cc8413fac7f74d2db9cd68029f2cec23177ff0`, the last
+commit that changes code or tests. Later commits change only this file,
+`tasks.md`, and the archive move.
+
+## Gates, one fresh run after the last code edit
+
+| Gate | Result |
+| --- | --- |
+| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1446, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 369 tests pass. Jar `skills-gateway-server-0.11.0-46-SNAPSHOT.jar` packaged |
+| `pnpm test:stories` | 32 files, 168 tests pass (third run, see below) |
+| `pnpm test:visual` | 32 files, 168 tests pass. 52 new baselines for the 13 new stories; no existing baseline changed |
+| `pnpm e2e` | 35 passed (2.8m), including `an_admin_takes_a_marketplace_out_of_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
+| `reqstool status local -p docs/reqstool` (after the runs above) | 435 requirements; 1496 passed, 0 failed, 0 skipped; 0 SVCs missing tests, 0 missing MVRs; exit 0 |
+| `openspec validate --all --strict` | 30 passed, 0 failed |
+| `mkdocs build --strict` | exit 0, no warnings |
+
+**Story tests ran three times, and the third run is the one recorded.** Two
+runs failed before any assertion did:
+
+- The first stopped on a browser-harness error ("Cannot connect to the
+  iframe") in `edit-system-token-scopes-dialog.stories.tsx`, a story this
+  change does not touch. 133 of 133 tests that ran had passed.
+- The second failed to import Storybook's setup module ("Failed to fetch
+  dynamically imported module") in eight unchanged story files while Vite
+  re-optimised dependencies. 109 of 109 tests that ran had passed.
+
+The third run, with dependencies already optimised, passed whole.
+
+**The first `clean verify` failed one existing test.**
+`HostedRemovalMigrationTests.a_fresh_database_and_an_upgraded_one_have_the_same_schema`,
+for SVC_GW_AUTH_0110, migrated its "fresh" schema to the hard-coded then-latest
+`V3`. It then compared that schema with the application's own, which now
+carries `V4__mcp_settings.sql`. The fix compares at `latest`, so the test also
+covers upgrading from V1 and from V2 through V4. That makes it stronger, not
+weaker. The fix is `31cc8413`, and the run recorded above came after it.
+
+## Changes to existing tests
+
+None of these weakens an assertion:
+
+- **`ClientTelemetryBoundaryTests`** (GW_OBSERVABILITY_0008 — *No
+  client-reported usage telemetry is ingested or reported*) admits the `/mcp`
+  and `/mcp/*` servlet mappings and nothing else. It gains a check that
+  report-shaped JSON-RPC methods are unknown over MCP.
+- **`SkillConformanceVetterTests`** keeps `allowed-tools` in its conformant
+  fixture. It asserts conformance findings separately and pins the one
+  `mcp-degraded` advisory that field now raises.
+- **`HostedRemovalMigrationTests`** is described above.
+- **`LedgerTrimTests`** gains SVC_GW_RETENTION_0013. Before the fix, the MCP
+  read events were never trimmed (see the next section).
+
+## Review follow-up: MCP reads were never trimmed
+
+ADR 0026 keeps per-identity MCP reads only under the existing retention of read
+entries, but the trim allowlist held only `info-refs` and `upload-pack`.
+GW_RETENTION_0009 — *Audit ledger read entries are trimmed only behind every
+sink's export position* is revised to name MCP reads, and SVC_GW_RETENTION_0013
+is added. The owner approved this on 2026-12-15 ("yes just continue").
+
+The new test was run against the old allowlist and failed, as expected:
+`LedgerTrimTests.mcp_reads_are_trimmed_like_facade_reads_and_mcp_settings_changes_are_not:226 [MCP read 1]`.
+With the fix restored it passes, and all 11 `LedgerTrimTests` pass.
+
+
 ## Section 3 — trust boundary evidence
 
 Old-coder Tier 3 (authentication, scope, served-content invariants). Worked in

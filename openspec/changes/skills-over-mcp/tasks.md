@@ -88,28 +88,30 @@ test is shown failing before the code that makes it pass.
 - [x] 5.4 `McpSettingsCard` on the marketplace settings tab
 - [x] 5.5 MCP option in `SetupWizard`
 - [x] 5.6 Loads card on the adoption page with the API's caveats
-- [ ] 5.7 Stories, unit tests carrying `@SVCs SVC_GW_FACADE_0048` /
+- [x] 5.7 Stories, unit tests carrying `@SVCs SVC_GW_FACADE_0048` /
       `SVC_GW_OBSERVABILITY_0011`, visual baselines, an e2e step where the
       harness can enable MCP
-- [ ] 5.8 Before/after screenshots for the PR body (`.claude/skills/ui-screenshots`)
+- [x] 5.8 Before/after screenshots for the PR body (`.claude/skills/ui-screenshots`).
+      Satisfied by the 52 new visual baselines, which GitHub shows under Files
+      changed. Nothing was uploaded, because uploads are permanent.
 
 ## 6. Documentation (same PR)
 
-- [ ] 6.1 New `docs/manual/reference/mcp-skills.md`: endpoints, URIs,
+- [x] 6.1 New `docs/manual/reference/mcp-skills.md`: endpoints, URIs,
       authentication, discovery, what is served and withheld, ledger events,
       git-vs-MCP gains and losses table, client compatibility; nav in
       `mkdocs.yml` (and `mkdocs-print.yml` if it has a nav)
-- [ ] 6.2 `reference/configuration.md` (MCP section, estate keys),
+- [x] 6.2 `reference/configuration.md` (MCP section, estate keys),
       `reference/api/marketplaces.md` (settings, bulk), `reference/api/adoption.md`
       (loads), `reference/portal.md`, `guides/consuming-skills.md` (MCP tab,
       approval friction, managed allow rule), `guides/declarative-estate.md`
-- [ ] 6.3 `architecture.md` (second serving surface, invariant 3, §9 loads),
+- [x] 6.3 `architecture.md` (second serving surface, invariant 3, §9 loads),
       `capability-map.md` (new row, admin-portal page count), the vetting docs
       for `mcp-degraded`
 
 ## 7. Gates, evidence and archive
 
-- [ ] 7.1 One fresh run of every gate after the last code edit; `evidence.md`
+- [x] 7.1 One fresh run of every gate after the last code edit; `evidence.md`
       with commands, result tails and the commit SHA
 - [ ] 7.2 `openspec archive skills-over-mcp` through the archive skill, as the
       PR's final commit
