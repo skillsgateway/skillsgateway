@@ -36,16 +36,19 @@ public class McpSettingsController {
     private final MarketplaceRepository marketplaceRepository;
     private final RoleService roleService;
     private final SkillsGatewayProperties properties;
+    private final McpSkillIndexes indexes;
 
     public McpSettingsController(
             McpSettingsService settingsService,
             MarketplaceRepository marketplaceRepository,
             RoleService roleService,
-            SkillsGatewayProperties properties) {
+            SkillsGatewayProperties properties,
+            McpSkillIndexes indexes) {
         this.settingsService = settingsService;
         this.marketplaceRepository = marketplaceRepository;
         this.roleService = roleService;
         this.properties = properties;
+        this.indexes = indexes;
     }
 
     @Schema(description = "Change MCP settings; an omitted setting is left as it is")
@@ -224,9 +227,10 @@ public class McpSettingsController {
                 withheld(marketplace.name()));
     }
 
-    /** Empty until the skill index exists to say which skills it withholds (GW_FACADE_0041). */
-    private static List<McpWithheldSkill> withheld(String marketplace) {
-        return List.of();
+    /** The skills of the served snapshot that MCP withholds, and why (GW_FACADE_0041). */
+    @Requirements({"GW_FACADE_0041"})
+    private List<McpWithheldSkill> withheld(String marketplace) {
+        return indexes.withheld(marketplace);
     }
 
     /** The current request's base URL, which honours the forwarded headers Spring is configured to trust. */

@@ -3536,11 +3536,11 @@ export interface components {
             /** @description The marketplace the skill is in */
             marketplace?: string;
             /**
-             * @description Why it is withheld
+             * @description Why it is withheld: over the extension's 512-file or 16 MiB limit, a frontmatter without a name and a description, or a name that differs from the directory, breaks the naming rules or would give it another skill's URI
              * @enum {string}
              */
-            reason?: "too-many-files" | "too-large" | "name-mismatch";
-            /** @description The skill's name */
+            reason?: "too-many-files" | "too-large" | "name-mismatch" | "invalid-frontmatter";
+            /** @description The skill's directory name */
             skill?: string;
         };
         /** @description The authenticated browser session's identity and effective roles */
