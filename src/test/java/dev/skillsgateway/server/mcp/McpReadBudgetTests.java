@@ -37,4 +37,16 @@ class McpReadBudgetTests {
         }
         budget.acquire(32 * MIB).close();
     }
+
+    @Test
+    void an_interrupted_wait_is_refused_and_keeps_the_interrupt() {
+        McpReadBudget budget = new McpReadBudget(MIB, Duration.ofSeconds(30));
+        try (McpReadBudget.Lease all = budget.acquire(MIB)) {
+            Thread.currentThread().interrupt();
+            assertThatThrownBy(() -> budget.acquire(1)).isInstanceOf(McpException.class);
+            assertThat(Thread.interrupted())
+                    .as("the interrupt is not swallowed")
+                    .isTrue();
+        }
+    }
 }

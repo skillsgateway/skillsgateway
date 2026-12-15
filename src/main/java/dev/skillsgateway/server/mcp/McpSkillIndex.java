@@ -4,15 +4,21 @@ import dev.skillsgateway.server.ingestion.BoundedTree;
 import dev.skillsgateway.server.ingestion.SkillLayout;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
+import java.io.InputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.ObjectLoader;
 import org.eclipse.jgit.lib.ObjectReader;
 import org.eclipse.jgit.lib.Repository;
 
@@ -26,6 +32,8 @@ import org.eclipse.jgit.lib.Repository;
  */
 @Requirements({"GW_FACADE_0037", "GW_FACADE_0041"})
 public final class McpSkillIndex {
+
+    private static final int DIGEST_BUFFER = 64 * 1024;
 
     /** One file of a skill: where it is in the commit, and what a client verifies it against. */
     public record SkillFile(String repositoryPath, ObjectId blob, long size, String digest) {}
@@ -150,8 +158,7 @@ public final class McpSkillIndex {
                 for (Map.Entry<String, BoundedTree.Entry> file : own.entrySet()) {
                     files.put(
                             file.getKey().substring(prefix),
-                            McpSkillDigests.file(
-                                    reader, file.getKey(), file.getValue().id()));
+                            file(reader, file.getKey(), file.getValue().id()));
                 }
                 String path = candidate.servedPath();
                 accepted.put(
@@ -163,5 +170,28 @@ public final class McpSkillIndex {
             }
             return new McpSkillIndex(accepted, withheld);
         }
+    }
+
+    /** A file of the commit: its size from the object, and its SHA-256 from a stream of it. */
+    @Requirements({"GW_FACADE_0037"})
+    private static SkillFile file(ObjectReader reader, String repositoryPath, ObjectId blob) throws IOException {
+        ObjectLoader loader = reader.open(blob, Constants.OBJ_BLOB);
+        MessageDigest sha256;
+        try {
+            sha256 = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is a required JDK algorithm", e);
+        }
+        try (InputStream content = loader.openStream()) {
+            byte[] buffer = new byte[DIGEST_BUFFER];
+            for (int read = content.read(buffer); read >= 0; read = content.read(buffer)) {
+                sha256.update(buffer, 0, read);
+            }
+        }
+        return new SkillFile(
+                repositoryPath,
+                blob,
+                loader.getSize(),
+                "sha256:" + HexFormat.of().formatHex(sha256.digest()));
     }
 }
