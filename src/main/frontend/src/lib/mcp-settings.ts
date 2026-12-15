@@ -14,7 +14,7 @@ import type {
   McpSettings,
   McpWithheldSkill,
 } from "@/api/queries";
-import { marketplaceCount, type Change } from "@/lib/bulk-change";
+import { marketplaceCount, planChanges, type Change } from "@/lib/bulk-change";
 
 export type McpSettingName = "endpoint" | "global";
 
@@ -36,7 +36,7 @@ export function sourceText(resolution: McpResolution | undefined): string {
 }
 
 /** "on (global default)": the value and where it comes from, never the value alone. */
-export function resolutionText(resolution: McpResolution | undefined): string {
+function resolutionText(resolution: McpResolution | undefined): string {
   return `${onOff(resolution?.enabled)} (${sourceText(resolution)})`;
 }
 
@@ -92,34 +92,35 @@ export function mcpPlannedChanges(
   defaults: McpSettings["defaults"],
   action: McpAction,
 ): Change[] {
-  const byName = new Map(rows.map((row) => [row.name ?? "", row]));
-  return selected.map((marketplace) => {
-    const row = byName.get(marketplace);
-    if (action.kind === "clear") {
-      const own = (["endpoint", "global"] as const).filter(
-        (setting) => row?.[setting]?.source === "marketplace",
-      );
+  return planChanges(
+    selected,
+    rows,
+    (row) => row.name,
+    (_marketplace, row) => {
+      if (action.kind === "clear") {
+        const own = (["endpoint", "global"] as const).filter(
+          (setting) => row?.[setting]?.source === "marketplace",
+        );
+        return {
+          before:
+            own.length === 0
+              ? "no settings of its own"
+              : own.map((setting) => `${setting}: ${resolutionText(row?.[setting])}`).join(", "),
+          after:
+            own.length === 0
+              ? "no settings of its own, nothing to clear"
+              : own
+                  .map((setting) => `${setting}: ${resolutionText(defaults?.[setting])}`)
+                  .join(", "),
+        };
+      }
+      const setting = action.kind === "set-endpoint" ? "endpoint" : "global";
       return {
-        marketplace,
-        before:
-          own.length === 0
-            ? "no settings of its own"
-            : own.map((setting) => `${setting}: ${resolutionText(row?.[setting])}`).join(", "),
-        after:
-          own.length === 0
-            ? "no settings of its own, nothing to clear"
-            : own
-                .map((setting) => `${setting}: ${resolutionText(defaults?.[setting])}`)
-                .join(", "),
+        before: resolutionText(row?.[setting]),
+        after: `${onOff(action.value)} (own setting)`,
       };
-    }
-    const setting = action.kind === "set-endpoint" ? "endpoint" : "global";
-    return {
-      marketplace,
-      before: resolutionText(row?.[setting]),
-      after: `${onOff(action.value)} (own setting)`,
-    };
-  });
+    },
+  );
 }
 
 /** The marketplaces in a plan that already hold exactly what the action would write. */
@@ -143,6 +144,7 @@ const WITHHELD_REASON: Record<NonNullable<McpWithheldSkill["reason"]>, string> =
   "too-large": "larger than 16 MiB",
   "name-mismatch": "name differs from its directory or breaks the naming rules",
   "invalid-frontmatter": "frontmatter without a name and a description",
+  "uri-collision": "its address collides with another skill's",
 };
 
 export function withheldReasonText(reason: McpWithheldSkill["reason"]): string {

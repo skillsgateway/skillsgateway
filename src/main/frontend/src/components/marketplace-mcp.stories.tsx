@@ -61,9 +61,34 @@ export const NothingWithheld: Story = {
 /** Its own endpoint is off: the card says where the skills are served instead. */
 export const NoEndpointOfItsOwn: Story = {
   args: {
-    view: { ...marketplaceMcp, endpoint: { enabled: false, source: "marketplace" } },
+    view: { ...marketplaceMcp, endpointUrl: null, endpoint: { enabled: false, source: "marketplace" } },
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(/has no endpoint of its own/)).toBeVisible();
+  },
+};
+
+/** Two skills that would share an address: said as that, not as a naming fault. */
+export const UriCollision: Story = {
+  args: {
+    view: {
+      ...marketplaceMcp,
+      withheld: [{ marketplace: "corp-marketplace", skill: "bar", reason: "uri-collision" }],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText("bar: its address collides with another skill's"),
+    ).toBeVisible();
+  },
+};
+
+/** The index could not be built: not "nothing withheld". */
+export const WithheldUnreadable: Story = {
+  args: { view: { ...marketplaceMcp, withheld: null } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Could not read which skills are withheld from MCP")).toBeVisible();
+    await expect(canvas.queryByText("No skill is withheld from MCP")).toBeNull();
   },
 };

@@ -1076,3 +1076,61 @@ test("the_wizard_offers_mcp_only_where_the_marketplace_has_an_endpoint", async (
     "Skill(mcp__corp-marketplace__*)",
   );
 });
+
+/**
+ * @SVCs SVC_GW_FACADE_0048
+ */
+test("the_wizard_does_not_offer_mcp_while_the_marketplaces_own_endpoint_is_off_but_the_card_still_shows_the_settings", async () => {
+  const off = {
+    ...marketplaceMcp,
+    endpointUrl: null,
+    endpoint: { enabled: false, source: "marketplace" as const },
+  };
+  server.use(http.get("/api/v1/marketplaces/:name/mcp", () => HttpResponse.json(off)));
+  const user = userEvent.setup();
+  renderPage("", "settings");
+
+  expect(await screen.findByText(/has no endpoint of its own/)).toBeInTheDocument();
+  expect(screen.queryByTestId("marketplace-mcp-endpoint")).not.toBeInTheDocument();
+  const own = screen.getByRole("group", { name: "Endpoint of its own" });
+  expect(within(own).getByRole("button", { name: "On" })).toBeEnabled();
+
+  await user.click(screen.getByRole("button", { name: "Connect a client" }));
+  await screen.findByTestId("wizard-add-command");
+  expect(screen.queryByTestId("wizard-mcp-command")).not.toBeInTheDocument();
+});
+
+/**
+ * @SVCs SVC_GW_FACADE_0048
+ */
+test("the_marketplace_mcp_view_is_fetched_only_where_the_settings_card_or_the_wizard_needs_it", async () => {
+  const asked = vi.fn();
+  server.use(
+    http.get("/api/v1/marketplaces/:name/mcp", ({ params }) => {
+      asked(params.name);
+      return HttpResponse.json(marketplaceMcp);
+    }),
+  );
+  const user = userEvent.setup();
+  renderPage();
+  await screen.findByRole("button", { name: "Connect a client" });
+  expect(asked).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: "Connect a client" }));
+  await waitFor(() => expect(asked).toHaveBeenCalledWith("corp-marketplace"));
+  expect(asked).not.toHaveBeenCalledWith("");
+});
+
+/**
+ * @SVCs SVC_GW_FACADE_0048
+ */
+test("an_unreadable_skill_index_is_not_shown_as_nothing_withheld", async () => {
+  server.use(
+    http.get("/api/v1/marketplaces/:name/mcp", () =>
+      HttpResponse.json({ ...marketplaceMcp, withheld: null }),
+    ),
+  );
+  renderPage("", "settings");
+  expect(await screen.findByText("Could not read which skills are withheld from MCP")).toBeInTheDocument();
+  expect(screen.queryByText("No skill is withheld from MCP")).not.toBeInTheDocument();
+});

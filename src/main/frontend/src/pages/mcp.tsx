@@ -311,7 +311,7 @@ export function McpDefaultsCard({
 }
 
 /** A setting's value with where it comes from: a badge for the value, words for the source. */
-export function ResolvedSetting({ resolution }: { resolution: McpResolution | undefined }) {
+function ResolvedSetting({ resolution }: { resolution: McpResolution | undefined }) {
   return (
     <span className="inline-flex items-center gap-2">
       <Badge variant={resolution?.enabled ? "default" : "secondary"}>

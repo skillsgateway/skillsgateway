@@ -42,7 +42,6 @@ export type McpMarketplaceRow = components["schemas"]["MarketplaceRow"];
 export type McpResolution = components["schemas"]["Resolution"];
 export type McpWithheldSkill = components["schemas"]["McpWithheldSkill"];
 export type LoadsReport = components["schemas"]["LoadsReport"];
-export type SkillLoads = components["schemas"]["SkillLoads"];
 export type Waiver = components["schemas"]["WaiverView"];
 export type WaiverSuppression = components["schemas"]["Suppression"];
 export type UncoveredFinding = components["schemas"]["UncoveredFinding"];
@@ -551,9 +550,10 @@ export function useBulkMcpSettings() {
  *
  * @Requirements GW_FACADE_0042
  */
-export function useMarketplaceMcp(name: string) {
+export function useMarketplaceMcp(name: string, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ["marketplace-mcp", name],
+    enabled: !!name && (options.enabled ?? true),
     queryFn: () => api<MarketplaceMcp>(`/api/v1/marketplaces/${encodeURIComponent(name)}/mcp`),
   });
 }

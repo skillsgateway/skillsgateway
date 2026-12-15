@@ -515,7 +515,8 @@ export function MarketplaceLayout() {
   const navigate = useNavigate();
   const [wizardOpen, setWizardOpen] = useState(false);
   const marketplace = marketplaces.data?.find((m) => m.name === name);
-  const mcp = useMarketplaceMcp(name ?? "");
+  // Only the wizard needs this here (the settings tab's card fetches its own), so ask once it is open.
+  const mcp = useMarketplaceMcp(name ?? "", { enabled: wizardOpen });
   const live = ingestLive(ingestStatus.data);
   // Which marketplace's live ingest this page last saw, so switching marketplaces never reads as one ending.
   const watched = useRef<string | null>(null);

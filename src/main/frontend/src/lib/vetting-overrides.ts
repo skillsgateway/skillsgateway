@@ -17,7 +17,7 @@ import type {
   MarketplaceView,
   VetterToggle,
 } from "@/api/queries";
-import { marketplaceCount, type Change } from "@/lib/bulk-change";
+import { marketplaceCount, planChanges, type Change } from "@/lib/bulk-change";
 
 /** One vetter a marketplace overrides, and what it overrode it to. */
 export interface VetterOverride {
@@ -127,43 +127,43 @@ export function plannedChanges(
   overrides: MarketplaceOverride[],
   action: BulkAction,
 ): Change[] {
-  const byName = new Map(overrides.filter((row) => row.name).map((row) => [row.name!, row]));
-  return selected.map((marketplace) => {
-    const row = byName.get(marketplace);
-    switch (action.kind) {
-      case "set-mode":
-        return {
-          marketplace,
-          before: row?.mode === undefined ? "no mode override" : `mode: ${row.mode}`,
-          after: `mode: ${action.mode}`,
-        };
-      case "set-order":
-        return {
-          marketplace,
-          before: row?.order === undefined ? "no order override" : `order: ${row.order.join(" → ")}`,
-          after: `order: ${action.vetters.join(" → ")}`,
-        };
-      case "set-vetter": {
-        const current = row?.vetters.find((vetter) => vetter.vetter === action.vetter);
-        return {
-          marketplace,
-          before:
-            current === undefined
-              ? `no override of ${action.vetter}`
-              : `${action.vetter}: ${current.enabled ? "on" : "off"}`,
-          after: `${action.vetter}: ${action.enabled ? "on" : "off"}`,
-        };
+  return planChanges(
+    selected,
+    overrides,
+    (row) => row.name,
+    (_marketplace, row) => {
+      switch (action.kind) {
+        case "set-mode":
+          return {
+            before: row?.mode === undefined ? "no mode override" : `mode: ${row.mode}`,
+            after: `mode: ${action.mode}`,
+          };
+        case "set-order":
+          return {
+            before:
+              row?.order === undefined ? "no order override" : `order: ${row.order.join(" → ")}`,
+            after: `order: ${action.vetters.join(" → ")}`,
+          };
+        case "set-vetter": {
+          const current = row?.vetters.find((vetter) => vetter.vetter === action.vetter);
+          return {
+            before:
+              current === undefined
+                ? `no override of ${action.vetter}`
+                : `${action.vetter}: ${current.enabled ? "on" : "off"}`,
+            after: `${action.vetter}: ${action.enabled ? "on" : "off"}`,
+          };
+        }
+        case "clear": {
+          const summary = row === undefined ? [] : overrideSummary(row);
+          return {
+            before: summary.length === 0 ? "no overrides" : summary.join(", "),
+            after: summary.length === 0 ? "no overrides — nothing to clear" : "no overrides",
+          };
+        }
       }
-      case "clear": {
-        const summary = row === undefined ? [] : overrideSummary(row);
-        return {
-          marketplace,
-          before: summary.length === 0 ? "no overrides" : summary.join(", "),
-          after: summary.length === 0 ? "no overrides — nothing to clear" : "no overrides",
-        };
-      }
-    }
-  });
+    },
+  );
 }
 
 /** The four things bulk edit can do, each carrying exactly what it needs. */

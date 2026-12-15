@@ -105,6 +105,8 @@ export function McpSettingsCard({
   onChange: (request: McpSettingsRequest) => void;
   onUseDefault: (setting: McpSettingName) => void;
 }) {
+  // null: the marketplace's index could not be built, which is not the same as nothing withheld.
+  const unreadable = view.withheld === null;
   const withheld = view.withheld ?? [];
   return (
     <Card>
@@ -128,14 +130,13 @@ export function McpSettingsCard({
               </code>
               <CopyButton value={view.endpointUrl} label="Copy the MCP endpoint" />
             </div>
-            {view.endpoint?.enabled ? null : (
-              <p className="text-xs text-muted-foreground">
-                This marketplace has no endpoint of its own while the setting below is off; its
-                skills are served only on the global endpoint, if it is included there.
-              </p>
-            )}
           </div>
-        ) : null}
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            This marketplace has no endpoint of its own while the setting below is off; its skills
+            are served only on the global endpoint, if it is included there.
+          </p>
+        )}
 
         <div className="grid gap-4 md:grid-cols-2">
           <SettingControl
@@ -172,14 +173,18 @@ export function McpSettingsCard({
 
         <div role="group" aria-label="Skills withheld from MCP" className="space-y-2 rounded-md border p-3">
           <p className="text-sm font-medium">
-            {withheld.length === 0
-              ? "No skill is withheld from MCP"
-              : `${withheld.length} ${withheld.length === 1 ? "skill is" : "skills are"} withheld from MCP`}
+            {unreadable
+              ? "Could not read which skills are withheld from MCP"
+              : withheld.length === 0
+                ? "No skill is withheld from MCP"
+                : `${withheld.length} ${withheld.length === 1 ? "skill is" : "skills are"} withheld from MCP`}
           </p>
           <p className="text-xs text-muted-foreground">
-            {withheld.length === 0
-              ? "Every approved skill of this marketplace can be listed over MCP."
-              : "These are not listed over MCP, because the extension cannot carry them as they are. They still work over git."}
+            {unreadable
+              ? "This marketplace's skills could not be read, so none is served over MCP until they can be. They still work over git."
+              : withheld.length === 0
+                ? "Every approved skill of this marketplace can be listed over MCP."
+                : "These are not listed over MCP, because the extension cannot carry them as they are. They still work over git."}
           </p>
           {withheld.length > 0 ? (
             <ul className="flex flex-wrap gap-1">
