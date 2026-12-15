@@ -40,6 +40,9 @@ public class GatewayMetrics {
      */
     public static final String HELD_CONTENT_ANSWERS = "skills_gateway.facade.held_content_answers";
 
+    /** Counter of skill loads served over MCP, tagged {@code route=global|marketplace} and nothing else. */
+    public static final String MCP_LOADS = "skills_gateway.mcp.loads";
+
     /**
      * Rows in the audit ledger (GW_RETENTION_0009). "The table that ends the deployment" is only
      * visible before it does if somebody is watching the number.
