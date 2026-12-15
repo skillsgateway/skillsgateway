@@ -287,6 +287,31 @@ public class FetchLogRepository {
     }
 
     /**
+     * Skill loads over MCP since the window start (GW_OBSERVABILITY_0010): the {@code mcp-load} entries,
+     * grouped by marketplace and the skill the entry's detail names. It selects no identity column, so
+     * nothing built on it can break loads down by who read.
+     */
+    @Requirements({"GW_OBSERVABILITY_0010"})
+    public List<SkillLoads> mcpLoadsSince(Instant since) {
+        return jdbc.sql("SELECT marketplace, substring(detail from '^skill=(.*) path=') AS skill,"
+                        + " COUNT(*) AS loads, MAX(ts) AS last_load FROM fetch_log"
+                        + " WHERE event = 'mcp-load' AND ts >= :since AND detail ~ '^skill=.* path='"
+                        + " GROUP BY marketplace, substring(detail from '^skill=(.*) path=')"
+                        + " ORDER BY marketplace, COUNT(*) DESC, 2")
+                .param("since", since.atOffset(ZoneOffset.UTC))
+                .query((rs, rowNum) -> new SkillLoads(
+                        rs.getString("marketplace"),
+                        rs.getString("skill"),
+                        rs.getLong("loads"),
+                        Timestamps.instant(rs, "last_load")))
+                .list();
+    }
+
+    /** One skill's {@code mcp-load} entries in a window; {@code skill} is {@code <plugin>/<skill>} or {@code <skill>}. */
+    @Schema(name = "SkillLoads", description = "One skill's loads over MCP in a window")
+    public record SkillLoads(String marketplace, String skill, long loads, Instant lastLoad) {}
+
+    /**
      * The same window aggregated per marketplace (GW_OBSERVABILITY_0001). Its own query rather than a sum over
      * {@link #adoptionSince(Instant)}: an identity that fetched two SHAs of one marketplace is one
      * identity, which no summation over per-SHA rows can know.

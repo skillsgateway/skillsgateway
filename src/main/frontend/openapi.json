@@ -2069,6 +2069,39 @@
         },
         "type": "object"
       },
+      "LoadsReport": {
+        "description": "Skill loads over MCP in a window, with the caveats that qualify them",
+        "properties": {
+          "caveats": {
+            "description": "Four statements the figure must be read with",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "days": {
+            "description": "The window in days, after clamping",
+            "format": "int32",
+            "type": "integer"
+          },
+          "measure": {
+            "description": "Always \"loads\": what this figure measures",
+            "type": "string"
+          },
+          "skills": {
+            "description": "Per skill, in the window",
+            "items": {
+              "$ref": "#/components/schemas/SkillLoads"
+            },
+            "type": "array"
+          },
+          "statement": {
+            "description": "What the numbers are",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "MachineCredentialView": {
         "description": "A machine API credential without its secret",
         "properties": {
@@ -3741,6 +3774,26 @@
         },
         "type": "object"
       },
+      "SkillLoads": {
+        "description": "One skill's loads over MCP in a window",
+        "properties": {
+          "lastLoad": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "loads": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "marketplace": {
+            "type": "string"
+          },
+          "skill": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "SkillPresence": {
         "description": "One skill's presence across every delivered snapshot that contains it",
         "properties": {
@@ -4979,6 +5032,41 @@
           }
         },
         "summary": "Adoption report over the fetch ledger",
+        "tags": [
+          "Adoption"
+        ]
+      }
+    },
+    "/api/v1/adoption/loads": {
+      "get": {
+        "description": "Per (marketplace, skill): reads of the skill's SKILL.md over MCP in the window, from the ledger only, with no identity. A lower bound (clients cache), possibly an over-count (hosts that read every skill at import), retrieval and not adherence, and blind to git consumers; the response carries those four caveats. Out-of-range windows are clamped to 1..365 days.",
+        "operationId": "loads",
+        "parameters": [
+          {
+            "description": "Report window in days, default 30, clamped to 1..365",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadsReport"
+                }
+              }
+            },
+            "description": "The loads report"
+          }
+        },
+        "summary": "Skill loads over MCP",
         "tags": [
           "Adoption"
         ]

@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/adoption/loads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Skill loads over MCP
+         * @description Per (marketplace, skill): reads of the skill's SKILL.md over MCP in the window, from the ledger only, with no identity. A lower bound (clients cache), possibly an over-count (hosts that read every skill at import), retrieval and not adherence, and blind to git consumers; the response carries those four caveats. Out-of-range windows are clamped to 1..365 days.
+         */
+        get: operations["loads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/adoption/presence": {
         parameters: {
             query?: never;
@@ -3287,6 +3307,22 @@ export interface components {
              */
             spdxId?: string;
         };
+        /** @description Skill loads over MCP in a window, with the caveats that qualify them */
+        LoadsReport: {
+            /** @description Four statements the figure must be read with */
+            caveats?: string[];
+            /**
+             * Format: int32
+             * @description The window in days, after clamping
+             */
+            days?: number;
+            /** @description Always "loads": what this figure measures */
+            measure?: string;
+            /** @description Per skill, in the window */
+            skills?: components["schemas"]["SkillLoads"][];
+            /** @description What the numbers are */
+            statement?: string;
+        };
         /** @description A machine API credential without its secret */
         MachineCredentialView: {
             /** @description The named API scopes it holds */
@@ -4225,6 +4261,15 @@ export interface components {
             /** @description Path of the SKILL.md within the snapshot */
             path?: string;
         };
+        /** @description One skill's loads over MCP in a window */
+        SkillLoads: {
+            /** Format: date-time */
+            lastLoad?: string;
+            /** Format: int64 */
+            loads?: number;
+            marketplace?: string;
+            skill?: string;
+        };
         /** @description One skill's presence across every delivered snapshot that contains it */
         SkillPresence: {
             /**
@@ -4991,6 +5036,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MarketplaceAdoption"][];
+                };
+            };
+        };
+    };
+    loads: {
+        parameters: {
+            query?: {
+                /** @description Report window in days, default 30, clamped to 1..365 */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The loads report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LoadsReport"];
                 };
             };
         };

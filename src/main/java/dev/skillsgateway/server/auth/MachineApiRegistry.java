@@ -149,7 +149,11 @@ public final class MachineApiRegistry {
         scopes.put("estate:reconcile", Set.of(post("/api/v1/estate/reconcile")));
         scopes.put(
                 "adoption:read",
-                Set.of(get("/api/v1/adoption"), get("/api/v1/adoption/staleness"), get("/api/v1/adoption/presence")));
+                Set.of(
+                        get("/api/v1/adoption"),
+                        get("/api/v1/adoption/staleness"),
+                        get("/api/v1/adoption/presence"),
+                        get("/api/v1/adoption/loads")));
         scopes.put("roles:read", Set.of(get("/api/v1/roles")));
         return Map.copyOf(scopes);
     }
