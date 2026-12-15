@@ -13,11 +13,15 @@ import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredAuditSink;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredGrant;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredMarketplace;
+import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredMcp;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredPolicyRule;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredWebhook;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.Estate;
 import dev.skillsgateway.server.estate.EstateReconciler;
 import dev.skillsgateway.server.estate.EstateReconciliation;
+import dev.skillsgateway.server.mcp.McpSetting;
+import dev.skillsgateway.server.mcp.McpSettingSource;
+import dev.skillsgateway.server.mcp.McpSettingsService;
 import dev.skillsgateway.server.persistence.AuditSink;
 import dev.skillsgateway.server.persistence.AuditSinkRepository;
 import dev.skillsgateway.server.persistence.Marketplace;
@@ -78,6 +82,9 @@ class EstateReconciliationTests extends AbstractGatewayTest {
 
     @Autowired
     private EstateReconciler reconciler;
+
+    @Autowired
+    private McpSettingsService mcpSettingsService;
 
     @Autowired
     private SkillsGatewayProperties properties;
@@ -148,6 +155,71 @@ class EstateReconciliationTests extends AbstractGatewayTest {
         // (The startup run's own report — trigger and counts — is asserted in
         // EstateStartupFailureTests, whose context runs nothing after startup; here later tests
         // legitimately overwrite the in-memory last run.)
+    }
+
+    @Test
+    @SVCs({"SVC_GW_ESTATE_0007"})
+    void declared_mcp_settings_are_reconciled_through_the_audited_path_and_the_rest_is_left_alone() {
+        String declared = uniqueName("estate-mcp-declared");
+        String untouched = uniqueName("estate-mcp-untouched");
+        marketplaceRepository.register(untouched, "https://example.invalid/" + untouched + ".git", null, null);
+        McpSettingsService mcp = mcpSettingsService;
+        mcp.set(McpSetting.ENDPOINT, false, untouched, "set through the API", "root", null);
+        long ledgerBefore = fetchLogRepository.maxId();
+
+        Estate estate = new Estate(
+                List.of(new DeclaredMarketplace(
+                        declared,
+                        "https://example.invalid/" + declared + ".git",
+                        null,
+                        null,
+                        null,
+                        null,
+                        new DeclaredMcp(false, null))),
+                null,
+                null,
+                null,
+                null,
+                new DeclaredMcp(null, false));
+        EstateReconciliation first = reconciler.reconcile(estate, "api");
+
+        assertThat(first.failed()).isZero();
+        long id = marketplaceRepository.findByName(declared).orElseThrow().id();
+        McpSettingsService.Resolved resolved = mcp.resolve(id);
+        assertThat(resolved.endpoint().enabled()).isFalse();
+        assertThat(resolved.endpoint().source()).isEqualTo(McpSettingSource.MARKETPLACE);
+        // The global default the estate declared decides the global setting of a marketplace with none.
+        assertThat(resolved.global().enabled()).isFalse();
+        assertThat(resolved.global().source()).isEqualTo(McpSettingSource.GLOBAL);
+        assertThat(mcp.resolveDefaults().global().source()).isEqualTo(McpSettingSource.GLOBAL);
+        // The default for the endpoint setting was not declared, so it is still the built-in one.
+        assertThat(mcp.resolveDefaults().endpoint().source()).isEqualTo(McpSettingSource.DEFAULT);
+
+        // One ledger entry per change, as the API writes them, attributed to the reconciler.
+        List<Map<String, Object>> entries = fetchLogRepository.list().stream()
+                .filter(entry -> ((Number) entry.get("id")).longValue() > ledgerBefore)
+                .filter(entry -> String.valueOf(entry.get("event")).startsWith("mcp-"))
+                .toList();
+        assertThat(entries)
+                .extracting(entry -> entry.get("event") + ":" + entry.get("marketplace"))
+                .containsExactlyInAnyOrder(
+                        McpSettingsService.EVENT_ENDPOINT_DISABLED + ":" + declared,
+                        McpSettingsService.EVENT_GLOBAL_EXCLUDED + ":-");
+
+        // The undeclared override is untouched.
+        assertThat(mcp.resolve(marketplaceRepository
+                                .findByName(untouched)
+                                .orElseThrow()
+                                .id())
+                        .endpoint()
+                        .reason())
+                .isEqualTo("set through the API");
+
+        long ledgerAfterFirst = fetchLogRepository.maxId();
+        EstateReconciliation second = reconciler.reconcile(estate, "api");
+        assertThat(second.failed()).isZero();
+        assertThat(second.updated()).isZero();
+        assertThat(fetchLogRepository.maxId()).isEqualTo(ledgerAfterFirst);
     }
 
     @Test

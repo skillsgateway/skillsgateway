@@ -17,21 +17,21 @@ test is shown failing before the code that makes it pass.
 
 ## 2. Settings, bulk edit and estate (GW_FACADE_0039, GW_FACADE_0040, GW_ESTATE_0007)
 
-- [ ] 2.1 `V4__mcp_settings.sql` (design 8); a migration test applying it to a
+- [x] 2.1 `V4__mcp_settings.sql` (design 8); a migration test applying it to a
       database holding V3 rows
-- [ ] 2.2 `skills-gateway.mcp.enabled` and `estate.mcp.{endpoint,global}` in
+- [x] 2.2 `skills-gateway.mcp.enabled` and `estate.mcp.{endpoint,global}` in
       `SkillsGatewayProperties`; `DeclaredMcp` on `DeclaredMarketplace`;
       `ConfigSurfaceBudgetTests` 112 → 115 with its justification comment
-- [ ] 2.3 `McpSettingsService` + repository: resolution with source, set, clear,
+- [x] 2.3 `McpSettingsService` + repository: resolution with source, set, clear,
       ledger events (design 8) — `@Requirements GW_FACADE_0039`
-- [ ] 2.4 `GET/PUT /api/v1/mcp/settings`, `GET/PUT /api/v1/marketplaces/{name}/mcp`
+- [x] 2.4 `GET/PUT /api/v1/mcp/settings`, `GET/PUT /api/v1/marketplaces/{name}/mcp`
       (withheld list left empty until 3.4) — routes in `MachineApiRegistry`
-- [ ] 2.5 `McpBulkService` + `POST /api/v1/mcp/settings/bulk` (design 9) —
+- [x] 2.5 `McpBulkService` + `POST /api/v1/mcp/settings/bulk` (design 9) —
       `@Requirements GW_FACADE_0040`
-- [ ] 2.6 `EstateReconciler.reconcileMcp` and global defaults — `@Requirements GW_ESTATE_0007`
-- [ ] 2.7 Tests: SVC_GW_FACADE_0045, SVC_GW_FACADE_0046, SVC_GW_ESTATE_0007; role
+- [x] 2.6 `EstateReconciler.reconcileMcp` and global defaults — `@Requirements GW_ESTATE_0007`
+- [x] 2.7 Tests: SVC_GW_FACADE_0045, SVC_GW_FACADE_0046, SVC_GW_ESTATE_0007; role
       enforcement for every new route
-- [ ] 2.8 Regenerate `openapi.json` and `types.gen.ts`
+- [x] 2.8 Regenerate `openapi.json` and `types.gen.ts`
 
 ## 3. The MCP surface (trust boundary; old-coder)
 

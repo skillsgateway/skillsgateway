@@ -13,10 +13,13 @@ import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredAuditSink
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredAutoApproval;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredGrant;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredMarketplace;
+import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredMcp;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredPolicyRule;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredWebhook;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.Estate;
 import dev.skillsgateway.server.estate.EstateReconciliation.Entry;
+import dev.skillsgateway.server.mcp.McpSetting;
+import dev.skillsgateway.server.mcp.McpSettingsService;
 import dev.skillsgateway.server.persistence.AuditSink;
 import dev.skillsgateway.server.persistence.Marketplace;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
@@ -77,6 +80,7 @@ public class EstateReconciler {
     private final AdminAuditLogger auditLogger;
     private final AutoApprovalSettingService settingService;
     private final AutoApprovalService autoApprovalService;
+    private final McpSettingsService mcpSettingsService;
     private final AtomicReference<EstateReconciliation> lastRun = new AtomicReference<>();
 
     public EstateReconciler(
@@ -90,7 +94,9 @@ public class EstateReconciler {
             PolicyRuleService policyRuleService,
             AdminAuditLogger auditLogger,
             AutoApprovalSettingService settingService,
-            AutoApprovalService autoApprovalService) {
+            AutoApprovalService autoApprovalService,
+            McpSettingsService mcpSettingsService) {
+        this.mcpSettingsService = mcpSettingsService;
         this.settingService = settingService;
         this.autoApprovalService = autoApprovalService;
         this.registrationService = registrationService;
@@ -117,6 +123,9 @@ public class EstateReconciler {
         List<Entry> entries = new ArrayList<>();
         for (DeclaredMarketplace declared : estate.marketplaces()) {
             entries.add(isolated("marketplace", declared.name(), () -> reconcileMarketplace(declared)));
+        }
+        if (estate.mcp() != null && !estate.mcp().isEmpty()) {
+            entries.add(isolated("mcp", "global-defaults", () -> reconcileMcpDefaults(estate.mcp())));
         }
         for (DeclaredGrant declared : estate.grants()) {
             String name = grantName(declared);
@@ -213,6 +222,7 @@ public class EstateReconciler {
             autoApproval
                     .flatMap(request -> reconcileAutoApproval(declared.name(), request))
                     .ifPresent(warnings::add);
+            reconcileMcp(declared.name(), declared.mcp()).ifPresent(warnings::add);
             return Entry.created(
                     "marketplace", declared.name(), warnings.isEmpty() ? null : String.join("; ", warnings));
         }
@@ -234,6 +244,7 @@ public class EstateReconciler {
         autoApproval
                 .flatMap(request -> reconcileAutoApproval(declared.name(), request))
                 .ifPresent(changes::add);
+        reconcileMcp(declared.name(), declared.mcp()).ifPresent(changes::add);
         return changes.isEmpty()
                 ? Entry.unchanged("marketplace", declared.name())
                 : Entry.updated("marketplace", declared.name(), String.join("; ", changes));
@@ -300,6 +311,46 @@ public class EstateReconciler {
             autoApprovalService.attemptNewest(name, "auto-approval-declared");
         }
         return Optional.of("auto-approval.enabled=" + declared.enabled());
+    }
+
+    /**
+     * Applies a marketplace's declared MCP settings through the service the API uses, as {@link #ACTOR},
+     * for each setting whose resolved value differs from the declared one. An undeclared (null) value
+     * is never touched, and there is no clear: the estate does not prune (GW_ESTATE_0007).
+     *
+     * @return what changed, or empty when converged
+     */
+    @Requirements({"GW_ESTATE_0007"})
+    private Optional<String> reconcileMcp(String name, DeclaredMcp declared) {
+        if (declared == null) {
+            return Optional.empty();
+        }
+        Marketplace marketplace = marketplaceRepository
+                .findByName(name)
+                .orElseThrow(() -> validationFailure("marketplace '%s' is not registered".formatted(name)));
+        McpSettingsService.Resolved stored = mcpSettingsService.resolve(marketplace.id());
+        return applyMcp(declared, stored, name);
+    }
+
+    /** The two global defaults, reconciled once per run (GW_ESTATE_0007). */
+    @Requirements({"GW_ESTATE_0007"})
+    private Entry reconcileMcpDefaults(DeclaredMcp declared) {
+        Optional<String> changes = applyMcp(declared, mcpSettingsService.resolveDefaults(), null);
+        return changes.map(c -> Entry.updated("mcp", "global-defaults", c))
+                .orElseGet(() -> Entry.unchanged("mcp", "global-defaults"));
+    }
+
+    private Optional<String> applyMcp(DeclaredMcp declared, McpSettingsService.Resolved stored, String marketplace) {
+        List<String> changes = new ArrayList<>();
+        if (declared.endpoint() != null && stored.endpoint().enabled() != declared.endpoint()) {
+            mcpSettingsService.set(McpSetting.ENDPOINT, declared.endpoint(), marketplace, null, ACTOR, null);
+            changes.add("mcp.endpoint=" + declared.endpoint());
+        }
+        if (declared.global() != null && stored.global().enabled() != declared.global()) {
+            mcpSettingsService.set(McpSetting.GLOBAL, declared.global(), marketplace, null, ACTOR, null);
+            changes.add("mcp.global=" + declared.global());
+        }
+        return changes.isEmpty() ? Optional.empty() : Optional.of(String.join("; ", changes));
     }
 
     /** The automatic-approval service's refusals are this entry's failure, as the API's are its 4xx. */
