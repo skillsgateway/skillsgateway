@@ -89,9 +89,16 @@ artifacts actually work:
 | T5 | Typosquatting / lookalikes | No namespace authority in the git world; `owner/claude-skills` vs `0wner/claude-skills` | No — the gateway covers the plugin-name half at approval (below) |
 | T6 | Inventory blindness | When a community skill is disclosed as malicious, no one can answer "which of our 4,000 developers has it installed, at which version?" | No |
 | T7 | License / compliance | Skills embed third-party content and code with licenses nobody recorded | Partially |
+| T8 | Skills over MCP | MCP servers can serve skills directly ([SEP-2640](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2640-skills-extension.md)). Any third-party MCP server a client adds becomes a skill source that bypasses quarantine and approval: it brings back T1 (unreviewed prose) and T3 (the server answers differently tomorrow; per-file digests prove integrity, not provenance). T2 shrinks on this channel, because hooks, bundled servers and permission frontmatter are not delivered and clients ignore them | Partially — clients' MCP server allowlists ([client enforcement](guides/client-enforcement.md#skills-over-mcp)) can admit only the gateway's own [MCP endpoint](reference/mcp-skills.md), which serves approved snapshots only |
 
 T1–T4 are the ones no current product addresses; T3+T4 together are the reason
 naive mirroring is insufficient.
+
+T8 is a new door, not a new kind of payload. The gateway closes it from the
+supply side by serving approved skills over MCP itself, and from the client side
+only where a client's MCP server allowlist admits nothing else. It lowers T2 for
+what arrives that way; [what you gain and lose](reference/mcp-skills.md#git-facade-or-mcp)
+compares it with the facade.
 
 T5 is covered in part. The approval gate refuses a snapshot that introduces a
 plugin name which, after folding case, separators and Unicode lookalikes, matches
