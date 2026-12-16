@@ -2,37 +2,33 @@
 
 Implements issue #1061 under ADR 0026, in one PR.
 
-**Commit under test:** `8ae684e2`, the last commit that changes code. It
-narrows the MCP bearer filter's guard for CodeQL alert #23; see "CodeQL on the
-pull request". It follows the PR review follow-ups (section 8 of `tasks.md`) and
-the rebase onto `main` at `f40f1121`. Later commits change only this file,
-`tasks.md`, and the archive move with its spec sync. `openspec validate --all
---strict` was rerun after them.
+**Commit under test:** `b8b71739`, the last commit that changes code. It
+formats `6ce340a2`, which fixes the second full review of PR #1062; see
+"Review follow-up: PR #1062 second review". Those follow the first review's
+follow-ups, the CodeQL fixes ending at `8ae684e2`, and the rebase onto `main` at
+`f40f1121`. Later commits change only this file.
 
 ## Gates, one fresh run after the last code edit
 
 | Gate | Result |
 | --- | --- |
-| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1462, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 372 tests pass. Jar `skills-gateway-server-0.11.0-65-SNAPSHOT.jar` packaged |
-| `pnpm test:stories` | 32 files, 170 tests pass (second run; the first failed to import nine unchanged story files while Vite re-optimised dependencies after `clean`, and 103 of 103 tests that ran had passed) |
-| `pnpm test:visual` | 32 files, 170 tests pass. Baselines: 60 new for the 15 new stories. The 4 `No-Endpoint-Of-Its-Own` baselines changed because that story now models a null `endpointUrl`. No other existing baseline changed |
-| `pnpm e2e` | 35 passed (2.7m), including `an_admin_takes_a_marketplace_out_of_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
-| `reqstool status local -p docs/reqstool` (after the runs above) | 1504 passed, 0 failed, 0 skipped; 0 SVCs missing tests, 0 missing MVRs; exit 0 |
+| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1474, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 372 tests pass. Jar `skills-gateway-server-0.11.0-68-SNAPSHOT.jar` packaged |
+| `pnpm test:stories` | 32 files, 170 tests pass |
+| `pnpm test:visual` | 32 files, 170 tests pass. No baseline changed: the MCP setting toggle extracted in the second review renders as before |
+| `pnpm e2e` | 35 passed (2.5m), including `an_admin_takes_a_marketplace_out_of_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
+| `reqstool status local -p docs/reqstool` (reqstool 1.0.1, after the runs above) | `435/435 complete · 0 incomplete · PASS`; exit 0 |
 | `openspec validate --all --strict` | 30 passed, 0 failed |
-| `mkdocs build --strict` | exit 0, no warnings |
+| `mkdocs build --strict` | exit 0; the only notice is MkDocs' own announcement of version 2.0, not a warning about these docs |
 
-**An earlier gate pass, at `e7c4c047`, needed three story-test runs.** Two
-runs failed before any assertion did:
-
-- The first stopped on a browser-harness error ("Cannot connect to the
-  iframe") in `edit-system-token-scopes-dialog.stories.tsx`, a story this
-  change does not touch. 133 of 133 tests that ran had passed.
-- The second failed to import Storybook's setup module ("Failed to fetch
-  dynamically imported module") in eight unchanged story files while Vite
-  re-optimised dependencies. 109 of 109 tests that ran had passed.
-
-The third run, with dependencies already optimised, passed whole. The pass
-recorded above passed on its first run.
+**Two earlier `clean verify` runs of this pass failed before the one recorded
+above.** The first, at `6ce340a2`, ran every test green (1474 run, 0
+failures, 0 errors) and then failed `spotless:check` on the layout of four
+test files and three main files; `b8b71739` applies the formatter and changes
+nothing else. The second, at `b8b71739`, had 2 errors in
+`ForgeMirrorSweepTests`, a class this PR does not touch: its context could not
+start a PostgreSQL container because the local Podman API stopped answering
+(`localhost:2375 failed to respond`). The other 1472 tests passed. The third
+run, recorded above, passed whole, and the remaining gates ran after it.
 
 **The first `clean verify` failed one existing test.**
 `HostedRemovalMigrationTests.a_fresh_database_and_an_upgraded_one_have_the_same_schema`,
@@ -88,6 +84,19 @@ None of these weakens an assertion:
 - **`HostedRemovalMigrationTests`** is described above.
 - **`LedgerTrimTests`** gains SVC_GW_RETENTION_0013. Before the fix, the MCP
   read events were never trimmed (see the next section).
+- **`RevetEnforceTests.aViolationNamesTheIdentitiesThatReadTheSnapshotOverMcp`**
+  (SVC_GW_VETTING_0016) now expects an identity that only listed or got a skill
+  to be named, by the owner's decision in the second review. It names more
+  identities, never fewer, and gains `mcp-directory` and `info-refs` cases that
+  must stay unnamed.
+- **`McpServingTests.a_skill_over_the_per_skill_limits_is_withheld_whole_and_reported`**
+  (SVC_GW_FACADE_0047) asserted a `marketplace` field on each withheld skill.
+  The field is gone, so the test asserts the report names its marketplace once,
+  as `name`, and that no skill repeats it.
+- **`McpReadBudgetTests`** is rewritten for the weighted, per-identity budget;
+  each old case (budget spent, a file heavier than the budget, an interrupted
+  wait) has a counterpart, and the interrupted case now also checks that the
+  share was given back.
 
 ## Review follow-up: MCP reads were never trimmed
 
@@ -101,6 +110,49 @@ The new test was run against the old allowlist and failed, as expected:
 `LedgerTrimTests.mcp_reads_are_trimmed_like_facade_reads_and_mcp_settings_changes_are_not:226 [MCP read 1]`.
 With the fix restored it passes, and all 11 `LedgerTrimTests` pass.
 
+
+## Review follow-up: PR #1062 second review
+
+Twenty-eight comments from the second full review, at `98d83ef8`, fixed in
+`6ce340a2` (fix) and `b8b71739` (formatting only). Three decisions came from
+the owner on 2026-12-16: a bulk change sets values only; the revocation report
+names MCP clients that listed or got a skill; GW_FACADE_0041 reports the reason
+a skill is withheld. Two requirements and two SVCs changed wording:
+GW_VETTING_0016 — *Re-vetting violations are announced with their affected
+consumers* (0.6.0), GW_FACADE_0041, renamed *Skills MCP cannot carry as
+approved are withheld*, SVC_GW_VETTING_0016 and SVC_GW_FACADE_0047.
+
+**RED was not observed for these tests.** They were written with their fixes,
+and most use types the fixes introduced (`McpSkillFiles`, the sealed
+`Verdict`, the per-identity budget), so they do not compile against the code
+before the fixes. The gate run above is the evidence that they pass.
+
+| Finding | Change | Test |
+| --- | --- | --- |
+| A self-referencing YAML anchor overflows the stack | `McpFrontmatterJson` refuses a cycle or nesting over 64; such a skill is withheld as `invalid-frontmatter`; a stack overflow fails one build | `McpFrontmatterJsonTests` (three cycles, a repeated alias, the depth limit); `McpSkillIndexBuildTests.a_frontmatter_whose_anchors_make_it_contain_itself_is_withheld_and_the_rest_are_served` |
+| Failed builds were rebuilt by every request | A failed build is remembered for a minute, then retried | `McpSkillIndexesTests.a_failed_build_is_remembered_for_a_while_and_then_tried_again` |
+| Listings, entries and directory reads were not re-pinned | `served()` re-reads the ref once the index is ready | `McpSkillIndexesTests.a_listing_is_never_answered_from_a_commit_the_ref_moved_past_while_it_was_indexed` |
+| A stale request evicted the current index | A request on a superseded commit builds without caching | `McpSkillIndexesTests.a_request_still_on_a_superseded_commit_does_not_evict_the_current_index` |
+| Waiting on a build had no bound | A waiter gives up after 30 s | `McpSkillIndexesTests.a_request_waits_a_bounded_time_for_another_requests_build` |
+| One credential could hold the whole read budget | Heap-weighted budget, a quarter per identity, non-fair, released before the ledger write | `McpReadBudgetTests` |
+| The bulk preview's "writes nothing" was untrue | `McpSettingsService.setValue` for bulk; a new reason alone is `mcp-setting-reason-updated` | `McpSettingsTests.a_bulk_change_never_rewrites_a_marketplace_that_already_holds_the_value_whatever_its_note`, `a_reason_only_change_is_stored_and_audited_but_a_repeat_is_not` |
+| Listing clients were not named on revocation | `fetchersOf` counts `mcp-list` and `mcp-get` | `RevetEnforceTests.aViolationNamesTheIdentitiesThatReadTheSnapshotOverMcp` |
+| A read that raced an approval was refused | The read locates the URI again in the commit served now | **No dedicated test**: the race needs an approval between locate and read inside one request. The refusal it builds on is covered by `McpSkillIndexesTests.a_file_is_read_only_while_the_commit_it_was_located_in_is_the_one_served` |
+| No assertion for a manifest-less plugin-shaped skill | — | `SkillConformanceVetterTests.withoutAManifestAPluginShapedSkillIsNamedBySkillAloneAndItsPluginsHooksStillCount` |
+
+The other findings were documentation (the "index cannot be built" paragraph,
+the reason-only request, the reconcile Javadoc) and structure, refactored
+under green: `McpTarget` delegation, `McpSkillFiles`, the sealed `Verdict` and
+reason constants, one withheld type, `qualifiedPath` and `Skill.plain`, the
+`directoryOf` wrapper, `LedgerScope.require`, the shared withheld schema text,
+the logarithmic collision scan, one MCP setting toggle, `lib/on-off.ts`, the
+unused `repositoryPath`, and the MSW exports. The symlink end-to-end comment
+needed no code: ingestion refuses a tree holding a symbolic link or a
+submodule (`NonRegularEntryTests`), so no approved snapshot can carry one to
+the MCP endpoints. CodeQL alert #23 was dismissed as a false positive.
+
+The mutation patches under `mutation/` are frozen evidence of the first round
+and were not rerun here; several no longer apply to this code.
 
 ## Section 3 — trust boundary evidence
 
@@ -275,12 +327,13 @@ Fresh runs at `f8998df9`, after the last code edit:
 - The index cache drops a marketplace's entry when it stops serving, but an
   entry for a marketplace that is deleted outright stays until restart: at
   most one index per marketplace ever served by the process.
-- During an approval, requests that still see the old commit and requests
-  that see the new one can each replace the other's cache entry, rebuilding
-  until the old ones drain.
-- The read budget holds a read's share while its bytes are read and encoded;
-  the SDK's serialization of the response happens after the share is
-  returned, so the heap bound is the budget plus the responses in flight.
+- The read budget weights a read at three times its file and holds its share
+  while the bytes are read and encoded; the SDK's serialization of the response
+  happens after the share is returned, so the heap bound is the budget plus the
+  responses in flight. The per-identity map of shares is never pruned: one
+  small semaphore per identity that has read.
+- A failed index build is remembered for a minute, so a transient storage
+  failure keeps a marketplace unreadable over MCP for up to that long.
 - A frontmatter timestamp is served as an ISO-8601 string; a host's YAML parser
   may give a date, so a skill with one can fail the host's frontmatter
   comparison.
