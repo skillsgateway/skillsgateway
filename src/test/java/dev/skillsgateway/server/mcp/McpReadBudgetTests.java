@@ -78,7 +78,9 @@ class McpReadBudgetTests {
                     .isTrue();
         }
         try (McpReadBudget.Lease bob = budget.acquire("bob", MIB / 3)) {
-            assertThat(bob).as("bob's share was given back when his wait was interrupted").isNotNull();
+            assertThat(bob)
+                    .as("bob's share was given back when his wait was interrupted")
+                    .isNotNull();
         }
     }
 }

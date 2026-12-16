@@ -189,7 +189,9 @@ class McpSkillReader {
 
     /** Whose share of the read budget a read takes: the authenticated identity. */
     private static String principal(McpRequest request) {
-        return request.authentication() == null ? NO_MARKETPLACE : request.authentication().getName();
+        return request.authentication() == null
+                ? NO_MARKETPLACE
+                : request.authentication().getName();
     }
 
     private void record(McpRequest request, McpSkillIndexes.Served served, String event, String detail) {

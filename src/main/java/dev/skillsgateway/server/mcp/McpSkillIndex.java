@@ -106,7 +106,9 @@ public final class McpSkillIndex {
                         int prefix = candidate.directory().length() + 1;
                         SortedMap<String, SkillFile> files = new TreeMap<>();
                         for (Map.Entry<String, BoundedTree.Entry> file : own.entrySet()) {
-                            files.put(file.getKey().substring(prefix), file(reader, file.getValue().id()));
+                            files.put(
+                                    file.getKey().substring(prefix),
+                                    file(reader, file.getValue().id()));
                         }
                         String path = candidate.qualifiedPath();
                         accepted.put(path, new Skill(path, frontmatter, new McpSkillFiles(files)));
@@ -133,9 +135,6 @@ public final class McpSkillIndex {
                 sha256.update(buffer, 0, read);
             }
         }
-        return new SkillFile(
-                blob,
-                loader.getSize(),
-                "sha256:" + HexFormat.of().formatHex(sha256.digest()));
+        return new SkillFile(blob, loader.getSize(), "sha256:" + HexFormat.of().formatHex(sha256.digest()));
     }
 }

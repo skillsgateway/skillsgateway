@@ -125,8 +125,13 @@ class McpSkillIndexesTests {
         Repository serving = repository(true);
         McpSkillIndexes indexes = new McpSkillIndexes(new StandIn(() -> Optional.of(serving)));
         McpSkillIndexes.Served located = indexes.served("acme").orElseThrow();
-        McpSkillIndex.SkillFile file =
-                located.index().skills().iterator().next().files().get("SKILL.md").orElseThrow();
+        McpSkillIndex.SkillFile file = located.index()
+                .skills()
+                .iterator()
+                .next()
+                .files()
+                .get("SKILL.md")
+                .orElseThrow();
         assertThat(indexes.read(located, file)).isPresent();
 
         // A revocation that serves an earlier snapshot, or a newer approval, lands between locate and read.
@@ -143,7 +148,14 @@ class McpSkillIndexesTests {
         McpSkillIndexes.Served now = indexes.served("acme").orElseThrow();
         assertThat(now.sha()).isNotEqualTo(located.sha());
         assertThat(indexes.read(
-                        now, now.index().skills().iterator().next().files().get("SKILL.md").orElseThrow()))
+                        now,
+                        now.index()
+                                .skills()
+                                .iterator()
+                                .next()
+                                .files()
+                                .get("SKILL.md")
+                                .orElseThrow()))
                 .isPresent();
     }
 
@@ -247,7 +259,9 @@ class McpSkillIndexesTests {
 
         McpSkillIndexes.Served served = indexes.served("acme").orElseThrow();
 
-        assertThat(served.sha()).as("the commit served when the answer is given").isEqualTo(approved[0]);
+        assertThat(served.sha())
+                .as("the commit served when the answer is given")
+                .isEqualTo(approved[0]);
         assertThat(served.index().skills().iterator().next().description()).isEqualTo("Approved meanwhile.");
         assertThat(indexes.cached()).isEqualTo(1);
     }
@@ -346,6 +360,8 @@ class McpSkillIndexesTests {
         for (int request = 0; request < 3; request++) {
             assertThatThrownBy(() -> retrying.served("acme")).isInstanceOf(UncheckedIOException.class);
         }
-        assertThat(builds.get()).as("tried again once the failure is old enough").isEqualTo(3);
+        assertThat(builds.get())
+                .as("tried again once the failure is old enough")
+                .isEqualTo(3);
     }
 }

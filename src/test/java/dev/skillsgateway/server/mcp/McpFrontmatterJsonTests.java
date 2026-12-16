@@ -74,7 +74,11 @@ class McpFrontmatterJsonTests {
         for (int depth = 0; depth < McpFrontmatterJson.MAX_DEPTH; depth++) {
             deepest = List.of(deepest);
         }
-        assertThat(McpFrontmatterJson.of(Map.of("deep", deepest))).as("at the limit").isPresent();
-        assertThat(McpFrontmatterJson.of(Map.of("deep", List.of(deepest)))).as("one past it").isEmpty();
+        assertThat(McpFrontmatterJson.of(Map.of("deep", deepest)))
+                .as("at the limit")
+                .isPresent();
+        assertThat(McpFrontmatterJson.of(Map.of("deep", List.of(deepest))))
+                .as("one past it")
+                .isEmpty();
     }
 }

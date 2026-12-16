@@ -378,7 +378,9 @@ class McpServingTests extends AbstractGatewayTest {
         assertThat(report.get("name").asString()).isEqualTo(name);
         Map<String, String> reasons = new TreeMap<>();
         report.get("withheld").values().forEach(skill -> {
-            assertThat(skill.has("marketplace")).as("not repeated on each skill").isFalse();
+            assertThat(skill.has("marketplace"))
+                    .as("not repeated on each skill")
+                    .isFalse();
             reasons.put(skill.get("skill").asString(), skill.get("reason").asString());
         });
         assertThat(reasons).isEqualTo(Map.of("many", "too-many-files", "big", "too-large"));

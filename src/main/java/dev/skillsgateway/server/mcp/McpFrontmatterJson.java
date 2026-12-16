@@ -50,7 +50,8 @@ final class McpFrontmatterJson {
             case Map<?, ?> map -> map(map, path, depth);
             case Collection<?> items -> {
                 enter(items, path, depth);
-                var converted = items.stream().map(item -> value(item, path, depth + 1)).toList();
+                var converted =
+                        items.stream().map(item -> value(item, path, depth + 1)).toList();
                 path.remove(items);
                 yield converted;
             }

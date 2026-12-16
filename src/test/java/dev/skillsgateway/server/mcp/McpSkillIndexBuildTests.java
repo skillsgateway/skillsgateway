@@ -107,7 +107,9 @@ class McpSkillIndexBuildTests {
                     .containsExactly("x");
             assertThat(index.withheld()).isEmpty();
             McpSkillIndex.Skill x = index.skills().iterator().next();
-            assertThat(x.files().byPath()).as("the only regular file of the skill").containsOnlyKeys("SKILL.md");
+            assertThat(x.files().byPath())
+                    .as("the only regular file of the skill")
+                    .containsOnlyKeys("SKILL.md");
             assertThat(x.files().children("")).containsExactly(new McpSkillFiles.Child("SKILL.md", false));
             for (List<String> uri :
                     List.of(List.of("x", "escape"), List.of("x", "docs", "escape.md"), List.of("x", "vendor"))) {
@@ -122,8 +124,7 @@ class McpSkillIndexBuildTests {
     }
 
     @Test
-    void a_frontmatter_whose_anchors_make_it_contain_itself_is_withheld_and_the_rest_are_served()
-            throws Exception {
+    void a_frontmatter_whose_anchors_make_it_contain_itself_is_withheld_and_the_rest_are_served() throws Exception {
         // Vetting passes these: an unknown key is informational, and name and description are valid.
         String list = "---\nname: list\ndescription: Loops.\nloop: &a [*a]\n---\n# list\n";
         String map = "---\nname: map\ndescription: Loops.\nloop: &b {k: *b}\n---\n# map\n";

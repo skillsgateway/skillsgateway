@@ -70,8 +70,7 @@ class McpSettingsTests extends AbstractGatewayTest {
 
     @Test
     @SVCs({"SVC_GW_FACADE_0046"})
-    void a_bulk_change_never_rewrites_a_marketplace_that_already_holds_the_value_whatever_its_note()
-            throws Exception {
+    void a_bulk_change_never_rewrites_a_marketplace_that_already_holds_the_value_whatever_its_note() throws Exception {
         String holding = register("mcp-bulk-holding");
         String other = register("mcp-bulk-other");
         putMarketplace(holding, "{\"endpoint\": false, \"reason\": \"set by hand\"}", root)
