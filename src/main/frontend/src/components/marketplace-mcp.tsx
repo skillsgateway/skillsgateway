@@ -8,15 +8,12 @@ import {
   type McpSettingsRequest,
 } from "@/api/queries";
 import { CopyButton, Snippet } from "@/components/copy-snippet";
-import { SegmentedGroup } from "@/components/segmented-group";
-import { Badge } from "@/components/ui/badge";
+import { McpSettingToggle } from "@/components/mcp-setting-toggle";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  ON_OFF,
   SETTING_LABEL,
   claudeMcpAddCommand,
-  onOff,
   sourceText,
   withheldReasonText,
   type McpSettingName,
@@ -37,42 +34,33 @@ function SettingControl({
   onChange: (enabled: boolean) => void;
   onUseDefault: () => void;
 }) {
-  const hintId = `marketplace-mcp-${setting}`;
   const own = resolution?.source === "marketplace";
   return (
-    <div className="space-y-1">
-      {canAdminister ? (
-        <SegmentedGroup
-          label={SETTING_LABEL[setting]}
-          value={onOff(resolution?.enabled)}
-          options={ON_OFF}
-          describedBy={hintId}
-          onChange={(next) => !disabled && onChange(next === "on")}
-        />
-      ) : (
+    <McpSettingToggle
+      hintId={`marketplace-mcp-${setting}`}
+      label={SETTING_LABEL[setting]}
+      resolution={resolution}
+      readOnly={!canAdminister}
+      disabled={disabled}
+      onChange={onChange}
+      hint={
         <>
-          <div className="text-sm leading-none font-medium">{SETTING_LABEL[setting]}</div>
-          <Badge variant={resolution?.enabled ? "default" : "secondary"}>
-            {onOff(resolution?.enabled)}
-          </Badge>
+          {own ? "Own setting." : `From the ${sourceText(resolution)}.`}{" "}
+          {own && canAdminister ? (
+            <Button
+              variant="link"
+              size="xs"
+              className="h-auto p-0 text-xs"
+              disabled={disabled}
+              aria-label={`Use the default for ${SETTING_LABEL[setting].toLowerCase()}`}
+              onClick={onUseDefault}
+            >
+              Use the default
+            </Button>
+          ) : null}
         </>
-      )}
-      <p id={hintId} className="text-xs text-muted-foreground">
-        {own ? "Own setting." : `From the ${sourceText(resolution)}.`}{" "}
-        {own && canAdminister ? (
-          <Button
-            variant="link"
-            size="xs"
-            className="h-auto p-0 text-xs"
-            disabled={disabled}
-            aria-label={`Use the default for ${SETTING_LABEL[setting].toLowerCase()}`}
-            onClick={onUseDefault}
-          >
-            Use the default
-          </Button>
-        ) : null}
-      </p>
-    </div>
+      }
+    />
   );
 }
 

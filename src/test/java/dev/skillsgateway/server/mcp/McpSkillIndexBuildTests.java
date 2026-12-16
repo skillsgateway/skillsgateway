@@ -107,17 +107,46 @@ class McpSkillIndexBuildTests {
                     .containsExactly("x");
             assertThat(index.withheld()).isEmpty();
             McpSkillIndex.Skill x = index.skills().iterator().next();
-            assertThat(x.files()).as("the only regular file of the skill").containsOnlyKeys("SKILL.md");
-            assertThat(x.children("")).isEqualTo(Map.of("SKILL.md", false));
+            assertThat(x.files().byPath()).as("the only regular file of the skill").containsOnlyKeys("SKILL.md");
+            assertThat(x.files().children("")).containsExactly(new McpSkillFiles.Child("SKILL.md", false));
             for (List<String> uri :
                     List.of(List.of("x", "escape"), List.of("x", "docs", "escape.md"), List.of("x", "vendor"))) {
                 McpSkillIndex.Located located = index.locate(uri).orElseThrow();
                 assertThat(x.files().get(located.relative()))
                         .as("%s is not a file the index can read", uri)
-                        .isNull();
-                assertThat(x.isDirectory(located.relative())).isFalse();
+                        .isEmpty();
+                assertThat(x.files().isDirectory(located.relative())).isFalse();
             }
             assertThat(index.locate(List.of("y", "SKILL.md"))).isEmpty();
+        }
+    }
+
+    @Test
+    void a_frontmatter_whose_anchors_make_it_contain_itself_is_withheld_and_the_rest_are_served()
+            throws Exception {
+        // Vetting passes these: an unknown key is informational, and name and description are valid.
+        String list = "---\nname: list\ndescription: Loops.\nloop: &a [*a]\n---\n# list\n";
+        String map = "---\nname: map\ndescription: Loops.\nloop: &b {k: *b}\n---\n# map\n";
+        String shared = "---\nname: shared\ndescription: Repeats.\none: &c [1]\ntwo: *c\n---\n# shared\n";
+        try (Repository repository = repository()) {
+            String sha = commit(
+                    repository,
+                    Map.of(
+                            "skills/list/SKILL.md", list,
+                            "skills/map/SKILL.md", map,
+                            "skills/shared/SKILL.md", shared,
+                            "skills/x/SKILL.md", skill("x")));
+
+            McpSkillIndex index = McpSkillIndex.build(repository, sha);
+
+            assertThat(index.withheld())
+                    .containsExactlyInAnyOrder(
+                            new McpWithheldSkill("list", McpWithheldSkill.INVALID_FRONTMATTER),
+                            new McpWithheldSkill("map", McpWithheldSkill.INVALID_FRONTMATTER));
+            assertThat(index.skills())
+                    .as("an alias used twice without a cycle is ordinary YAML")
+                    .extracting(McpSkillIndex.Skill::path)
+                    .containsExactly("shared", "x");
         }
     }
 

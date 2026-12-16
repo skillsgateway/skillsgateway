@@ -18,6 +18,10 @@ public class McpSettingsViews {
 
     private static final Logger log = LoggerFactory.getLogger(McpSettingsViews.class);
 
+    /** The published description of a marketplace's withheld skills, shared by both views that carry them. */
+    private static final String WITHHELD_DESCRIPTION =
+            "Skills of the marketplace withheld from MCP, or null when its served snapshot could not be read";
+
     private final McpSettingsService settingsService;
     private final MarketplaceRepository marketplaceRepository;
     private final SkillsGatewayProperties properties;
@@ -53,10 +57,7 @@ public class McpSettingsViews {
             @Schema(description = "Whether the marketplace is listed on the global endpoint")
             McpSettingsService.Resolution global,
 
-            @Schema(
-                    description = "Skills of the marketplace withheld from MCP, or null when its served snapshot"
-                            + " could not be read",
-                    nullable = true)
+            @Schema(description = WITHHELD_DESCRIPTION, nullable = true)
             List<McpWithheldSkill> withheld) {}
 
     @Schema(description = "One marketplace's row in the estate-wide MCP settings")
@@ -65,10 +66,7 @@ public class McpSettingsViews {
             McpSettingsService.Resolution endpoint,
             McpSettingsService.Resolution global,
 
-            @Schema(
-                    description = "Skills of the marketplace withheld from MCP, or null when its served snapshot"
-                            + " could not be read",
-                    nullable = true)
+            @Schema(description = WITHHELD_DESCRIPTION, nullable = true)
             List<McpWithheldSkill> withheld) {}
 
     @Schema(description = "The global defaults")

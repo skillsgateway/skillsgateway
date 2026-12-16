@@ -232,11 +232,15 @@ public class FetchLogRepository {
      * how often and when it last did (GW_VETTING_0016) — the blast-radius report of ARCHITECTURE.md §5, answered from the ledger
      * the gateway has been keeping all along rather than from anything new.
      *
-     * <p>Only deliveries count: {@code upload-pack}, and {@code mcp-load} and {@code mcp-read}, which
-     * hand the same skill content over MCP. Listing a skill ({@code mcp-list}, {@code mcp-get})
-     * delivers none of it, and a ref advertisement ({@code info-refs}) happens on
-     * every {@code git fetch} whether or not anything is transferred; counting either would name
-     * teams that never received the content and bury the ones that did.
+     * <p>Only deliveries count: {@code upload-pack}, and over MCP {@code mcp-load} and {@code mcp-read},
+     * which hand over a skill's files, and {@code mcp-list} and {@code mcp-get}, which hand over its
+     * frontmatter. A host puts a skill's {@code description} into the model's context from the listing
+     * alone, so a violation in the frontmatter reached every client that listed it. A ref advertisement
+     * ({@code info-refs}) and a directory listing ({@code mcp-directory}) carry no content; counting them
+     * would name identities that never received any and bury the ones that did.
+     *
+     * <p>{@code fetches} counts deliveries: one per pack over git, one per listing, entry or file over
+     * MCP, so the two are not comparable figure for figure.
      *
      * <p>This names principals, not teams: the gateway knows who authenticated, and mapping a
      * principal to a team is the identity provider's knowledge, not the ledger's. Direct
@@ -247,7 +251,8 @@ public class FetchLogRepository {
         // Bound to the marketplace (GW_AUTH_0056): one commit served by two marketplaces reached two
         // audiences, and this report is read by one marketplace's approver.
         return jdbc.sql("SELECT principal, COUNT(*) AS fetches, MAX(ts) AS last_fetch FROM fetch_log"
-                        + " WHERE marketplace_id = :marketplaceId AND sha = :sha AND event IN ('upload-pack', 'mcp-load', 'mcp-read')"
+                        + " WHERE marketplace_id = :marketplaceId AND sha = :sha"
+                        + " AND event IN ('upload-pack', 'mcp-list', 'mcp-get', 'mcp-load', 'mcp-read')"
                         + " AND principal IS NOT NULL GROUP BY principal ORDER BY MAX(ts) DESC")
                 .param("marketplaceId", marketplaceId)
                 .param("sha", sha)
@@ -262,7 +267,9 @@ public class FetchLogRepository {
             @Schema(description = "Authenticated identity that fetched it")
             String principal,
 
-            @Schema(description = "How many times it received this commit's content")
+            @Schema(
+                    description = "How many times it received this commit's content: packs over git, listings,"
+                            + " entries and files over MCP")
             long fetches,
 
             @Schema(description = "The most recent of those fetches")

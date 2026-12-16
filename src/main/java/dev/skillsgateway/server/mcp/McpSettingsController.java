@@ -1,5 +1,6 @@
 package dev.skillsgateway.server.mcp;
 
+import dev.skillsgateway.server.admin.LedgerScope;
 import dev.skillsgateway.server.persistence.Marketplace;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.roles.RoleService;
@@ -137,9 +138,6 @@ public class McpSettingsController {
     }
 
     private Marketplace requireMarketplace(String name) {
-        return marketplaceRepository
-                .findByName(name)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "marketplace '%s' not found".formatted(name)));
+        return LedgerScope.require(marketplaceRepository, name);
     }
 }

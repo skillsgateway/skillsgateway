@@ -20,11 +20,16 @@ public record LedgerScope(Long marketplaceId, String name) {
         if (marketplaceName == null || marketplaceName.isBlank()) {
             return new LedgerScope(null, null);
         }
-        Marketplace marketplace = marketplaces
+        Marketplace marketplace = require(marketplaces, marketplaceName);
+        return new LedgerScope(marketplace.id(), marketplace.name());
+    }
+
+    /** The named marketplace, or the 404 every settings endpoint answers for one that is not registered. */
+    public static Marketplace require(MarketplaceRepository marketplaces, String marketplaceName) {
+        return marketplaces
                 .findByName(marketplaceName)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "marketplace '%s' not found".formatted(marketplaceName)));
-        return new LedgerScope(marketplace.id(), marketplace.name());
     }
 
     public String ledgerMarketplace() {

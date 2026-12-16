@@ -2,9 +2,8 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import type { McpMarketplaceRow, McpResolution, McpSettings, McpSettingsRequest } from "@/api/queries";
 import { CopyButton } from "@/components/copy-snippet";
-import { SegmentedGroup } from "@/components/segmented-group";
+import { McpSettingToggle, ResolvedSetting } from "@/components/mcp-setting-toggle";
 import { Timestamp } from "@/components/timestamp";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -15,14 +14,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  ON_OFF,
-  SETTING_LABEL,
-  hasOwnSetting,
-  onOff,
-  sourceText,
-  type McpSettingName,
-} from "@/lib/mcp-settings";
+import { SETTING_LABEL, hasOwnSetting, type McpSettingName } from "@/lib/mcp-settings";
+import { onOff } from "@/lib/on-off";
 
 /** The global endpoint with its copy control, and the estate counted in three chips. */
 export function McpEndpointsCard({ settings }: { settings: McpSettings }) {
@@ -88,28 +81,27 @@ function DefaultControl({
   disabled: boolean;
   onChange: (enabled: boolean) => void;
 }) {
-  const hintId = `mcp-default-${setting}`;
   return (
-    <div className="space-y-1">
-      <SegmentedGroup
-        label={SETTING_LABEL[setting]}
-        value={onOff(resolution?.enabled)}
-        options={ON_OFF}
-        describedBy={hintId}
-        onChange={(next) => !disabled && onChange(next === "on")}
-      />
-      <p id={hintId} className="text-xs text-muted-foreground">
-        {DEFAULT_HINT[setting]}{" "}
-        {resolution?.source === "default" ? (
-          `Built-in default: ${onOff(resolution.enabled)}.`
-        ) : (
-          <>
-            Set by {resolution?.updatedBy ?? "an administrator"}{" "}
-            <Timestamp value={resolution?.updatedAt} relative />.
-          </>
-        )}
-      </p>
-    </div>
+    <McpSettingToggle
+      hintId={`mcp-default-${setting}`}
+      label={SETTING_LABEL[setting]}
+      resolution={resolution}
+      disabled={disabled}
+      onChange={onChange}
+      hint={
+        <>
+          {DEFAULT_HINT[setting]}{" "}
+          {resolution?.source === "default" ? (
+            `Built-in default: ${onOff(resolution.enabled)}.`
+          ) : (
+            <>
+              Set by {resolution?.updatedBy ?? "an administrator"}{" "}
+              <Timestamp value={resolution?.updatedAt} relative />.
+            </>
+          )}
+        </>
+      }
+    />
   );
 }
 
@@ -147,18 +139,6 @@ export function McpDefaultsCard({
         />
       </CardContent>
     </Card>
-  );
-}
-
-/** A setting's value with where it comes from: a badge for the value, words for the source. */
-function ResolvedSetting({ resolution }: { resolution: McpResolution | undefined }) {
-  return (
-    <span className="inline-flex items-center gap-2">
-      <Badge variant={resolution?.enabled ? "default" : "secondary"}>
-        {onOff(resolution?.enabled)}
-      </Badge>
-      <span className="text-sm text-muted-foreground">{sourceText(resolution)}</span>
-    </span>
   );
 }
 

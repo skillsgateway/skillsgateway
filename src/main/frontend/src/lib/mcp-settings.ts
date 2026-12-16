@@ -15,6 +15,7 @@ import type {
   McpWithheldSkill,
 } from "@/api/queries";
 import { marketplaceCount, planChanges, type Change } from "@/lib/bulk-change";
+import { onOff } from "@/lib/on-off";
 
 export type McpSettingName = "endpoint" | "global";
 
@@ -28,14 +29,6 @@ const SOURCE_LABEL: Record<NonNullable<McpResolution["source"]>, string> = {
   global: "global default",
   default: "built-in default",
 };
-
-/** The two choices of an on/off segmented control. */
-export const ON_OFF = [
-  { value: "on", label: "On" },
-  { value: "off", label: "Off" },
-] as const;
-
-export const onOff = (enabled: boolean | undefined) => (enabled ? "on" : "off");
 
 export function sourceText(resolution: McpResolution | undefined): string {
   return resolution?.source ? SOURCE_LABEL[resolution.source] : "built-in default";
@@ -129,7 +122,11 @@ export function mcpPlannedChanges(
   );
 }
 
-/** The marketplaces in a plan that already hold exactly what the action would write. */
+/**
+ * The marketplaces in a plan that already hold exactly what the action would write. A bulk change
+ * sets values only, so a marketplace holding the value is left alone whatever note it carries: the
+ * gateway's bulk path compares the value and nothing else, which is what keeps "writes nothing" true.
+ */
 export function alreadyAsAsked(
   selected: string[],
   rows: McpMarketplaceRow[],
@@ -149,7 +146,7 @@ const WITHHELD_REASON: Record<NonNullable<McpWithheldSkill["reason"]>, string> =
   "too-many-files": "more than 512 files",
   "too-large": "larger than 16 MiB",
   "name-mismatch": "name differs from its directory or breaks the naming rules",
-  "invalid-frontmatter": "frontmatter without a name and a description",
+  "invalid-frontmatter": "frontmatter without a name and a description, or that cannot be written as JSON",
   "uri-collision": "its address collides with another skill's",
 };
 

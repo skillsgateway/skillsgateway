@@ -316,9 +316,11 @@ public class EstateReconciler {
     }
 
     /**
-     * Applies a marketplace's declared MCP settings through the service the API uses, as {@link #ACTOR},
-     * for each setting whose resolved value differs from the declared one. An undeclared (null) value
-     * is never touched, and there is no clear: the estate does not prune (GW_ESTATE_0007).
+     * Applies a marketplace's declared MCP settings through the service the API uses, as {@link #ACTOR}.
+     * A declared value is always held as the marketplace's own override, written whenever the setting
+     * does not already resolve from such an override to that value, so a later change to the global
+     * default cannot move it. An undeclared (null) value is never touched, and there is no clear: the
+     * estate does not prune (GW_ESTATE_0007).
      *
      * @return what changed, or empty when converged
      */

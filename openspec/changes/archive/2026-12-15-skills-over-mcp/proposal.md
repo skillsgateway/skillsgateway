@@ -85,7 +85,7 @@ Minted per ADR 0018, written into `docs/reqstool/` by task 1 of this change:
 | GW_FACADE_0038 | Global and per-marketplace MCP endpoints |
 | GW_FACADE_0039 | MCP endpoint settings resolution |
 | GW_FACADE_0040 | Bulk change of MCP settings |
-| GW_FACADE_0041 | Skills beyond the extension's limits are withheld |
+| GW_FACADE_0041 | Skills MCP cannot carry as approved are withheld |
 | GW_FACADE_0042 | Skills over MCP in the admin portal |
 | GW_AUTH_0092 | MCP authentication and marketplace scope |
 | GW_AUTH_0093 | MCP authorization discovery |

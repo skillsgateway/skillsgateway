@@ -1,7 +1,6 @@
 package dev.skillsgateway.server.mcp;
 
 import dev.skillsgateway.server.facade.FetchAuditHook;
-import dev.skillsgateway.server.ingestion.SkillLayout;
 import dev.skillsgateway.server.observability.GatewayMetrics;
 import dev.skillsgateway.server.persistence.MarketplaceName;
 import io.github.reqstool.annotations.Requirements;
@@ -85,42 +84,54 @@ class McpSkillReader {
     @Requirements({"GW_FACADE_0037", "GW_AUDIT_0011"})
     McpSkillsSchema.GetSkillResult get(McpRequest request, String uri) {
         McpTarget target = locate(request, uri)
-                .filter(found -> found.located().isSkillMd())
+                .filter(McpTarget::isSkillMd)
                 .orElseThrow(() -> unknown("No skill is served at " + uri, uri));
         record(request, target.served(), EVENT_GET, target.detail());
         return new McpSkillsSchema.GetSkillResult(McpSkillsSchema.Skill.of(target.base(), target.skill()));
     }
 
+    /**
+     * A file's content. The ledger entry is written once the read's share of the budget is given back,
+     * so how long the ledger takes does not hold heap other reads are waiting for. A read that finds the
+     * served commit moved since it located the file locates it again in the commit served now, once,
+     * rather than refusing a file an approval did not change.
+     */
     @Requirements({"GW_FACADE_0037", "GW_AUDIT_0011", "GW_OBSERVABILITY_0009"})
     McpSchema.ReadResourceResult read(McpRequest request, String uri) {
-        McpTarget target = locate(request, uri).orElseThrow(() -> unknownResource(uri));
-        McpSkillIndex.SkillFile file = target.located().file().orElseThrow(() -> unknownResource(uri));
-        try (McpReadBudget.Lease lease = budget.acquire(file.size())) {
-            byte[] content = indexes.read(target.served(), file).orElseThrow(() -> unknownResource(uri));
-            boolean load = target.located().isSkillMd();
+        for (int attempt = 0; attempt < 2; attempt++) {
+            McpTarget target = locate(request, uri).orElseThrow(() -> unknownResource(uri));
+            McpSkillIndex.SkillFile file = target.file().orElseThrow(() -> unknownResource(uri));
+            McpSchema.ReadResourceResult result;
+            try (McpReadBudget.Lease lease = budget.acquire(principal(request), file.size())) {
+                Optional<byte[]> content = indexes.read(target.served(), file);
+                if (content.isEmpty()) {
+                    continue;
+                }
+                result = McpSchema.ReadResourceResult.builder(
+                                List.of(McpResourceContent.of(uri, target.relative(), content.get())))
+                        .ttlMs(McpSkillsSchema.TTL_MS)
+                        .cacheScope(McpSkillsSchema.CACHE_SCOPE)
+                        .build();
+            }
+            boolean load = target.isSkillMd();
             record(request, target.served(), load ? EVENT_LOAD : EVENT_READ, target.detail());
             if (load) {
                 metrics.mcpLoad(request.route().kind());
             }
-            return McpSchema.ReadResourceResult.builder(List.of(McpResourceContent.of(uri, target.relative(), content)))
-                    .ttlMs(McpSkillsSchema.TTL_MS)
-                    .cacheScope(McpSkillsSchema.CACHE_SCOPE)
-                    .build();
+            return result;
         }
+        throw unknownResource(uri);
     }
 
     @Requirements({"GW_FACADE_0037", "GW_AUDIT_0011"})
     McpSkillsSchema.ReadDirectoryResult directory(McpRequest request, String uri, String cursor) {
         McpCursor.Offset offset = McpCursor.decode(cursor);
         McpTarget target = locate(request, uri)
-                .filter(found -> found.located().isDirectory())
+                .filter(McpTarget::isDirectory)
                 .orElseThrow(() -> unknown("No directory is served at " + uri, uri));
-        McpSkillIndex.Skill skill = target.skill();
         List<McpSchema.Resource> children = new ArrayList<>();
-        for (Map.Entry<String, Boolean> child :
-                skill.children(target.relative()).entrySet()) {
-            String relative = McpSkillIndex.Skill.child(target.relative(), child.getKey());
-            children.add(resource(target, relative, child.getKey(), child.getValue()));
+        for (McpSkillFiles.Child child : target.skill().files().children(target.relative())) {
+            children.add(resource(target, target.childPath(child.name()), child.name(), child.directory()));
         }
         record(request, target.served(), EVENT_DIRECTORY, target.detail());
         McpPage<McpSchema.Resource> page = McpPage.of(children, offset, DIRECTORY_PAGE);
@@ -129,7 +140,7 @@ class McpSkillReader {
 
     /** One child of a directory. The skill's own SKILL.md is named and described by its frontmatter. */
     private static McpSchema.Resource resource(McpTarget target, String relative, String name, boolean directory) {
-        boolean skillMd = relative.equals(SkillLayout.SKILL_MD);
+        boolean skillMd = McpSkillFiles.isSkillMd(relative);
         McpSchema.Resource.Builder resource = McpSchema.Resource.builder(
                 target.uri(relative), skillMd ? target.skill().name() : name);
         if (skillMd) {
@@ -139,7 +150,7 @@ class McpSkillReader {
             resource.mimeType(McpSkillsSchema.DIRECTORY_MIME_TYPE);
         } else {
             resource.mimeType(McpResourceContent.mimeType(relative))
-                    .size(target.skill().files().get(relative).size());
+                    .size(target.skill().files().get(relative).orElseThrow().size());
         }
         return resource.build();
     }
@@ -174,6 +185,11 @@ class McpSkillReader {
 
     private static String base(McpRoute route, McpSkillIndexes.Served served, McpSkillIndex.Skill skill) {
         return McpUris.SCHEME + (route.global() ? served.marketplace() + "/" : "") + skill.path();
+    }
+
+    /** Whose share of the read budget a read takes: the authenticated identity. */
+    private static String principal(McpRequest request) {
+        return request.authentication() == null ? NO_MARKETPLACE : request.authentication().getName();
     }
 
     private void record(McpRequest request, McpSkillIndexes.Served served, String event, String detail) {

@@ -7,46 +7,78 @@ import io.modelcontextprotocol.modern.McpException;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
-/** Large reads share a bounded budget of file bytes in flight (GW_FACADE_0037). */
+/**
+ * Large reads share a bounded budget of heap, weighted at {@link McpReadBudget#HEAP_PER_BYTE} times the
+ * file, of which one identity may hold a quarter (GW_FACADE_0037).
+ */
 class McpReadBudgetTests {
 
     private static final long MIB = 1024 * 1024;
 
-    @Test
-    void reads_are_admitted_while_their_files_fit_the_budget_and_refused_once_the_wait_runs_out() {
-        McpReadBudget budget = new McpReadBudget(32 * MIB, Duration.ofMillis(50));
+    /** 96 MiB of heap: four shares of 24 MiB, each one 8 MiB file at three times its size. */
+    private static McpReadBudget budget() {
+        return new McpReadBudget(96 * MIB, Duration.ofMillis(50));
+    }
 
-        McpReadBudget.Lease first = budget.acquire(16 * MIB);
-        McpReadBudget.Lease second = budget.acquire(16 * MIB);
-        assertThatThrownBy(() -> budget.acquire(1))
-                .as("the budget is spent, so even a small read waits, and past the wait is refused")
+    private static void refused(Runnable read, String why) {
+        assertThatThrownBy(read::run)
+                .as(why)
                 .isInstanceOf(McpException.class)
                 .satisfies(e -> assertThat(((McpException) e).error().code()).isEqualTo(-32603));
-
-        first.close();
-        try (McpReadBudget.Lease small = budget.acquire(MIB);
-                McpReadBudget.Lease rest = budget.acquire(15 * MIB)) {
-            assertThatThrownBy(() -> budget.acquire(1)).isInstanceOf(McpException.class);
-        }
-        second.close();
-        try (McpReadBudget.Lease larger = budget.acquire(64 * MIB)) {
-            assertThat(larger)
-                    .as("a file larger than the whole budget takes all of it, not forever")
-                    .isNotNull();
-            assertThatThrownBy(() -> budget.acquire(0)).isInstanceOf(McpException.class);
-        }
-        budget.acquire(32 * MIB).close();
     }
 
     @Test
-    void an_interrupted_wait_is_refused_and_keeps_the_interrupt() {
-        McpReadBudget budget = new McpReadBudget(MIB, Duration.ofSeconds(30));
-        try (McpReadBudget.Lease all = budget.acquire(MIB)) {
+    void one_identity_cannot_hold_more_than_its_share_while_others_still_read() {
+        McpReadBudget budget = budget();
+        try (McpReadBudget.Lease alice = budget.acquire("alice", 8 * MIB)) {
+            refused(() -> budget.acquire("alice", 1), "alice's share is spent, so her next read waits and is refused");
+            try (McpReadBudget.Lease bob = budget.acquire("bob", 8 * MIB)) {
+                assertThat(bob).as("another identity reads from its own share").isNotNull();
+            }
+        }
+        budget.acquire("alice", 8 * MIB).close();
+    }
+
+    @Test
+    void reads_are_admitted_while_their_weight_fits_and_refused_once_the_wait_runs_out() {
+        McpReadBudget budget = budget();
+        McpReadBudget.Lease alice = budget.acquire("alice", 8 * MIB);
+        McpReadBudget.Lease bob = budget.acquire("bob", 8 * MIB);
+        McpReadBudget.Lease carol = budget.acquire("carol", 8 * MIB);
+        McpReadBudget.Lease dave = budget.acquire("dave", 8 * MIB);
+        refused(() -> budget.acquire("eve", 1), "the whole budget is spent, so even a small read is refused");
+
+        alice.close();
+        budget.acquire("eve", MIB).close();
+        bob.close();
+        carol.close();
+        dave.close();
+    }
+
+    @Test
+    void a_file_heavier_than_a_share_takes_the_share_and_its_weight_of_the_budget() {
+        McpReadBudget budget = budget();
+        try (McpReadBudget.Lease larger = budget.acquire("alice", 64 * MIB)) {
+            assertThat(larger)
+                    .as("a file heavier than the whole budget takes all of it, not forever")
+                    .isNotNull();
+            refused(() -> budget.acquire("bob", 0), "nothing is left for anyone while it is read");
+        }
+        budget.acquire("bob", 32 * MIB).close();
+    }
+
+    @Test
+    void an_interrupted_wait_is_refused_keeps_the_interrupt_and_holds_nothing() {
+        McpReadBudget budget = new McpReadBudget(4 * MIB, Duration.ofSeconds(30));
+        try (McpReadBudget.Lease all = budget.acquire("alice", 2 * MIB)) {
             Thread.currentThread().interrupt();
-            assertThatThrownBy(() -> budget.acquire(1)).isInstanceOf(McpException.class);
+            refused(() -> budget.acquire("bob", MIB), "interrupted while waiting for the budget");
             assertThat(Thread.interrupted())
                     .as("the interrupt is not swallowed")
                     .isTrue();
+        }
+        try (McpReadBudget.Lease bob = budget.acquire("bob", MIB / 3)) {
+            assertThat(bob).as("bob's share was given back when his wait was interrupted").isNotNull();
         }
     }
 }

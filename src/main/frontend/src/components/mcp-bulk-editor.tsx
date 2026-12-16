@@ -10,13 +10,12 @@ import { SegmentedGroup } from "@/components/segmented-group";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  ON_OFF,
   alreadyAsAsked,
   mcpActionSentence,
   mcpPlannedChanges,
-  onOff,
   type McpAction,
 } from "@/lib/mcp-settings";
+import { ON_OFF, onOff } from "@/lib/on-off";
 
 const ACTIONS = [
   { value: "set-endpoint", label: "Set the endpoint of its own" },

@@ -15,7 +15,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * Which skills of a served commit the index serves, and which it withholds with a reason, beyond the
  * extension's size limits (GW_FACADE_0037 — Skills over MCP serving surface; GW_FACADE_0041 — Skills
- * beyond the extension's limits are withheld).
+ * MCP cannot carry as approved are withheld).
  */
 class McpIndexTests extends AbstractGatewayTest {
 

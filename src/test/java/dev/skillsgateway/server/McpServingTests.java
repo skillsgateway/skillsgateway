@@ -28,7 +28,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * What the MCP surface serves, and what it never serves (GW_FACADE_0037 — Skills over MCP serving
- * surface; GW_FACADE_0041 — Skills beyond the extension's limits are withheld).
+ * surface; GW_FACADE_0041 — Skills MCP cannot carry as approved are withheld).
  */
 class McpServingTests extends AbstractGatewayTest {
 
@@ -373,10 +373,12 @@ class McpServingTests extends AbstractGatewayTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        JsonNode withheld = McpTestClient.JSON.readTree(status).get("withheld");
+        JsonNode report = McpTestClient.JSON.readTree(status);
+        // The report names its marketplace once, beside the withheld skills it lists.
+        assertThat(report.get("name").asString()).isEqualTo(name);
         Map<String, String> reasons = new TreeMap<>();
-        withheld.values().forEach(skill -> {
-            assertThat(skill.get("marketplace").asString()).isEqualTo(name);
+        report.get("withheld").values().forEach(skill -> {
+            assertThat(skill.has("marketplace")).as("not repeated on each skill").isFalse();
             reasons.put(skill.get("skill").asString(), skill.get("reason").asString());
         });
         assertThat(reasons).isEqualTo(Map.of("many", "too-many-files", "big", "too-large"));

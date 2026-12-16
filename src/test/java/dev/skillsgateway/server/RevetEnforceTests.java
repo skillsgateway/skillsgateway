@@ -286,14 +286,19 @@ class RevetEnforceTests extends AbstractGatewayTest {
         String sha = registered.snapshot().sha();
         fetchLogRepository.append("mcp", "erin", name, "mcp-load", "/mcp", sha, "skill=a path=SKILL.md");
         fetchLogRepository.append("mcp", "frank", name, "mcp-read", "/mcp", sha, "skill=a path=SKILL.md");
+        // Listing and getting a skill deliver its frontmatter, which a host puts into the model's context.
         fetchLogRepository.append("mcp", "grace", name, "mcp-list", "/mcp", sha, null);
+        fetchLogRepository.append("mcp", "henry", name, "mcp-get", "/mcp", sha, "skill=a path=SKILL.md");
+        // A directory listing and a ref advertisement carry no content.
+        fetchLogRepository.append("mcp", "ivan", name, "mcp-directory", "/mcp", sha, "skill=a path=.");
+        fetchLogRepository.append("facade", "judy", name, "info-refs", "/git/" + name, sha, null);
 
         RevetService.RevetResult result =
                 revetService.revetSnapshot(registered.snapshot().id(), "alice");
 
         assertThat(result.affected())
                 .extracting(FetchLogRepository.Fetcher::principal)
-                .containsExactlyInAnyOrder("erin", "frank");
+                .containsExactlyInAnyOrder("erin", "frank", "grace", "henry");
     }
 
     /** Every step of a retraction and its reversal, readable from the ledger alone. */

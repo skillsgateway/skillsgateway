@@ -36,7 +36,8 @@ class McpSettingsTests extends AbstractGatewayTest {
             McpSettingsService.EVENT_ENDPOINT_DISABLED,
             McpSettingsService.EVENT_GLOBAL_INCLUDED,
             McpSettingsService.EVENT_GLOBAL_EXCLUDED,
-            McpSettingsService.EVENT_CLEARED);
+            McpSettingsService.EVENT_CLEARED,
+            McpSettingsService.EVENT_REASON_UPDATED);
 
     private final OidcLoginRequestPostProcessor root = oidcLogin().idToken(token -> token.subject("root"));
     private final OidcLoginRequestPostProcessor mallory = oidcLogin().idToken(token -> token.subject("mallory"));
@@ -59,9 +60,35 @@ class McpSettingsTests extends AbstractGatewayTest {
         putMarketplace(name, "{\"endpoint\": false, \"reason\": \"new\"}", root).andExpect(status().isOk());
 
         assertThat(entries(name)).hasSize(2);
+        assertThat(entries(name).get(1)[0])
+                .as("a new note on an unchanged value is its own event, not a second 'disabled'")
+                .isEqualTo(McpSettingsService.EVENT_REASON_UPDATED);
         assertThat(entries(name).get(1)[1]).contains("setting=endpoint", "reason=new");
         mockMvc.perform(get("/api/v1/marketplaces/{name}/mcp", name).with(root))
                 .andExpect(jsonPath("$.endpoint.reason").value("new"));
+    }
+
+    @Test
+    @SVCs({"SVC_GW_FACADE_0046"})
+    void a_bulk_change_never_rewrites_a_marketplace_that_already_holds_the_value_whatever_its_note()
+            throws Exception {
+        String holding = register("mcp-bulk-holding");
+        String other = register("mcp-bulk-other");
+        putMarketplace(holding, "{\"endpoint\": false, \"reason\": \"set by hand\"}", root)
+                .andExpect(status().isOk());
+        int before = entries(holding).size();
+
+        bulk(root, body(List.of(holding, other), "set-endpoint", "\"value\": false, \"reason\": \"estate opt-in\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.applied").value(1))
+                .andExpect(jsonPath("$.unchanged").value(1))
+                .andExpect(jsonPath("$.results[?(@.marketplace == '%s')].status".formatted(holding))
+                        .value("unchanged"));
+
+        // What the portal's review promised: already as asked, so nothing is written.
+        assertThat(entries(holding)).hasSize(before);
+        mockMvc.perform(get("/api/v1/marketplaces/{name}/mcp", holding).with(root))
+                .andExpect(jsonPath("$.endpoint.reason").value("set by hand"));
     }
 
     @Test

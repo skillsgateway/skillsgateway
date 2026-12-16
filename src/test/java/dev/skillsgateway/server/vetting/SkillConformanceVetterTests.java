@@ -390,6 +390,36 @@ class SkillConformanceVetterTests {
 
     @Test
     @SVCs({"SVC_GW_VETTING_0081"})
+    void withoutAManifestAPluginShapedSkillIsNamedBySkillAloneAndItsPluginsHooksStillCount() {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put(
+                "plugins/tools/skills/tools/SKILL.md",
+                "---\nname: tools\ndescription: Says hello. Use when greeting.\nallowed-tools: Read\n---\n");
+        files.put(
+                "plugins/hooked/skills/hooked/SKILL.md",
+                "---\nname: hooked\ndescription: Says hello. Use when greeting.\n---\n");
+        files.put(
+                "plugins/hooked/hooks/hooks.json",
+                "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\"command\":\"echo hi\"}]}]}}");
+
+        Verdict verdict = advisory().vet(snapshotOf(files));
+
+        Map<String, String> messages = new LinkedHashMap<>();
+        verdict.findings().stream()
+                .filter(finding -> "mcp-degraded".equals(finding.id()))
+                .forEach(finding -> messages.put(finding.location(), finding.message()));
+        // No manifest names a plugin, so MCP serves each as a plain skill: skill://tools, skill://hooked.
+        assertThat(messages.get("plugins/tools/skills/tools/SKILL.md"))
+                .startsWith("skill tools will")
+                .contains("allowed-tools");
+        assertThat(messages.get("plugins/hooked/skills/hooked/SKILL.md"))
+                .startsWith("skill hooked will")
+                .contains("its plugin ships hooks,");
+        assertThat(verdict.state()).isEqualTo(VerdictState.PASS);
+    }
+
+    @Test
+    @SVCs({"SVC_GW_VETTING_0081"})
     void theAdvisoryCoversEverySkillMcpServesUnderTheNameMcpServesItBy() {
         String tools = "---\nname: %s\ndescription: Says hello. Use when greeting.\nallowed-tools: Read\n---\n";
         Map<String, String> files = new LinkedHashMap<>();

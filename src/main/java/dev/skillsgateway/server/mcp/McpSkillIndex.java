@@ -35,15 +35,14 @@ public final class McpSkillIndex {
 
     private static final int DIGEST_BUFFER = 64 * 1024;
 
-    /** One file of a skill: where it is in the commit, and what a client verifies it against. */
-    public record SkillFile(String repositoryPath, ObjectId blob, long size, String digest) {}
+    /** One file of a skill: its blob in the commit, and what a client verifies it against. */
+    public record SkillFile(ObjectId blob, long size, String digest) {}
 
     /**
-     * One served skill. {@code path} is its URI path on a marketplace endpoint, {@code files} its files
-     * keyed by their path relative to the skill directory. Its frontmatter's {@code name} and
-     * {@code description} are strings: a skill without them is withheld.
+     * One served skill. {@code path} is its URI path on a marketplace endpoint. Its frontmatter's
+     * {@code name} and {@code description} are strings: a skill without them is withheld.
      */
-    public record Skill(String path, Map<String, Object> frontmatter, SortedMap<String, SkillFile> files) {
+    public record Skill(String path, Map<String, Object> frontmatter, McpSkillFiles files) {
 
         public String name() {
             return (String) frontmatter.get("name");
@@ -52,63 +51,15 @@ public final class McpSkillIndex {
         public String description() {
             return (String) frontmatter.get("description");
         }
-
-        /** The path of {@code child} within the directory {@code relative} ({@code ""} for the root). */
-        public static String child(String relative, String child) {
-            return relative.isEmpty() ? child : relative + "/" + child;
-        }
-
-        /** Whether {@code relative} is the skill root ({@code ""}) or one of its subdirectories. */
-        public boolean isDirectory(String relative) {
-            if (relative.isEmpty()) {
-                return true;
-            }
-            String prefix = relative + "/";
-            SortedMap<String, SkillFile> under = files.tailMap(prefix);
-            return !under.isEmpty() && under.firstKey().startsWith(prefix);
-        }
-
-        /** The direct children of a directory: each name, and whether it is a directory. */
-        public Map<String, Boolean> children(String relative) {
-            String prefix = relative.isEmpty() ? "" : relative + "/";
-            Map<String, Boolean> children = new TreeMap<>();
-            for (String file : files.tailMap(prefix).keySet()) {
-                if (!file.startsWith(prefix)) {
-                    break;
-                }
-                String rest = file.substring(prefix.length());
-                int slash = rest.indexOf('/');
-                children.merge(slash < 0 ? rest : rest.substring(0, slash), slash >= 0, Boolean::logicalOr);
-            }
-            return children;
-        }
     }
 
     /** A skill and the path within it that a URI named. */
-    public record Located(Skill skill, String relative) {
-
-        /** Whether the URI named the skill's own {@code SKILL.md}. */
-        public boolean isSkillMd() {
-            return relative.equals(SkillLayout.SKILL_MD);
-        }
-
-        /** The file the URI named, if it names one. */
-        public Optional<SkillFile> file() {
-            return Optional.ofNullable(skill.files().get(relative));
-        }
-
-        public boolean isDirectory() {
-            return skill.isDirectory(relative);
-        }
-    }
-
-    /** A skill not served, by its directory name, and the reason. */
-    public record Withheld(String skill, String reason) {}
+    public record Located(Skill skill, String relative) {}
 
     private final Map<String, Skill> skills;
-    private final List<Withheld> withheld;
+    private final List<McpWithheldSkill> withheld;
 
-    private McpSkillIndex(Map<String, Skill> skills, List<Withheld> withheld) {
+    private McpSkillIndex(Map<String, Skill> skills, List<McpWithheldSkill> withheld) {
         this.skills = Collections.unmodifiableMap(skills);
         this.withheld = List.copyOf(withheld);
     }
@@ -118,7 +69,7 @@ public final class McpSkillIndex {
         return skills.values();
     }
 
-    public List<Withheld> withheld() {
+    public List<McpWithheldSkill> withheld() {
         return withheld;
     }
 
@@ -144,29 +95,23 @@ public final class McpSkillIndex {
     static McpSkillIndex build(Repository repository, String sha) throws IOException {
         try (ObjectReader reader = repository.newObjectReader()) {
             McpSkillDiscovery.Discovered discovered = McpSkillDiscovery.discover(repository, reader, sha);
-            Map<String, Skill> accepted = new TreeMap<>();
-            List<Withheld> withheld = new ArrayList<>();
+            TreeMap<String, Skill> accepted = new TreeMap<>();
+            List<McpWithheldSkill> withheld = new ArrayList<>();
             for (SkillLayout.Skill candidate : discovered.skills()) {
                 SortedMap<String, BoundedTree.Entry> own = discovered.filesOf(candidate);
-                McpSkillPolicy.Verdict verdict = McpSkillPolicy.check(reader, candidate, own, accepted.keySet());
-                if (verdict.withheld() != null) {
-                    withheld.add(new Withheld(candidate.name(), verdict.withheld()));
-                    continue;
+                switch (McpSkillPolicy.check(reader, candidate, own, accepted.navigableKeySet())) {
+                    case McpSkillPolicy.Withheld(String reason) ->
+                        withheld.add(new McpWithheldSkill(candidate.name(), reason));
+                    case McpSkillPolicy.Accepted(Map<String, Object> frontmatter) -> {
+                        int prefix = candidate.directory().length() + 1;
+                        SortedMap<String, SkillFile> files = new TreeMap<>();
+                        for (Map.Entry<String, BoundedTree.Entry> file : own.entrySet()) {
+                            files.put(file.getKey().substring(prefix), file(reader, file.getValue().id()));
+                        }
+                        String path = candidate.qualifiedPath();
+                        accepted.put(path, new Skill(path, frontmatter, new McpSkillFiles(files)));
+                    }
                 }
-                int prefix = candidate.directory().length() + 1;
-                SortedMap<String, SkillFile> files = new TreeMap<>();
-                for (Map.Entry<String, BoundedTree.Entry> file : own.entrySet()) {
-                    files.put(
-                            file.getKey().substring(prefix),
-                            file(reader, file.getKey(), file.getValue().id()));
-                }
-                String path = candidate.servedPath();
-                accepted.put(
-                        path,
-                        new Skill(
-                                path,
-                                McpFrontmatterJson.of(verdict.frontmatter()),
-                                Collections.unmodifiableSortedMap(files)));
             }
             return new McpSkillIndex(accepted, withheld);
         }
@@ -174,7 +119,7 @@ public final class McpSkillIndex {
 
     /** A file of the commit: its size from the object, and its SHA-256 from a stream of it. */
     @Requirements({"GW_FACADE_0037"})
-    private static SkillFile file(ObjectReader reader, String repositoryPath, ObjectId blob) throws IOException {
+    private static SkillFile file(ObjectReader reader, ObjectId blob) throws IOException {
         ObjectLoader loader = reader.open(blob, Constants.OBJ_BLOB);
         MessageDigest sha256;
         try {
@@ -189,7 +134,6 @@ public final class McpSkillIndex {
             }
         }
         return new SkillFile(
-                repositoryPath,
                 blob,
                 loader.getSize(),
                 "sha256:" + HexFormat.of().formatHex(sha256.digest()));

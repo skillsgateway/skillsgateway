@@ -30,6 +30,7 @@ public class McpSettingsService {
     public static final String EVENT_GLOBAL_INCLUDED = "mcp-global-included";
     public static final String EVENT_GLOBAL_EXCLUDED = "mcp-global-excluded";
     public static final String EVENT_CLEARED = "mcp-setting-cleared";
+    public static final String EVENT_REASON_UPDATED = "mcp-setting-reason-updated";
 
     private final McpSettingsRepository repository;
     private final MarketplaceRepository marketplaceRepository;
@@ -101,8 +102,9 @@ public class McpSettingsService {
     /**
      * Sets a setting globally ({@code marketplaceName} null) or for one marketplace. An override that
      * already holds the value and the reason is left alone and unaudited, so a repeat changes
-     * nothing; one that differs in either, or none at all, is written and recorded. A blank reason
-     * on a repeat does not erase the stored one. Answers whether anything was written.
+     * nothing. One that holds the value under a different non-blank reason has its reason replaced,
+     * recorded as {@link #EVENT_REASON_UPDATED}; a blank reason on a repeat does not erase the stored
+     * one. Any other change is written and recorded. Answers whether anything was written.
      */
     @Requirements({"GW_FACADE_0039"})
     public boolean set(
@@ -112,13 +114,43 @@ public class McpSettingsService {
             String reason,
             String principal,
             String correlationId) {
+        return write(setting, enabled, marketplaceName, reason, principal, correlationId, true);
+    }
+
+    /**
+     * Sets a setting's value only: an override that already holds the value is left alone whatever its
+     * reason. What a bulk change uses, so its preview's "already as asked, writes nothing" stays true
+     * however the note of the act differs from the notes the marketplaces hold.
+     */
+    @Requirements({"GW_FACADE_0039", "GW_FACADE_0040"})
+    public boolean setValue(
+            McpSetting setting,
+            boolean enabled,
+            String marketplaceName,
+            String reason,
+            String principal,
+            String correlationId) {
+        return write(setting, enabled, marketplaceName, reason, principal, correlationId, false);
+    }
+
+    private boolean write(
+            McpSetting setting,
+            boolean enabled,
+            String marketplaceName,
+            String reason,
+            String principal,
+            String correlationId,
+            boolean reasonAlone) {
         LedgerScope scope = scopeOf(marketplaceName);
         String newReason = blankToNull(reason);
         McpSettingRow existing = repository.find(scope.marketplaceId(), setting).orElse(null);
-        if (existing != null
-                && existing.enabled() == enabled
-                && (newReason == null || newReason.equals(existing.reason()))) {
-            return false;
+        if (existing != null && existing.enabled() == enabled) {
+            if (!reasonAlone || newReason == null || newReason.equals(existing.reason())) {
+                return false;
+            }
+            repository.upsert(scope.marketplaceId(), setting, enabled, newReason, principal);
+            audit(principal, scope, EVENT_REASON_UPDATED, setting, reason, correlationId);
+            return true;
         }
         repository.upsert(scope.marketplaceId(), setting, enabled, newReason, principal);
         audit(principal, scope, eventFor(setting, enabled), setting, reason, correlationId);

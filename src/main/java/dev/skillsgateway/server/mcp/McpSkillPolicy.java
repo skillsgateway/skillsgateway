@@ -1,5 +1,11 @@
 package dev.skillsgateway.server.mcp;
 
+import static dev.skillsgateway.server.mcp.McpWithheldSkill.INVALID_FRONTMATTER;
+import static dev.skillsgateway.server.mcp.McpWithheldSkill.NAME_MISMATCH;
+import static dev.skillsgateway.server.mcp.McpWithheldSkill.TOO_LARGE;
+import static dev.skillsgateway.server.mcp.McpWithheldSkill.TOO_MANY_FILES;
+import static dev.skillsgateway.server.mcp.McpWithheldSkill.URI_COLLISION;
+
 import dev.skillsgateway.server.ingestion.BoundedTree;
 import dev.skillsgateway.server.ingestion.SkillLayout;
 import dev.skillsgateway.server.policy.SkillFrontmatter;
@@ -7,7 +13,8 @@ import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
-import java.util.Set;
+import java.util.NavigableSet;
+import java.util.Optional;
 import java.util.SortedMap;
 import java.util.regex.Pattern;
 import org.eclipse.jgit.lib.Constants;
@@ -21,12 +28,6 @@ final class McpSkillPolicy {
 
     static final long MAX_BYTES = 16L * 1024 * 1024;
 
-    static final String TOO_MANY_FILES = "too-many-files";
-    static final String TOO_LARGE = "too-large";
-    static final String NAME_MISMATCH = "name-mismatch";
-    static final String INVALID_FRONTMATTER = "invalid-frontmatter";
-    static final String URI_COLLISION = "uri-collision";
-
     /** The Agent Skills naming rule the extension requires of a skill's name. */
     private static final Pattern SKILL_NAME = Pattern.compile("^(?!.*--)[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$");
 
@@ -35,13 +36,12 @@ final class McpSkillPolicy {
 
     private McpSkillPolicy() {}
 
-    /** Why a skill is withheld, or the frontmatter it is served with: exactly one is non-null. */
-    record Verdict(String withheld, Map<String, Object> frontmatter) {
+    /** A skill served with its frontmatter written as JSON, or withheld for one of the reasons. */
+    sealed interface Verdict {}
 
-        static Verdict withhold(String reason) {
-            return new Verdict(reason, null);
-        }
-    }
+    record Accepted(Map<String, Object> frontmatter) implements Verdict {}
+
+    record Withheld(String reason) implements Verdict {}
 
     /**
      * The verdict on one skill. The limits come first, so a skill over them is reported for the limit
@@ -55,16 +55,16 @@ final class McpSkillPolicy {
             ObjectReader reader,
             SkillLayout.Skill skill,
             SortedMap<String, BoundedTree.Entry> files,
-            Set<String> served)
+            NavigableSet<String> served)
             throws IOException {
         if (files.size() > MAX_FILES) {
-            return Verdict.withhold(TOO_MANY_FILES);
+            return new Withheld(TOO_MANY_FILES);
         }
         long total = 0;
         for (BoundedTree.Entry file : files.values()) {
             total += reader.getObjectSize(file.id(), Constants.OBJ_BLOB);
             if (total > MAX_BYTES) {
-                return Verdict.withhold(TOO_LARGE);
+                return new Withheld(TOO_LARGE);
             }
         }
         byte[] skillMd =
@@ -74,20 +74,35 @@ final class McpSkillPolicy {
                 || parsed.absent()
                 || !(parsed.fields().get("name") instanceof String name)
                 || !(parsed.fields().get("description") instanceof String)) {
-            return Verdict.withhold(INVALID_FRONTMATTER);
+            return new Withheld(INVALID_FRONTMATTER);
         }
         if (!name.equals(skill.name())
                 || !SKILL_NAME.matcher(name).matches()
                 || (skill.plugin() != null && !PREFIX.matcher(skill.plugin()).matches())) {
-            return Verdict.withhold(NAME_MISMATCH);
+            return new Withheld(NAME_MISMATCH);
         }
-        // A path equal to, or a directory of, one already served would make a URI name two files.
-        String path = skill.servedPath();
-        for (String other : served) {
-            if (other.equals(path) || other.startsWith(path + "/") || path.startsWith(other + "/")) {
-                return Verdict.withhold(URI_COLLISION);
+        if (collides(skill.qualifiedPath(), served)) {
+            return new Withheld(URI_COLLISION);
+        }
+        // A frontmatter whose anchors make it contain itself parses, but has no JSON form to serve.
+        Optional<Map<String, Object>> json = McpFrontmatterJson.of(parsed.fields());
+        return json.<Verdict>map(Accepted::new).orElseGet(() -> new Withheld(INVALID_FRONTMATTER));
+    }
+
+    /**
+     * Whether {@code path} equals, contains or sits inside a path already served, which would make one
+     * URI name two files. Only its ancestors and its first successor can, so the scan is logarithmic.
+     */
+    static boolean collides(String path, NavigableSet<String> served) {
+        if (served.contains(path)) {
+            return true;
+        }
+        for (int slash = path.indexOf('/'); slash > 0; slash = path.indexOf('/', slash + 1)) {
+            if (served.contains(path.substring(0, slash))) {
+                return true;
             }
         }
-        return new Verdict(null, parsed.fields());
+        String under = served.ceiling(path + "/");
+        return under != null && under.startsWith(path + "/");
     }
 }

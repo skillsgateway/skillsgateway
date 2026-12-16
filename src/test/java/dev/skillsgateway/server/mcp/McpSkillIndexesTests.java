@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -91,7 +92,7 @@ class McpSkillIndexesTests {
     void a_storage_failure_is_an_error_and_never_an_empty_answer() {
         McpSkillIndexes indexes = new McpSkillIndexes(new StandIn(() -> null));
         assertThatThrownBy(() -> indexes.served("acme")).isInstanceOf(UncheckedIOException.class);
-        McpSkillIndex.SkillFile file = new McpSkillIndex.SkillFile("x", ObjectId.zeroId(), 0, "sha256:0");
+        McpSkillIndex.SkillFile file = new McpSkillIndex.SkillFile(ObjectId.zeroId(), 0, "sha256:0");
         McpSkillIndexes.Served served =
                 new McpSkillIndexes.Served("acme", ObjectId.zeroId().name(), null);
         assertThatThrownBy(() -> indexes.read(served, file)).isInstanceOf(UncheckedIOException.class);
@@ -109,7 +110,7 @@ class McpSkillIndexesTests {
                 new McpSkillIndexes(new StandIn(() -> served[0] ? Optional.of(serving) : Optional.empty()));
         McpSkillIndexes.Served first = indexes.served("acme").orElseThrow();
         McpSkillIndex.SkillFile file =
-                first.index().skills().iterator().next().files().get("SKILL.md");
+                first.index().skills().iterator().next().files().get("SKILL.md").orElseThrow();
         assertThat(indexes.read(first, file)).isPresent();
         served[0] = false;
         assertThat(indexes.served("acme")).isEmpty();
@@ -125,7 +126,7 @@ class McpSkillIndexesTests {
         McpSkillIndexes indexes = new McpSkillIndexes(new StandIn(() -> Optional.of(serving)));
         McpSkillIndexes.Served located = indexes.served("acme").orElseThrow();
         McpSkillIndex.SkillFile file =
-                located.index().skills().iterator().next().files().get("SKILL.md");
+                located.index().skills().iterator().next().files().get("SKILL.md").orElseThrow();
         assertThat(indexes.read(located, file)).isPresent();
 
         // A revocation that serves an earlier snapshot, or a newer approval, lands between locate and read.
@@ -142,7 +143,7 @@ class McpSkillIndexesTests {
         McpSkillIndexes.Served now = indexes.served("acme").orElseThrow();
         assertThat(now.sha()).isNotEqualTo(located.sha());
         assertThat(indexes.read(
-                        now, now.index().skills().iterator().next().files().get("SKILL.md")))
+                        now, now.index().skills().iterator().next().files().get("SKILL.md").orElseThrow()))
                 .isPresent();
     }
 
@@ -209,5 +210,142 @@ class McpSkillIndexesTests {
         assertThat(indexes.cached())
                 .as("a marketplace that serves nothing holds no index")
                 .isZero();
+    }
+
+    /** Commits a new description to the served branch, moving the ref the cache reads. */
+    private static String advance(Repository serving, String description) throws Exception {
+        Files.writeString(
+                serving.getWorkTree().toPath().resolve("skills/a/SKILL.md"),
+                "---\nname: a\ndescription: " + description + "\n---\n");
+        try (Git git = Git.wrap(serving)) {
+            git.add().addFilepattern(".").call();
+            return git.commit().setMessage(description).setSign(false).call().name();
+        }
+    }
+
+    @Test
+    void a_listing_is_never_answered_from_a_commit_the_ref_moved_past_while_it_was_indexed() throws Exception {
+        Repository serving = repository(true);
+        AtomicInteger builds = new AtomicInteger();
+        String[] approved = new String[1];
+        McpSkillIndexes indexes = new McpSkillIndexes(
+                new StandIn(() -> {
+                    serving.incrementOpen();
+                    return Optional.of(serving);
+                }),
+                (repository, sha) -> {
+                    if (builds.getAndIncrement() == 0) {
+                        // A revocation or an approval lands while the first commit is being indexed.
+                        try {
+                            approved[0] = advance(serving, "Approved meanwhile.");
+                        } catch (Exception e) {
+                            throw new IOException(e);
+                        }
+                    }
+                    return McpSkillIndex.build(repository, sha);
+                });
+
+        McpSkillIndexes.Served served = indexes.served("acme").orElseThrow();
+
+        assertThat(served.sha()).as("the commit served when the answer is given").isEqualTo(approved[0]);
+        assertThat(served.index().skills().iterator().next().description()).isEqualTo("Approved meanwhile.");
+        assertThat(indexes.cached()).isEqualTo(1);
+    }
+
+    @Test
+    void a_request_still_on_a_superseded_commit_does_not_evict_the_current_index() throws Exception {
+        Repository serving = repository(true);
+        String superseded = serving.resolve("HEAD").name();
+        AtomicInteger builds = new AtomicInteger();
+        McpSkillIndexes indexes = new McpSkillIndexes(
+                new StandIn(() -> {
+                    serving.incrementOpen();
+                    return Optional.of(serving);
+                }),
+                (repository, sha) -> {
+                    builds.incrementAndGet();
+                    return McpSkillIndex.build(repository, sha);
+                });
+        advance(serving, "Current.");
+        McpSkillIndexes.Served current = indexes.served("acme").orElseThrow();
+        assertThat(builds.get()).isEqualTo(1);
+
+        McpSkillIndex stale = indexes.index(serving, "acme", superseded);
+
+        assertThat(stale.skills().iterator().next().description()).isEqualTo("A.");
+        assertThat(builds.get()).as("built for the stale request alone").isEqualTo(2);
+        assertThat(indexes.served("acme").orElseThrow().index())
+                .as("the current commit's index is still the cached one, not rebuilt")
+                .isSameAs(current.index());
+        assertThat(builds.get()).isEqualTo(2);
+    }
+
+    @Test
+    void a_request_waits_a_bounded_time_for_another_requests_build() throws Exception {
+        Repository serving = repository(true);
+        CountDownLatch release = new CountDownLatch(1);
+        McpSkillIndexes indexes = new McpSkillIndexes(
+                new StandIn(() -> {
+                    serving.incrementOpen();
+                    return Optional.of(serving);
+                }),
+                (repository, sha) -> {
+                    try {
+                        release.await(30, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return McpSkillIndex.build(repository, sha);
+                },
+                Duration.ofMillis(100),
+                McpSkillIndexes.RETRY_AFTER);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<Optional<McpSkillIndexes.Served>> builder = pool.submit(() -> indexes.served("acme"));
+            long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+            while (indexes.cached() == 0 && System.nanoTime() < deadline) {
+                LockSupport.parkNanos(1_000_000);
+            }
+
+            assertThatThrownBy(() -> indexes.served("acme"))
+                    .as("a stalled build fails the waiter instead of holding its thread")
+                    .isInstanceOf(UncheckedIOException.class)
+                    .hasMessageContaining("still being built");
+
+            release.countDown();
+            assertThat(builder.get(30, TimeUnit.SECONDS)).isPresent();
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void a_failed_build_is_remembered_for_a_while_and_then_tried_again() throws Exception {
+        Repository serving = repository(true);
+        AtomicInteger builds = new AtomicInteger();
+        McpSkillIndexes.Builder failing = (repository, sha) -> {
+            builds.incrementAndGet();
+            throw new StackOverflowError("a frontmatter deep enough to overflow the stack");
+        };
+        StandIn storage = new StandIn(() -> {
+            serving.incrementOpen();
+            return Optional.of(serving);
+        });
+
+        McpSkillIndexes remembering = new McpSkillIndexes(storage, failing, Duration.ofSeconds(1), Duration.ofHours(1));
+        for (int request = 0; request < 3; request++) {
+            assertThatThrownBy(() -> remembering.served("acme"))
+                    .as("an index that cannot be built is an error, never an empty answer")
+                    .isInstanceOf(UncheckedIOException.class);
+        }
+        assertThat(builds.get()).as("not rebuilt by every request").isEqualTo(1);
+
+        builds.set(0);
+        McpSkillIndexes retrying = new McpSkillIndexes(storage, failing, Duration.ofSeconds(1), Duration.ZERO);
+        for (int request = 0; request < 3; request++) {
+            assertThatThrownBy(() -> retrying.served("acme")).isInstanceOf(UncheckedIOException.class);
+        }
+        assertThat(builds.get()).as("tried again once the failure is old enough").isEqualTo(3);
     }
 }

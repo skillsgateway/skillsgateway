@@ -391,9 +391,13 @@ None. ADR 0026 decided issue #1061's five open questions.
   `description`) and `uri-collision` (a URI equal to, or a directory of, another
   served skill's). `name-mismatch` also covers a name that breaks the Agent
   Skills naming rule.
-- **A read is pinned to the located commit.** `resources/read` re-resolves the
-  served ref and answers unknown unless it still names the commit the URI was
-  located in, so a revocation or approval in between cannot serve the old blob.
+- **Every answer is pinned to the served commit.** `resources/read` re-resolves
+  the served ref and reads only while it still names the commit the URI was
+  located in; if it moved, the read locates the URI again in the commit served
+  now, once, and answers unknown if that commit does not serve it. Listings,
+  entries and directory reads re-read the ref once their index is ready and
+  answer from the commit served then, so a revocation during a slow build cannot
+  list the superseded commit's frontmatter.
 - **An empty global listing is on the ledger** as one `mcp-list` entry with
   marketplace `-`, so every listing served is recorded.
 - **One marketplace's unreadable storage** leaves it out of the global listing
@@ -406,11 +410,18 @@ None. ADR 0026 decided issue #1061's five open questions.
   so `mcp-degraded` covers every skill MCP serves and names it as MCP does.
 - **The index cache** holds one entry per serving marketplace, replaced when its
   served commit changes, and builds each index once per commit however many
-  requests ask at once (no LRU of 256). Files are hashed as streams and
+  requests ask at once (no LRU of 256). A request still on a commit the ref has
+  moved past builds that index for itself without caching it, so it cannot evict
+  the current one. A waiter gives up after 30 s. A failed build is remembered for
+  a minute, then tried again, so an unindexable commit is not rebuilt by every
+  request and a transient storage failure heals. Files are hashed as streams and
   `SKILL.md` is read once. `marketplace.json` is read only up to the 1 MiB
   declaration cap ingestion uses.
-- **Reads share a budget** of 64 MiB of file content in flight, waiting up to
-  10 s for a share before answering `-32603`.
+- **Reads share a budget** of 192 MiB of heap, each weighted at three times its
+  file for the copies a read holds, of which one identity may hold a quarter.
+  Admission is not fair, so small reads do not queue behind a large one. A read
+  waits up to 10 s for its share before answering `-32603`, and its ledger entry
+  is written after the share is given back.
 - **Nested skills** are served only as supporting files of the skill that
   encloses them.
 - **The skill index is not conditional on MCP being enabled**, so the marketplace
@@ -431,3 +442,18 @@ None. ADR 0026 decided issue #1061's five open questions.
   refusals now stay on the MCP chain.
 - **The metadata endpoint** is mounted only while MCP is enabled. The first
   mutation run showed that a portal session could read it otherwise.
+- **A frontmatter with no JSON form is withheld** as `invalid-frontmatter`:
+  YAML anchors can make a value contain itself, which the safe loader returns as
+  a cyclic graph, and vetting passes it because an unknown key is informational.
+  Conversion refuses a cycle or nesting deeper than 64, and a stack overflow in a
+  build fails that build like any unreadable commit. GW_FACADE_0041 is renamed
+  *Skills MCP cannot carry as approved are withheld* and reports the reason, not
+  only a limit.
+- **A bulk change sets values only.** A marketplace already holding the value is
+  `unchanged` whatever note it carries, which is what the portal's review
+  promises. A single-marketplace change that repeats the value with a new reason
+  replaces the reason as `mcp-setting-reason-updated`.
+- **The revocation report names MCP clients that listed or got a skill**, as well
+  as those that loaded or read one (GW_VETTING_0016 — *Re-vetting violations are
+  announced with their affected consumers*, revised): a listing carries the
+  frontmatter a host puts into the model's context.

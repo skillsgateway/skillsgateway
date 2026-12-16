@@ -73,7 +73,7 @@ export const UriCollision: Story = {
   args: {
     view: {
       ...marketplaceMcp,
-      withheld: [{ marketplace: "corp-marketplace", skill: "bar", reason: "uri-collision" }],
+      withheld: [{ skill: "bar", reason: "uri-collision" }],
     },
   },
   play: async ({ canvasElement }) => {

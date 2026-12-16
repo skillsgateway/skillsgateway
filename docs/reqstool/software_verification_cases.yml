@@ -601,10 +601,10 @@ cases:
     title: A violation names the identities that fetched the snapshot
     verification: automated-test
     description: |
-      GIVEN an approved snapshot that two authenticated identities have cloned through the git facade and one has only asked the refs of
+      GIVEN an approved snapshot that two authenticated identities have cloned through the git facade and one has only asked the refs of, and that over MCP one identity has loaded a skill of, one has read a file of, one has listed, one has got the entry of and one has only listed a directory of
       WHEN a re-vetting run finds a violation on it
-      THEN the reported affected identities are exactly the two that received content, each with its fetch count and last fetch time, and the violation and revocation lifecycle events are emitted to a subscriber
-    revision: "0.1.0"
+      THEN the reported affected identities are exactly those that received content, the two that cloned and the four that loaded, read, listed or got a skill, each with its fetch count and last fetch time, and the violation and revocation lifecycle events are emitted to a subscriber
+    revision: "0.6.0"
 
   - id: SVC_GW_VETTING_0017
     requirement_ids: ["GW_VETTING_0017"]
@@ -5279,7 +5279,7 @@ cases:
     description: |
       GIVEN a served snapshot with one skill of 513 files, one of more than 16 MiB, and one within both limits
       WHEN a client lists the skills and reads each oversized skill's SKILL.md by URI, and an administrator reads the marketplace's MCP status
-      THEN only the skill within the limits is listed, the oversized skills answer as unknown, and the status reports each withheld skill with the limit it exceeds
+      THEN only the skill within the limits is listed, the oversized skills answer as unknown, and the status reports each withheld skill with the reason it is withheld
     revision: "0.6.0"
 
   - id: SVC_GW_FACADE_0048

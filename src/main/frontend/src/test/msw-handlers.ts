@@ -1442,7 +1442,7 @@ export const mcpSettings: Schemas["McpSettingsView"] = {
 };
 
 /** MCP switched off for the deployment: the gateway offers no page and no endpoint. */
-export const mcpDisabled: Schemas["McpSettingsView"] = { enabled: false, marketplaces: [] };
+const mcpDisabled: Schemas["McpSettingsView"] = { enabled: false, marketplaces: [] };
 
 /** A marketplace served on its own endpoint, left out of the global one, with two skills withheld. */
 export const marketplaceMcp: Schemas["MarketplaceMcpView"] = {
@@ -1452,12 +1452,12 @@ export const marketplaceMcp: Schemas["MarketplaceMcpView"] = {
   endpoint: mcpOn("global"),
   global: mcpOff("marketplace"),
   withheld: [
-    { marketplace: "corp-marketplace", skill: "big-dataset", reason: "too-large" },
-    { marketplace: "corp-marketplace", skill: "Release_Notes", reason: "name-mismatch" },
+    { skill: "big-dataset", reason: "too-large" },
+    { skill: "Release_Notes", reason: "name-mismatch" },
   ],
 };
 
-export const marketplaceMcpOff: Schemas["MarketplaceMcpView"] = {
+const marketplaceMcpOff: Schemas["MarketplaceMcpView"] = {
   name: "corp-marketplace",
   enabled: false,
   endpointUrl: null,

@@ -145,37 +145,47 @@ per credential; neither is configurable.
 
 A newly approved snapshot appears on the next request, and a withdrawn one
 disappears on the next, with no cache to invalidate: each request resolves the
-served commit afresh, and an index per commit is immutable. A file read also
-checks that the commit is still the served one, so a revocation between
-listing and reading answers the read as unknown.
+served commit afresh, and an index per commit is immutable. Every answer is
+checked against the served commit once more just before it is given, so a
+revocation or an approval that lands while a request is in flight is never
+answered from the superseded commit: a listing or an entry is answered from the
+commit served now, and a file read locates the file again in that commit, or
+answers unknown if it no longer serves it.
 
 The gateway keeps one index per serving marketplace, built once per served
-commit however many requests ask for it at the same time. Reads share a budget
-of 64 MiB of file content in flight; a read that cannot get its share within
-10 seconds answers a `-32603` internal error and can be retried. Neither bound
-is configurable.
+commit however many requests ask for it at the same time; a request waits at
+most 30 seconds for another's build. A build that fails is remembered for a
+minute, so a commit that cannot be indexed is not rebuilt by every request, and
+tried again after it. Reads share a budget of 192 MiB of heap, each weighted at
+three times its file's size for the copies a read holds, and one identity may
+hold at most a quarter of it, so one client reading large files cannot starve
+the rest; a read that cannot get its share within 10 seconds answers a `-32603`
+internal error and can be retried. None of these bounds is configurable.
 
 ### What is withheld
 
 A skill that cannot be served faithfully is withheld, never truncated or
 repaired. It is not listed and not readable, and it is reported on the
 [marketplace's MCP settings](api/marketplaces.md#get-marketplacesnamemcp), so an
-administrator sees it before turning MCP on (GW_FACADE_0041 — *Skills beyond the
-extension's limits are withheld*).
+administrator sees it before turning MCP on (GW_FACADE_0041 — *Skills MCP cannot carry as
+approved are withheld*).
 
 | Reason | Cause |
 | --- | --- |
 | `too-many-files` | More than 512 files. |
 | `too-large` | More than 16 MiB. |
 | `name-mismatch` | The frontmatter `name` differs from the directory or breaks the Agent Skills naming rule. |
-| `invalid-frontmatter` | No `name`, or no `description`. |
+| `invalid-frontmatter` | No `name`, or no `description`, or a frontmatter with no JSON form: YAML anchors that make a value contain itself, or nesting deeper than 64 levels. |
 | `uri-collision` | Its URI would equal another served skill's, or be a directory of one, for example a plain skill `foo` beside plugin `foo`'s skills. |
 
-A marketplace whose index cannot be built at all, for example because its
-`marketplace.json` is larger than 1 MiB, withholds nothing skill by skill: the
-settings report `withheld: null` (the portal says *could not be read*). Its own
-route fails closed, answering as unknown; the global listing skips it, logs
-why, and lists the other marketplaces.
+A marketplace whose index cannot be built at all, for example because an object
+its served commit names cannot be read, or a `plugin.json` cannot be parsed,
+withholds nothing skill by skill: the settings report `withheld: null` (the
+portal says *could not be read*). Its own route fails closed with a `-32603`
+internal error; the global listing skips it, logs why, and lists the other
+marketplaces. A `marketplace.json` larger than 1 MiB is not such a failure: it is
+not read, so no plugin is named and the marketplace's skills are served as plain
+skills, at `skill://<skill>/…`.
 
 ## Settings
 
@@ -204,9 +214,14 @@ marketplace's own override. Each setting reports where it came from, as `source`
 - **One change reaches every marketplace without an override.** To make MCP
   opt-in, set the global defaults off once and turn on the few marketplaces that
   should be served.
-- **A reason alone is a change.** A settings request that carries only a
-  `reason` stores it and writes a ledger entry, so the note an administrator
-  gives is never silently dropped.
+- **A new reason is a change.** A settings request that repeats a setting's
+  value with a different reason stores the reason and writes a
+  `mcp-setting-reason-updated` ledger entry, so the note an administrator gives
+  is never silently dropped. A request must still name a setting: one that
+  carries only a `reason` is refused with 422.
+- **A bulk change sets values only.** A marketplace that already holds the
+  value is reported `unchanged` and nothing is written, whatever note it
+  carries, so the portal's review can promise exactly that.
 - **An override pins.** An override that equals the default still pins the
   marketplace, so a later change to the global default does not reach it. Only
   *clearing* the override returns the marketplace to the global default.
@@ -247,8 +262,9 @@ marketplace and the served SHA.
 `skill` is `<skill>` alone for a plain skill directory. A refused or unknown
 read writes nothing. The administrative changes to the settings are ledger
 entries too: `mcp-endpoint-enabled`, `mcp-endpoint-disabled`,
-`mcp-global-included`, `mcp-global-excluded` and `mcp-setting-cleared`, each
-carrying ` bulk=<id>` when it came from a bulk change.
+`mcp-global-included`, `mcp-global-excluded`, `mcp-setting-cleared` and
+`mcp-setting-reason-updated`, each carrying ` bulk=<id>` when it came from a
+bulk change.
 
 ## Loads
 

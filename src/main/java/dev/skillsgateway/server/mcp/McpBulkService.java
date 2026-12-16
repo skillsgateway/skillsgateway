@@ -69,8 +69,8 @@ public class McpBulkService {
 
     private BulkChainResult.Outcome set(
             McpSetting setting, McpBulkChange request, String marketplace, String principal, String correlationId) {
-        boolean changed =
-                settingsService.set(setting, request.value(), marketplace, request.reason(), principal, correlationId);
+        boolean changed = settingsService.setValue(
+                setting, request.value(), marketplace, request.reason(), principal, correlationId);
         String detail = "%s=%s".formatted(setting.wire(), request.value());
         return changed
                 ? new BulkChainResult.Outcome(marketplace, BulkChainResult.Status.APPLIED, detail)

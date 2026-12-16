@@ -483,10 +483,10 @@ requirements:
   - id: GW_VETTING_0016
     title: Re-vetting violations are announced with their affected consumers
     significance: shall
-    description: The system shall emit a lifecycle event when a re-vetting run finds a violation on an approved snapshot and a further lifecycle event when a snapshot is revoked, and shall report, from the append-only fetch ledger, every authenticated identity that received that snapshot's content through the git facade together with how often and when it last did.
-    rationale: A retroactive violation is only actionable if the operator can see who already has the content; the ledger has recorded exactly that since the first fetch, so the blast radius is a report rather than an investigation, and an event is what lets a receiver act without polling.
+    description: The system shall emit a lifecycle event when a re-vetting run finds a violation on an approved snapshot and a further lifecycle event when a snapshot is revoked, and shall report, from the append-only fetch ledger, every authenticated identity that received any of that snapshot's content, through the git facade or over MCP, where over MCP a listing or an entry of a skill delivers its frontmatter and a read of a skill's file delivers that file, together with how often and when it last did.
+    rationale: A retroactive violation is only actionable if the operator can see who already has the content; the ledger has recorded exactly that since the first fetch, so the blast radius is a report rather than an investigation, and an event is what lets a receiver act without polling. Over MCP a host puts a skill's description into the model's context from the listing alone, so a violation in the frontmatter reached every client that listed the skill, not only those that loaded it.
     categories: ["security", "interaction-capability"]
-    revision: 0.1.0
+    revision: 0.6.0
 
   - id: GW_VETTING_0017
     title: Re-vetting and revocation are audit-logged
@@ -3856,10 +3856,10 @@ requirements:
     revision: 0.6.0
 
   - id: GW_FACADE_0041
-    title: Skills beyond the extension's limits are withheld
+    title: Skills MCP cannot carry as approved are withheld
     significance: shall
-    description: "The system shall withhold from MCP, whole, any skill whose directory exceeds the Skills extension's per-skill limits of 512 files or 16 MiB in total, shall never serve such a skill truncated, and shall report each withheld skill with its marketplace and the limit it exceeds to administrators."
-    rationale: "A truncated skill verifies against digests that describe something other than what was approved, and a client cannot tell. Withholding it and saying so is the only answer that keeps a load equal to the approved content."
+    description: "The system shall withhold from MCP, whole, any skill it cannot serve as approved, including one whose directory exceeds the Skills extension's per-skill limits of 512 files or 16 MiB in total, shall never serve such a skill truncated or repaired, and shall report each withheld skill with its marketplace and the reason it is withheld to administrators."
+    rationale: "A truncated or repaired skill verifies against digests that describe something other than what was approved, and a client cannot tell. Withholding it and saying so is the only answer that keeps a load equal to the approved content. The reasons beyond the limits are properties of the extension and of JSON, so they are documented with the surface rather than enumerated here."
     references:
       requirement_ids: ["GW_FACADE_0037"]
     categories: ["functional-suitability", "security"]

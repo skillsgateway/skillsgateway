@@ -29,6 +29,11 @@ public final class SkillLayout {
      */
     public record Skill(String plugin, String root, String skillMd) {
 
+        /** A skill directory no named plugin claims, found by its {@link #isSkillDefinition} shape alone. */
+        public static Skill plain(String skillMd) {
+            return new Skill(null, rootOf(skillMd), skillMd);
+        }
+
         public String directory() {
             return directoryOf(skillMd);
         }
@@ -38,8 +43,11 @@ public final class SkillLayout {
             return nameOf(skillMd);
         }
 
-        /** {@code <plugin>/<name>}, or {@code <name>} for a plain skill: its path on a marketplace endpoint. */
-        public String servedPath() {
+        /**
+         * {@code <plugin>/<name>}, or {@code <name>} for a plain skill: the name qualified by what ships
+         * it, which is how every reader of the layout tells two same-named skills apart.
+         */
+        public String qualifiedPath() {
             return plugin == null ? name() : plugin + "/" + name();
         }
     }
@@ -100,7 +108,7 @@ public final class SkillLayout {
     }
 
     /**
-     * Every skill of a tree, as MCP serves them: each named plugin's skills in manifest order, including
+     * Every skill of a tree: each named plugin's skills in manifest order, including
      * the directories its {@code plugin.json} or entry declares, then every {@link #isSkillDefinition}
      * path no plugin claimed. A skill inside another's directory is supporting content of the enclosing
      * one and is left out. Only the first {@link ManifestPolicy#MAX_PLUGINS} entries are read.
@@ -134,7 +142,7 @@ public final class SkillLayout {
         }
         for (String path : new TreeSet<>(tree.paths())) {
             if (isSkillDefinition(path) && claimed.add(path)) {
-                skills.add(new Skill(null, rootOf(path), path));
+                skills.add(Skill.plain(path));
             }
         }
         Set<String> directories = new HashSet<>();

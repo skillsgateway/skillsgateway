@@ -44,7 +44,7 @@ final class McpSkillsSchema {
 
         /** The entry of a served skill whose URIs start with {@code base}. */
         static Skill of(String base, McpSkillIndex.Skill skill) {
-            List<SkillResource> resources = skill.files().entrySet().stream()
+            List<SkillResource> resources = skill.files().byPath().entrySet().stream()
                     .map(file -> new SkillResource(
                             base + "/" + file.getKey(),
                             file.getValue().digest(),

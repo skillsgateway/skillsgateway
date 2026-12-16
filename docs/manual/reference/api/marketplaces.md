@@ -1120,7 +1120,7 @@ The settings across the estate.
  "marketplaces":[{"name":"acme",
    "endpoint":{"enabled":true,"source":"default","reason":null,"updatedBy":null,"updatedAt":null},
    "global":{"enabled":false,"source":"marketplace","reason":"pilot","updatedBy":"alice@example.com","updatedAt":"2026-12-15T09:00:00Z"},
-   "withheld":[{"marketplace":"acme","skill":"big-skill","reason":"too-large"}]}]}
+   "withheld":[{"skill":"big-skill","reason":"too-large"}]}]}
 ```
 
 `globalEndpoint` is `null` while MCP is off. `defaults` is what a marketplace
@@ -1150,9 +1150,11 @@ so one call changes every such marketplace.
 | `reason` | no | A note recorded with the change and on its ledger entry. |
 
 An omitted setting is left as it is. Answers `200` with the settings as `GET`
-gives them. A value the global default already holds writes nothing. Each change
-lands on the ledger as `mcp-endpoint-enabled` / `mcp-endpoint-disabled` or
-`mcp-global-included` / `mcp-global-excluded`.
+gives them. A value the global default already holds, under the same reason or
+none, writes nothing; the same value with a different reason replaces the reason.
+Each change lands on the ledger as `mcp-endpoint-enabled` /
+`mcp-endpoint-disabled` or `mcp-global-included` / `mcp-global-excluded`, and a
+reason replaced on an unchanged value as `mcp-setting-reason-updated`.
 
 | Status | Cause |
 | --- | --- |
@@ -1215,8 +1217,9 @@ One change addressed to several marketplaces as a single audited act, and the
 action or setting, or a missing value is refused with 422 before anything is
 stored or recorded. Each named marketplace is then attempted independently, and
 one that no longer resolves fails alone. A marketplace already holding the value,
-or with no override to clear, is `UNCHANGED` and writes nothing, to the store or
-to the ledger.
+whatever reason it carries, or with no override to clear, is `UNCHANGED` and
+writes nothing, to the store or to the ledger: a bulk change sets values only,
+and the `reason` is recorded only on the marketplaces whose value it changes.
 
 ```json
 {"correlationId":"4c0e7a1b-…","applied":1,"unchanged":0,"failed":1,

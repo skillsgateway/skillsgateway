@@ -100,7 +100,8 @@ public class SkillConformanceVetter implements Vetter {
                 }
                 counts[0]++;
                 SkillFrontmatter.Parsed frontmatter = SkillFrontmatter.parse(text);
-                for (SkillSpec.Defect defect : spec.validate(directoryOf(path), frontmatter)) {
+                // The directory's name is the value the specification requires `name` to equal.
+                for (SkillSpec.Defect defect : spec.validate(SkillLayout.nameOf(path), frontmatter)) {
                     findings.add(new Finding(defect.ruleId(), severityOf(defect), path, defect.message()));
                 }
                 examined.put(path, frontmatter);
@@ -131,7 +132,7 @@ public class SkillConformanceVetter implements Vetter {
             // without them only the layout's own skills are known.
             served = examined.keySet().stream()
                     .sorted()
-                    .map(path -> new SkillLayout.Skill(null, SkillLayout.rootOf(path), path))
+                    .map(SkillLayout.Skill::plain)
                     .toList();
         }
         List<Finding> findings = new ArrayList<>();
@@ -154,7 +155,7 @@ public class SkillConformanceVetter implements Vetter {
                         "mcp-degraded",
                         Severity.INFO,
                         skill.skillMd(),
-                        McpDegradation.message(skill.servedPath(), fields, shipped)));
+                        McpDegradation.message(skill.qualifiedPath(), fields, shipped)));
             }
         }
         return findings;
@@ -212,10 +213,5 @@ public class SkillConformanceVetter implements Vetter {
      */
     static boolean skillDefinition(String path) {
         return SkillLayout.isSkillDefinition(path);
-    }
-
-    /** The skill's directory name — the value the specification requires {@code name} to equal. */
-    private static String directoryOf(String path) {
-        return SkillLayout.nameOf(path);
     }
 }
