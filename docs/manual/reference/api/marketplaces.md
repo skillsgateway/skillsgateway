@@ -1106,7 +1106,7 @@ Each setting is reported as a resolution:
 | Field | Meaning |
 | --- | --- |
 | `enabled` | Whether the setting is on. |
-| `source` | `marketplace` (its own override), `global` (the global default) or `default` (no setting: on). |
+| `source` | `marketplace` (its own override), `global` (the global default) or `default` (no setting: off). |
 | `reason`, `updatedBy`, `updatedAt` | From the deciding setting; `null` when `source` is `default`. |
 
 ### `GET /mcp/settings`

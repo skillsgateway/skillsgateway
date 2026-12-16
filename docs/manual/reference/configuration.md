@@ -1289,7 +1289,7 @@ skills-gateway:
 
 | Property | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `skills-gateway.mcp.enabled` | boolean | `false` | Serve approved skills over MCP. The settings API stays available while it is off, with `enabled: false` in its answers, so settings can be prepared first. |
+| `skills-gateway.mcp.enabled` | boolean | `false` | Serve approved skills over MCP. Turning it on serves no marketplace yet: both MCP settings are off by default, so marketplaces are opted in one by one or all at once through the global defaults. The settings API stays available while it is off, with `enabled: false` in its answers, so settings can be prepared first. |
 
 Whether each marketplace has its own endpoint and whether the global endpoint
 includes it are **not** configuration: they are runtime settings, changed in the

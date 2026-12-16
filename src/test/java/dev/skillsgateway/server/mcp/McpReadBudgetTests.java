@@ -68,6 +68,31 @@ class McpReadBudgetTests {
     }
 
     @Test
+    void an_identity_is_held_only_while_it_has_a_read_waiting_or_in_flight() {
+        McpReadBudget budget = budget();
+        McpReadBudget.Lease first = budget.acquire("alice", MIB);
+        McpReadBudget.Lease second = budget.acquire("alice", MIB);
+        McpReadBudget.Lease bob = budget.acquire("bob", MIB);
+        assertThat(budget.identities()).isEqualTo(2);
+
+        first.close();
+        assertThat(budget.identities()).as("alice still has a read in flight").isEqualTo(2);
+        second.close();
+        bob.close();
+        assertThat(budget.identities())
+                .as("nothing is kept for an identity that is not reading")
+                .isZero();
+
+        try (McpReadBudget.Lease all = budget.acquire("alice", 8 * MIB)) {
+            refused(() -> budget.acquire("alice", 1), "alice's share is spent");
+            assertThat(budget.identities())
+                    .as("the refused read left nothing behind")
+                    .isEqualTo(1);
+        }
+        assertThat(budget.identities()).isZero();
+    }
+
+    @Test
     void an_interrupted_wait_is_refused_keeps_the_interrupt_and_holds_nothing() {
         McpReadBudget budget = new McpReadBudget(4 * MIB, Duration.ofSeconds(30));
         try (McpReadBudget.Lease all = budget.acquire("alice", 2 * MIB)) {

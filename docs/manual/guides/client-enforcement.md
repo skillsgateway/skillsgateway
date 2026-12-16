@@ -58,6 +58,12 @@ marketplace settings above do not cover it. The MCP server allowlist does
 | `allowManagedMcpServersOnly` | Makes the managed allowlist the only one, so user and project settings cannot widen it |
 | `disableDirectMcpSkills` | Turns skills from MCP servers off. It is `true` by default for Team and Enterprise sign-ins; set it to `false` only once the allowlist above is in place |
 
+!!! warning "This allowlist blocks every MCP server it does not name"
+    Copied as it stands, the example below cuts every user off from every other
+    MCP server on the next settings refresh, including the ones they use for
+    tools. Before rolling it out, list every server people rely on today and add
+    each to `allowedMcpServers`.
+
 ```json
 {
   "allowManagedMcpServersOnly": true,

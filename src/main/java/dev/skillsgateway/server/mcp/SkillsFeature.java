@@ -13,7 +13,7 @@ import reactor.core.publisher.Mono;
 /**
  * The Skills extension's methods, {@code skills/list}, {@code skills/get} and
  * {@code resources/directory/read} (GW_FACADE_0037), advertised as the extension with directory reads.
- * The SDK has no Skills feature yet; when it ships one, this is replaced by it.
+ * The SDK has no Skills feature yet; when it ships one, this is replaced by it (#1068).
  */
 @Requirements({"GW_FACADE_0037"})
 class SkillsFeature implements McpFeature {

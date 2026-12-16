@@ -457,3 +457,10 @@ None. ADR 0026 decided issue #1061's five open questions.
   as those that loaded or read one (GW_VETTING_0016 — *Re-vetting violations are
   announced with their affected consumers*, revised): a listing carries the
   frontmatter a host puts into the model's context.
+- **The built-in default of both settings is off** (owner's decision on an
+  external review, 2026-12-16), not on as decision 3 of issue #1061 had it:
+  enabling MCP serves no marketplace until an administrator opts it in, one at
+  a time or through the global defaults. GW_FACADE_0039 — *MCP endpoint settings
+  resolution* says so. The test base turns the global defaults on before each
+  test, so the serving suites read as before; `McpSettingsTests` and
+  `EstateReconciliationTests` remove them to test the built-in default itself.

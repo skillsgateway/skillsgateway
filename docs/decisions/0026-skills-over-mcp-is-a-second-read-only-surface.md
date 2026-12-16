@@ -4,6 +4,11 @@
 (one serving surface) and partly supersedes [ADR 0016](0016-client-invocation-telemetry-is-not-ingested.md)
 (no usage figure). Tracked in [#1061](https://github.com/skillsgateway/skillsgateway/issues/1061).*
 
+*Accepted by the project owner without an independent human review: the only
+review before acceptance was two automated full-review rounds of the
+implementing pull request, #1062. A later reader who disagrees should reopen
+it as much as if it had been reviewed.*
+
 ## Context
 
 The Skills extension for the Model Context Protocol (`io.modelcontextprotocol/skills`,
@@ -50,7 +55,9 @@ The surface is off unless a deployment enables it (`skills-gateway.mcp.enabled`)
 Per marketplace, two runtime settings decide whether it has its own endpoint
 (`/mcp/{marketplace}`) and whether the global endpoint (`/mcp`) includes it.
 They resolve like the vetting chain's settings: built-in default, then a global
-default, then the marketplace's own override.
+default, then the marketplace's own override. The built-in default is off, so
+enabling the surface serves no marketplace until an administrator opts it in: a
+second door opens on nothing.
 
 **2. A skill load is a usage figure the gateway may report.** It is derived from
 the gateway's own actions, so ADR 0016's forgeability argument does not apply to
@@ -120,7 +127,15 @@ methods registered as a feature of our own until the SDK ships one.
 - **The SDK's modern API may change in minor releases until 3.0.** The
   dependency is pinned and upgraded by Renovate like any other, and the
   conformance suite catches a behavioural change. When the SDK ships its own
-  Skills feature, ours is replaced.
+  Skills feature, ours is replaced
+  ([#1068](https://github.com/skillsgateway/skillsgateway/issues/1068)).
+- **Identity-provider tokens reach every opted-in marketplace.** They carry no
+  marketplace scopes, as on the facade, but over MCP a client discovers the
+  identity provider from the published metadata and signs the user in with no
+  token an administrator minted, so the reach is easier to use. A deployment
+  that needs per-user marketplace scoping keeps them off and hands out scoped
+  access tokens; mapping identity-provider claims to marketplaces is tracked in
+  [#1069](https://github.com/skillsgateway/skillsgateway/issues/1069).
 - **Architecture invariant 3 now reads "every fetch and every read".**
   [architecture.md](../manual/architecture.md) and the
   [capability map](../manual/capability-map.md) are updated with this ADR.

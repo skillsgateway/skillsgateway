@@ -41,13 +41,14 @@ export const Reader: Story = {
   },
 };
 
-/** Nothing withheld and no setting of its own. */
+/** A marketplace nobody has opted in: nothing withheld, and both settings off by the built-in default. */
 export const NothingWithheld: Story = {
   args: {
     view: {
       ...marketplaceMcp,
-      endpoint: { enabled: true, source: "default" },
-      global: { enabled: true, source: "default" },
+      endpointUrl: null,
+      endpoint: { enabled: false, source: "default" },
+      global: { enabled: false, source: "default" },
       withheld: [],
     },
   },

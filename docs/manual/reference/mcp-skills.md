@@ -38,6 +38,11 @@ is, and no MCP capability is advertised. The [settings API](api/marketplaces.md#
 stays available while MCP is off, so an administrator can prepare settings
 first; its responses then carry `enabled: false`.
 
+**Turning it on serves nothing yet.** Both [settings](#settings) are off by
+default, so no marketplace is listed or readable over MCP until an administrator
+opts it in: one marketplace at a time, or every marketplace at once by turning
+the global defaults on.
+
 ## Endpoints
 
 | Endpoint | Serves | When to use it |
@@ -111,6 +116,18 @@ endpoint setting is off, one that is not served, and a skill that is withheld. A
 identity-provider token carries no marketplace scopes and reads every marketplace
 the settings allow.
 
+!!! warning "Identity-provider tokens reach every opted-in marketplace"
+    With `skills-gateway.facade.idp-bearer.enabled` set, anyone who can get a
+    token from the identity provider can list and read every marketplace that is
+    opted in to MCP. That matches the git facade, but MCP makes it easier to
+    reach: a client discovers the identity provider from the metadata below and
+    signs the user in, with no token an administrator minted. If some
+    marketplaces must stay with some users, opt only those marketplaces in that
+    everyone the identity provider admits may read, or leave identity-provider
+    tokens off and hand out scoped access tokens. Scoping them by an
+    identity-provider claim is tracked in
+    [#1069](https://github.com/skillsgateway/skillsgateway/issues/1069).
+
 Behind an MCP gateway the end user's token must still reach this one, and the
 gateway records that identity. A header an intermediary asserts is never an
 identity. Digests are not a trust anchor through an intermediary; approval is.
@@ -133,6 +150,13 @@ Without an identity provider it says nothing about where a token comes from:
 gateway access tokens are documented, not discovered. Client ID Metadata
 Documents are not advertised; clients use a pre-registered client at the
 identity provider.
+
+The metadata's `resource`, and the `resource_metadata` address in every `401`
+challenge, are built from the request, as the portal's sign-in redirect is.
+Behind a reverse proxy or load balancer they are right only when the gateway is
+told to trust its forwarded headers (`server.request.header.forwarded.strategy`,
+see [Forwarded headers](configuration.md#forwarded-headers)); otherwise a client is sent to the
+gateway's internal address.
 
 ## What is served
 
@@ -194,8 +218,8 @@ Two runtime settings per marketplace, independent of each other
 
 | Setting | Meaning | Built-in default |
 | --- | --- | --- |
-| `endpoint` | `/mcp/{marketplace}` exists for it. | on |
-| `global` | It is included in `/mcp`. | on |
+| `endpoint` | `/mcp/{marketplace}` exists for it. | off |
+| `global` | It is included in `/mcp`. | off |
 
 Both off keeps a marketplace git-only. Only `endpoint` off leaves it reachable
 through the global endpoint alone, and only `global` off the reverse. A
@@ -207,13 +231,13 @@ marketplace's own override. Each setting reports where it came from, as `source`
 
 | `source` | Meaning |
 | --- | --- |
-| `default` | No setting at all: the built-in default, which is on. |
+| `default` | No setting at all: the built-in default, which is off. |
 | `global` | The global default, there being no override. |
 | `marketplace` | The marketplace's own override. |
 
-- **One change reaches every marketplace without an override.** To make MCP
-  opt-in, set the global defaults off once and turn on the few marketplaces that
-  should be served.
+- **One change reaches every marketplace without an override.** To serve every
+  marketplace, turn the global defaults on once, and turn off the few that
+  should stay git-only.
 - **A new reason is a change.** A settings request that repeats a setting's
   value with a different reason stores the reason and writes a
   `mcp-setting-reason-updated` ledger entry, so the note an administrator gives
@@ -227,15 +251,14 @@ marketplace's own override. Each setting reports where it came from, as `source`
   *clearing* the override returns the marketplace to the global default.
 
 !!! warning "Settings do not outlive their marketplace"
-    A marketplace's own override is deleted with the marketplace. If an
-    administrator had switched one off over MCP, removed it and registers it
-    again under the same name, it resolves from the defaults, and the
-    built-in default is **on**: the first approved snapshot is served on both
-    endpoints. For a high-assurance deployment, make MCP opt-in by
-    [declaring](../guides/declarative-estate.md#skills-over-mcp) both global
-    defaults off (`skills-gateway.estate.mcp.endpoint: false` and
-    `skills-gateway.estate.mcp.global: false`) and turn on only the
-    marketplaces that should be served, so a re-registered name starts off.
+    A marketplace's own override is deleted with the marketplace. One removed
+    and registered again under the same name resolves from the defaults: off
+    while the global defaults are unset, but **on** if an administrator turned
+    them on, in which case its first approved snapshot is served on both
+    endpoints. A deployment that serves everything by default and keeps some
+    marketplaces out should [declare](../guides/declarative-estate.md#skills-over-mcp)
+    those overrides, so a re-registered name gets them back on the next
+    reconcile.
 
 Change them in the portal ([Skills over MCP](portal.md#skills-over-mcp)), in the
 [settings API](api/marketplaces.md#skills-over-mcp-settings), across many
@@ -265,6 +288,17 @@ entries too: `mcp-endpoint-enabled`, `mcp-endpoint-disabled`,
 `mcp-global-included`, `mcp-global-excluded`, `mcp-setting-cleared` and
 `mcp-setting-reason-updated`, each carrying ` bulk=<id>` when it came from a
 bulk change.
+
+**Volume.** Clients list at the start of every session, so listings dominate:
+a global `skills/list` writes one `mcp-list` per marketplace on the page (at
+most one per marketplace, 100 skills a page). As a rough guide, 500 users each
+starting four sessions a day against a global endpoint spanning 20
+marketplaces write about 40,000 `mcp-list` rows a day before anyone loads a
+skill; per-marketplace endpoints write one per listing. MCP reads are read
+entries, trimmed like facade reads only behind every enabled sink's export
+position (GW_RETENTION_0009 — *Audit ledger read entries are trimmed only behind
+every sink's export position*), so while one sink is stalled none of them is
+trimmed and the ledger grows; the sink's lag is the thing to alert on.
 
 ## Loads
 

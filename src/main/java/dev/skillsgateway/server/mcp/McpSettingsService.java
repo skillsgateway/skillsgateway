@@ -17,7 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The MCP endpoint and global settings (GW_FACADE_0039), resolved the way the vetting chain's are:
- * the marketplace's own override, else the global default, else the built-in default of on, with the
+ * the marketplace's own override, else the global default, else the built-in default of off, with the
  * deciding source travelling with the value. Every change goes through here, so the API, the bulk
  * edit and the declarative estate share one validation and one ledger shape.
  */
@@ -77,13 +77,13 @@ public class McpSettingsService {
         }
     }
 
-    /** A marketplace's two settings: override, else global default, else on. */
+    /** A marketplace's two settings: override, else global default, else off. */
     @Requirements({"GW_FACADE_0039"})
     public Resolved resolve(long marketplaceId) {
         return resolved(repository.findFor(marketplaceId), marketplaceId);
     }
 
-    /** What a marketplace with no override resolves to: the global default, else on. */
+    /** What a marketplace with no override resolves to: the global default, else off. */
     @Requirements({"GW_FACADE_0039"})
     public Resolved resolveDefaults() {
         return resolved(repository.findGlobal(), null);
@@ -225,7 +225,7 @@ public class McpSettingsService {
         if (global != null) {
             return of(global, McpSettingSource.GLOBAL);
         }
-        return new Resolution(true, McpSettingSource.DEFAULT, null, null, null);
+        return new Resolution(false, McpSettingSource.DEFAULT, null, null, null);
     }
 
     private static Resolution of(McpSettingRow row, McpSettingSource source) {

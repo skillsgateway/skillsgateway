@@ -358,16 +358,17 @@ public class EstateReconciler {
     }
 
     /**
-     * A declared marketplace value is an override even when it equals what the marketplace resolves
-     * to now, so a later change to the global default cannot move it (GW_FACADE_0039). The global
-     * defaults have nothing above them to pin against, so only a differing value is written.
+     * A declared value is held as a stored setting of its own scope even when it equals what the scope
+     * resolves to now: a marketplace's as its override, so a later change to the global default cannot
+     * move it (GW_FACADE_0039), and a global default as a stored default, so it does not rest on the
+     * built-in default, which a release can change.
      */
     private static boolean needsWrite(Boolean declared, McpSettingsService.Resolution stored, String marketplace) {
         if (declared == null) {
             return false;
         }
-        boolean pinned = marketplace == null || stored.source() == McpSettingSource.MARKETPLACE;
-        return !pinned || stored.enabled() != declared;
+        McpSettingSource own = marketplace == null ? McpSettingSource.GLOBAL : McpSettingSource.MARKETPLACE;
+        return stored.source() != own || stored.enabled() != declared;
     }
 
     /** The automatic-approval service's refusals are this entry's failure, as the API's are its 4xx. */

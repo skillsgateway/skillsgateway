@@ -102,25 +102,26 @@ class McpSettingsTests extends AbstractGatewayTest {
         putMarketplace(differs, "{\"endpoint\": false, \"reason\": \"pinned off\"}", root)
                 .andExpect(status().isOk());
 
-        expectEndpoint(plain, true, "default");
+        // The built-in default is off: turning MCP on serves nothing until marketplaces are opted in.
+        expectEndpoint(plain, false, "default");
         expectEndpoint(same, true, "marketplace");
         expectEndpoint(differs, false, "marketplace");
         // The two settings resolve independently: nothing set the global one for these.
         mockMvc.perform(get("/api/v1/marketplaces/{name}/mcp", plain).with(root))
-                .andExpect(jsonPath("$.global.enabled").value(true))
+                .andExpect(jsonPath("$.global.enabled").value(false))
                 .andExpect(jsonPath("$.global.source").value("default"));
 
         mockMvc.perform(put("/api/v1/mcp/settings")
                         .with(root)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"endpoint\": false, \"reason\": \"opt-in\"}"))
+                        .content("{\"endpoint\": true, \"reason\": \"opt everything in\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.defaults.endpoint.enabled").value(false))
+                .andExpect(jsonPath("$.defaults.endpoint.enabled").value(true))
                 .andExpect(jsonPath("$.defaults.endpoint.source").value("global"))
                 .andExpect(jsonPath("$.defaults.global.source").value("default"));
 
-        expectEndpoint(plain, false, "global");
-        // An override equal to the old default stays in force; the global change passes it by.
+        expectEndpoint(plain, true, "global");
+        // Overrides stay in force, the one equal to the new default and the one that differs alike.
         expectEndpoint(same, true, "marketplace");
         expectEndpoint(differs, false, "marketplace");
 
@@ -128,7 +129,8 @@ class McpSettingsTests extends AbstractGatewayTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.applied").value(1))
                 .andReturn();
-        expectEndpoint(same, false, "global");
+        // Cleared, it resolves from the global default again: the same value, but no longer its own.
+        expectEndpoint(same, true, "global");
         assertThat(cleared.getResponse().getContentAsString()).contains("correlationId");
 
         // A non-administrator's change is refused and changes nothing.
@@ -150,8 +152,8 @@ class McpSettingsTests extends AbstractGatewayTest {
         assertThat(entries(differs).get(0)[0]).isEqualTo(McpSettingsService.EVENT_ENDPOINT_DISABLED);
         List<String[]> global = entries("-");
         assertThat(global).anySatisfy(entry -> {
-            assertThat(entry[0]).isEqualTo(McpSettingsService.EVENT_ENDPOINT_DISABLED);
-            assertThat(entry[1]).contains("setting=endpoint scope=global", "reason=opt-in");
+            assertThat(entry[0]).isEqualTo(McpSettingsService.EVENT_ENDPOINT_ENABLED);
+            assertThat(entry[1]).contains("setting=endpoint scope=global", "reason=opt everything in");
         });
 
         // Unknown marketplaces and empty requests are refused.
@@ -219,15 +221,19 @@ class McpSettingsTests extends AbstractGatewayTest {
     @SVCs({"SVC_GW_FACADE_0046"})
     void a_non_administrator_cannot_apply_a_bulk_change() throws Exception {
         String name = register("mcp-bulk-mallory");
-        bulk(mallory, body(List.of(name), "set-endpoint", "\"value\": false")).andExpect(status().isForbidden());
-        expectEndpoint(name, true, "default");
+        bulk(mallory, body(List.of(name), "set-endpoint", "\"value\": true")).andExpect(status().isForbidden());
+        expectEndpoint(name, false, "default");
         assertThat(entries(name)).isEmpty();
     }
 
     @Test
     void a_marketplace_whose_own_endpoint_is_off_offers_no_endpoint_address() throws Exception {
         String name = register("mcpurl");
+        // Off by default, so no address until the marketplace is opted in.
         mockMvc.perform(get("/api/v1/marketplaces/{name}/mcp", name).with(root))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endpointUrl").value(Matchers.nullValue()));
+        putMarketplace(name, "{\"endpoint\": true}", root)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.endpointUrl").value(Matchers.endsWith("/mcp/" + name)));
 

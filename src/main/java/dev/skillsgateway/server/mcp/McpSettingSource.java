@@ -13,7 +13,10 @@ public enum McpSettingSource {
     /** The global default, there being no override. */
     GLOBAL,
 
-    /** No setting at all: the built-in default, which is on. */
+    /**
+     * No setting at all: the built-in default, which is off, so turning MCP on serves nothing until an
+     * administrator opts marketplaces in.
+     */
     DEFAULT;
 
     /** Wire form: the lower-case name, as {@code ChainSource} does. */

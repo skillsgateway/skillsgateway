@@ -374,7 +374,7 @@ test("admin_turns_on_automatic_approval_with_an_exemption_and_revokes_it", async
  *
  * @SVCs SVC_GW_FACADE_0048
  */
-test("an_admin_takes_a_marketplace_out_of_the_global_mcp_endpoint_and_returns_it_to_the_default", async ({
+test("an_admin_puts_a_marketplace_in_the_global_mcp_endpoint_and_returns_it_to_the_default", async ({
   page,
 }) => {
   await login(page, "alice");
@@ -395,9 +395,13 @@ test("an_admin_takes_a_marketplace_out_of_the_global_mcp_endpoint_and_returns_it
   const global = page.getByRole("group", {
     name: "Included in the global endpoint",
   });
-  await global.getByRole("button", { name: "Off", exact: true }).click();
+  // Off by the built-in default until an administrator opts it in.
   await expect(
     global.getByRole("button", { name: "Off", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await global.getByRole("button", { name: "On", exact: true }).click();
+  await expect(
+    global.getByRole("button", { name: "On", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
     page.getByRole("button", {

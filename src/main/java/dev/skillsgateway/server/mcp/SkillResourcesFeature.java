@@ -13,7 +13,8 @@ import reactor.core.publisher.Mono;
 /**
  * Skill files as resources (GW_FACADE_0037): {@code resources/read} serves them, and the listings are
  * empty pages because skills are enumerated by {@code skills/list}, not as plain resources. Advertises
- * the {@code resources} capability the extension requires.
+ * the {@code resources} capability the extension requires. Replaced with the SDK's own Skills support
+ * when it ships (#1068).
  */
 @Requirements({"GW_FACADE_0037"})
 class SkillResourcesFeature implements McpFeature {

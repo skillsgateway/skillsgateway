@@ -1,5 +1,5 @@
 -- Per-marketplace and global-default MCP settings (GW_FACADE_0039). A row with a NULL marketplace_id
--- is the global default; no row means the built-in default (on). Additive: creates no rows.
+-- is the global default; no row means the built-in default (off). Additive: creates no rows.
 CREATE TYPE mcp_setting AS ENUM ('endpoint', 'global');
 
 CREATE TABLE mcp_settings (

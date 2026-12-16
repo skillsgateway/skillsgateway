@@ -27,6 +27,7 @@ import org.eclipse.jgit.lib.PersonIdent;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
 import org.springframework.test.web.servlet.MockMvc;
@@ -112,6 +113,24 @@ abstract class AbstractGatewayTest {
      * <p>The cost is that no suite reached through this base can fail for a missing token, so none
      * of them proves the token is required. {@code CsrfEnforcementTests} does that on its own.
      */
+    @Autowired
+    private JdbcClient settingsJdbc;
+
+    /**
+     * MCP serves nothing until a marketplace is opted in (GW_FACADE_0039), but the suites that serve
+     * skills are about serving, not opting in, so every test starts with both global defaults on. A
+     * direct insert, so the ledger sees nothing; an existing default is left as it is.
+     * {@code McpSettingsTests} removes them to test the built-in default itself.
+     */
+    @BeforeEach
+    void mcpGlobalDefaultsOn() {
+        settingsJdbc
+                .sql("INSERT INTO mcp_settings (marketplace_id, setting, enabled, updated_by)"
+                        + " VALUES (NULL, 'endpoint', true, 'test'), (NULL, 'global', true, 'test')"
+                        + " ON CONFLICT (marketplace_id, setting) DO NOTHING")
+                .update();
+    }
+
     @BeforeEach
     void setUpMockMvc() {
         this.mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)

@@ -37,6 +37,7 @@ import io.github.reqstool.annotations.SVCs;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -112,7 +113,11 @@ class EstateReconciliationTests extends AbstractGatewayTest {
     @Autowired
     private JdbcClient jdbc;
 
-    /** The global MCP defaults are shared by every test in the context; none may leave one behind. */
+    /**
+     * The global MCP defaults are shared by every test in the context: these tests reconcile from none,
+     * including the ones the shared base turns on, and leave none behind.
+     */
+    @BeforeEach
     @AfterEach
     void noGlobalMcpDefaults() {
         jdbc.sql("DELETE FROM mcp_settings WHERE marketplace_id IS NULL").update();

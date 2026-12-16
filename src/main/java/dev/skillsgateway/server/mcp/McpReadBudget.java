@@ -33,8 +33,21 @@ final class McpReadBudget {
     private final int capacity;
     private final int share;
     private final Duration wait;
-    /** One per credential that has read; credentials are few next to the reads they make. */
-    private final ConcurrentHashMap<String, Semaphore> shares = new ConcurrentHashMap<>();
+    /**
+     * One per identity with a read waiting or in flight, removed when its last read is done, so the map
+     * holds only identities reading now.
+     */
+    private final ConcurrentHashMap<String, Share> shares = new ConcurrentHashMap<>();
+
+    /** An identity's share, and how many of its reads are waiting for it or holding it. */
+    private static final class Share {
+        final Semaphore permits;
+        int reads;
+
+        Share(int permits) {
+            this.permits = new Semaphore(permits);
+        }
+    }
 
     McpReadBudget() {
         this(HEAP_BYTES, WAIT);
@@ -57,19 +70,36 @@ final class McpReadBudget {
     Lease acquire(String principal, long size) {
         int weight = (int) Math.min(capacity, Math.max(1, Math.ceilDiv(size * HEAP_PER_BYTE, UNIT)));
         int own = Math.min(share, weight);
-        Semaphore mine = shares.computeIfAbsent(principal, key -> new Semaphore(share));
+        Share mine = shares.compute(principal, (key, current) -> {
+            Share entry = current == null ? new Share(share) : current;
+            entry.reads++;
+            return entry;
+        });
         long deadline = System.nanoTime() + wait.toNanos();
-        if (!tryAcquire(mine, own, wait.toNanos())) {
+        if (!tryAcquire(mine.permits, own, wait.toNanos())) {
+            done(principal);
             throw busy();
         }
         if (!tryAcquire(permits, weight, Math.max(0, deadline - System.nanoTime()))) {
-            mine.release(own);
+            mine.permits.release(own);
+            done(principal);
             throw busy();
         }
         return () -> {
             permits.release(weight);
-            mine.release(own);
+            mine.permits.release(own);
+            done(principal);
         };
+    }
+
+    /** One read of {@code principal} is over; its share goes once none is left, its permits all returned. */
+    private void done(String principal) {
+        shares.computeIfPresent(principal, (key, entry) -> --entry.reads == 0 ? null : entry);
+    }
+
+    /** How many identities have a read waiting or in flight. */
+    int identities() {
+        return shares.size();
     }
 
     /** Whether the permits were acquired; an interrupted wait acquires none and keeps the interrupt. */
