@@ -201,6 +201,7 @@ approved are withheld*).
 | `name-mismatch` | The frontmatter `name` differs from the directory or breaks the Agent Skills naming rule. |
 | `invalid-frontmatter` | No `name`, or no `description`, or a frontmatter with no JSON form: YAML anchors that make a value contain itself, or nesting deeper than 64 levels. |
 | `uri-collision` | Its URI would equal another served skill's, or be a directory of one, for example a plain skill `foo` beside plugin `foo`'s skills. |
+| `invalid-path` | A file whose name no skill URI can carry: a space, `%`, `?`, `#`, a backslash, or a character outside printable ASCII. URIs are never encoded, so such a file could be listed but never read. |
 
 A marketplace whose index cannot be built at all, for example because an object
 its served commit names cannot be read, or a `plugin.json` cannot be parsed,

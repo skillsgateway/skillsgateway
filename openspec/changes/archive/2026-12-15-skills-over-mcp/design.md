@@ -464,3 +464,12 @@ None. ADR 0026 decided issue #1061's five open questions.
   resolution* says so. The test base turns the global defaults on before each
   test, so the serving suites read as before; `McpSettingsTests` and
   `EstateReconciliationTests` remove them to test the built-in default itself.
+- **Bounds from CodeRabbit's review of the serving surface** (review-only PR
+  #1072): a frontmatter that writes out to more than 10,000 values, through
+  repeated YAML aliases, has no JSON form and is withheld as
+  `invalid-frontmatter`; a skill holding a file whose name no skill URI can
+  carry is withheld with a new reason, `invalid-path`, instead of being listed
+  with a file no read can verify; `locate` tries only prefixes as deep as the
+  deepest skill path; each settings change commits with its ledger entry under
+  a row lock; and the `401` challenge routes on the decoded path, as the front
+  servlet does.

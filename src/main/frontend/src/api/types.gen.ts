@@ -3570,10 +3570,10 @@ export interface components {
         /** @description A skill withheld from MCP */
         McpWithheldSkill: {
             /**
-             * @description Why it is withheld: over the extension's 512-file or 16 MiB limit, a frontmatter without a name and a description or that cannot be written as JSON, a name that differs from the directory or breaks the naming rules, or a URI equal to, or a directory of, another served skill's
+             * @description Why it is withheld: over the extension's 512-file or 16 MiB limit, a frontmatter without a name and a description or that cannot be written as JSON, a name that differs from the directory or breaks the naming rules, or a URI equal to, or a directory of, another served skill's, or a file whose name no skill URI can carry
              * @enum {string}
              */
-            reason?: "too-many-files" | "too-large" | "name-mismatch" | "invalid-frontmatter" | "uri-collision";
+            reason?: "too-many-files" | "too-large" | "name-mismatch" | "invalid-frontmatter" | "uri-collision" | "invalid-path";
             /** @description The skill's directory name */
             skill?: string;
         };

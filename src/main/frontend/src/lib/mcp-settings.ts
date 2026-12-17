@@ -148,6 +148,7 @@ const WITHHELD_REASON: Record<NonNullable<McpWithheldSkill["reason"]>, string> =
   "name-mismatch": "name differs from its directory or breaks the naming rules",
   "invalid-frontmatter": "frontmatter without a name and a description, or that cannot be written as JSON",
   "uri-collision": "its address collides with another skill's",
+  "invalid-path": "a file name a skill address cannot carry (a space, %, or a non-ASCII character)",
 };
 
 export function withheldReasonText(reason: McpWithheldSkill["reason"]): string {
