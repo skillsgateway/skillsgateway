@@ -2,8 +2,9 @@
 
 Implements issue #1061 under ADR 0026, in one PR.
 
-**Commit under test:** `80a4e7c0`, the last commit that changes code. Before it:
-`12ab0fc4` acts on an external review (built-in default off, the read budget's
+**Commit under test:** `07349664`, the last commit that changes code. It acts
+on CodeRabbit's review of the serving surface (see "CodeRabbit review"). Before
+it, `80a4e7c0` and `12ab0fc4` act on an external review (built-in default off, the read budget's
 share map, docs, ADR 0026's acceptance note; see "External review"), and
 `ef5306bb` merges `main` (Renovate dependency updates; the lockfile is main's
 with the conformance suite added back). Those follow the second full review's
@@ -15,10 +16,10 @@ Later commits change only this file.
 
 | Gate | Result |
 | --- | --- |
-| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1475, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 372 tests pass. Jar `skills-gateway-server-0.11.0-80-SNAPSHOT.jar` packaged |
+| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1480, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 372 tests pass. Jar `skills-gateway-server-0.11.0-82-SNAPSHOT.jar` packaged |
 | `pnpm test:stories` | 32 files, 170 tests pass |
 | `pnpm test:visual` | 32 files, 170 tests pass. No baseline changed |
-| `pnpm e2e` | 35 passed (2.6m), including `an_admin_puts_a_marketplace_in_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
+| `pnpm e2e` | 35 passed (2.5m), including `an_admin_puts_a_marketplace_in_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
 | `reqstool status local -p docs/reqstool` (reqstool 1.0.1, after the runs above) | `435/435 complete · 0 incomplete · PASS`; exit 0 |
 | `openspec validate --all --strict` | 30 passed, 0 failed |
 | `mkdocs build --strict` | exit 0 |
@@ -173,6 +174,35 @@ cannot be written with the local container runtime (Podman): every new
 baseline fails with "Couldn't write file to fs", including one recreated for an
 unchanged story, and CI refuses to write baselines by design. The server's
 default is off; the stories' fixtures are illustrations, not a contract.
+
+## CodeRabbit review
+
+CodeRabbit skips a pull request of more than 100 files, so the serving
+surface, the settings and the tests were opened as review-only PRs #1072,
+#1073 and #1074, which are closed unmerged after review. Twelve comments on
+#1072 (the serving surface): eight fixed in `07349664`, four declined. Every
+thread was answered on #1072.
+
+**RED was not observed for these tests.** They were written with their fixes;
+the gate run above is the evidence that they pass.
+
+| Finding | Change | Test |
+| --- | --- | --- |
+| Repeated YAML aliases expand a small frontmatter into millions of values | Conversion counts every value it writes and refuses past 10,000; such a skill is withheld as `invalid-frontmatter` | `McpFrontmatterJsonTests.a_value_repeated_into_more_than_the_budget_has_no_json_form`; `McpSkillIndexBuildTests.a_frontmatter_whose_aliases_expand_past_the_budget_is_withheld` |
+| A URI of many segments costs a lookup per prefix | `locate` tries only prefixes as deep as the deepest skill path | `McpSkillIndexBuildTests.a_uri_of_many_segments_is_located_as_cheaply_as_a_short_one` |
+| A file whose name no URI can carry was listed but unreadable | The skill is withheld with a new reason, `invalid-path`, decided by the URI parser's own rule | `McpSkillIndexBuildTests.a_skill_with_a_file_no_uri_can_name_is_withheld_and_the_rest_are_served` |
+| A concurrent value change could be recorded as a reason update | The decision reads its row `FOR UPDATE` | — (covered by the existing `McpSettingsTests`) |
+| A settings change and its ledger entry could commit apart | `set`, `setValue` and `clear` are `@Transactional` | — (covered by the existing `McpSettingsTests`) |
+| The 401 challenge routed on the encoded path | It routes on the decoded path, as the front servlet does | `McpAuthenticationTests.a_percent_encoded_marketplace_path_is_challenged_with_that_marketplaces_metadata` |
+| The conformance test's wait could hang | Output goes to the report file; a run still alive is destroyed | the test itself |
+| The migration test could leave `search_path` changed | `RESET search_path` in a `finally` | the test itself |
+
+Declined: the read budget's lease is released before the response is
+serialized, which is the recorded known limit below (moving the ledger write
+back inside the lease would hold budget during a slow ledger); and three
+requests to put `@SVCs` on unit tests of internals (`McpFrontServletTests`,
+`McpReadBudgetTests`, `McpIndexTests`), which the repository reserves for
+tests that verify a verification case end to end.
 
 
 ## Section 3 — trust boundary evidence
