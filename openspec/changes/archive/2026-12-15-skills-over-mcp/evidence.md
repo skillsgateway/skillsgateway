@@ -2,9 +2,11 @@
 
 Implements issue #1061 under ADR 0026, in one PR.
 
-**Commit under test:** `e9aff8e9`, the last commit that changes code. It and
-`07349664` act on CodeRabbit's reviews of the review-only PRs (see "CodeRabbit
-review"). Before them, `80a4e7c0` and `12ab0fc4` act on an external review (built-in default off, the read budget's
+**Commit under test:** `94062e0c`, the last commit that changes code or
+baselines. It, `71bcce70`, `e9aff8e9` and `07349664` act on CodeRabbit's
+reviews of the review-only PRs (see "CodeRabbit review"), and `f7377861` merges
+`main` again (Renovate's vite update; the lockfile is main's with the
+conformance suite added back). Before them, `80a4e7c0` and `12ab0fc4` act on an external review (built-in default off, the read budget's
 share map, docs, ADR 0026's acceptance note; see "External review"), and
 `ef5306bb` merges `main` (Renovate dependency updates; the lockfile is main's
 with the conformance suite added back). Those follow the second full review's
@@ -16,15 +18,15 @@ Later commits change only this file.
 
 | Gate | Result |
 | --- | --- |
-| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1483, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 372 tests pass. Jar `skills-gateway-server-0.11.0-84-SNAPSHOT.jar` packaged |
+| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1483, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 376 tests pass. Jar `skills-gateway-server-0.11.0-89-SNAPSHOT.jar` packaged |
 | `pnpm test:stories` | 32 files, 170 tests pass |
-| `pnpm test:visual` | 32 files, 170 tests pass. No baseline changed |
+| `pnpm test:visual` | 32 files, 170 tests pass against the baselines committed in `94062e0c`. The first run lost its browser connection to the container mid-run (`VITEST_BROWSER_CONNECTION_CLOSED` in `tokens.stories.tsx`, no story mismatched); the rerun passed whole |
 | `pnpm e2e` | 35 passed (2.8m), including `an_admin_puts_a_marketplace_in_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
 | `reqstool status local -p docs/reqstool` (reqstool 1.0.1, after the runs above) | `435/435 complete · 0 incomplete · PASS`; exit 0 |
 | `openspec validate --all --strict` | 30 passed, 0 failed |
 | `mkdocs build --strict` | exit 0 |
 
-Every gate passed on its first run in this pass. The containers ran on Podman.
+Every other gate passed on its first run in this pass. The containers ran on Podman.
 
 **The first `clean verify` failed one existing test.**
 `HostedRemovalMigrationTests.a_fresh_database_and_an_upgraded_one_have_the_same_schema`,
@@ -168,12 +170,16 @@ ADR 0026), on 2026-12-16, found nothing blocking. Acted on in `12ab0fc4` and
 | Pre-release protocol dependencies | #1068 tracks replacing `SkillsFeature` and `SkillResourcesFeature`; both link it |
 | The client allowlist blocks other servers | The warning now precedes the example |
 
-**Two portal stories still show the built-in default as on.** The Defaults and
-Nothing Withheld stories keep their previous data, because new visual baselines
-cannot be written with the local container runtime (Podman): every new
-baseline fails with "Couldn't write file to fs", including one recreated for an
-unchanged story, and CI refuses to write baselines by design. The server's
-default is off; the stories' fixtures are illustrations, not a contract.
+**The portal stories now show the built-in default as off.** Writing any new
+or changed baseline used to fail with "Couldn't write file to fs", locally and
+in CI's failure artifact. The cause was Vitest, not the container runtime:
+it takes a browser server driven by a remote browser for one exposed to the
+network and turns file writes off (`Cannot modify file … File writing is
+disabled because the server is exposed to the internet`). `94062e0c` allows
+writes, not exec, on the visual project's pinned local port, which the
+container reaches only through Playwright's tunnel. The Defaults and Nothing
+Withheld stories were then corrected and their baselines regenerated in the
+pinned container; CI's Storybook job passes against them.
 
 ## CodeRabbit review
 
@@ -229,6 +235,34 @@ The loads caveat changes the operation's description, so `openapi.json` and
 `types.gen.ts` were regenerated from the served document. The portal renders
 the caveats the API sends, and the stories' fixtures are unchanged, so no
 visual baseline moved.
+
+### #1074, the portal, docs and requirements
+
+Twenty findings: seventeen inline, two in the review body, one nitpick. Acted
+on in `71bcce70` (code, docs, requirements) and `94062e0c` (baselines), with
+the owner's decisions of 2026-12-17: name readers of a skill's root directory;
+read the token at a prompt in the MCP command; decline binding a bulk change to
+marketplace ids; fix the two stale stories. Each behaviour test was run against
+the code before its fix and observed failing:
+
+| Finding | Change | Test, and the failure before the fix |
+| --- | --- | --- |
+| A skill-root directory listing delivers `SKILL.md`'s description, but its reader was not named on revocation | The revocation report and the trim count it as a delivery; other directory reads stay unnamed. GW_VETTING_0016 and its verification case revised; the `V4` index covers it | `RevetEnforceTests.aViolationNamesTheIdentitiesThatReadTheSnapshotOverMcp` (`could not find the following elements`); `LedgerTrimTests.each_identitys_latest_mcp_delivery_of_each_commit_survives_and_still_names_it_on_revocation` (`Expecting value to be true but was false`) |
+| The MCP command asked the user to paste a token into the shell | It reads the token at a prompt that does not echo it, as the git step does | `marketplace-detail.test.tsx` asserts the composed command; baselines regenerated |
+| A failed MCP lookup hid MCP as if the deployment had none | The wizard says so, with Try again | `a_failed_mcp_lookup_is_shown_with_a_retry_and_not_hidden_as_no_endpoint` (failed: no `wizard-mcp-error`) |
+| A changed selection left the review open, so Apply could send an empty request | Changing the selection closes the review | `changing_the_selection_closes_the_review_so_nothing_unreviewed_can_be_applied` (failed) |
+| On and Off stayed pressable during a save | `SegmentedGroup` takes `disabled` | `a_default_being_saved_leaves_no_on_or_off_pressable` (failed) |
+| A row's clear replaced Apply's callbacks | Its own observer, and a per-call promise | `clearing_a_row_while_a_bulk_change_is_in_flight_keeps_the_bulk_result` (failed) |
+| The conformance proxy sent the token over plain HTTP to an HTTPS endpoint; a server without the Skills extension could pass | `https.request` for HTTPS; the run requires `server/discover` to declare `io.modelcontextprotocol/skills` | `McpConformanceTests`: 32/32, 4/4, 7/7 after the check |
+| Requirements | GW_RETENTION_0010 names MCP reads in the trimmable set; GW_AUDIT_0011 records a listing once per marketplace with no skill or file; SVC_GW_FACADE_0043 turns both settings on | Text only; the tests already asserted this behaviour |
+| Docs | The claude.ai connector exception, MCP loads trimmed, settings examples under the off default, lowercase bulk statuses, MCP in the fetchers description, the configuration default, revocation versus a client's cache | Docs |
+
+Declined: binding a bulk change to marketplace ids (recorded in the design as a
+known limit: a marketplace replaced under the same name between review and
+Apply gets the setting and serves nothing until its own snapshot is approved);
+splitting GW_FACADE_0037, 0039, 0042 and GW_AUTH_0092 into child requirements
+(their verification cases already trace each behaviour); and the review-only
+PR's description check.
 
 
 ## Section 3 — trust boundary evidence
