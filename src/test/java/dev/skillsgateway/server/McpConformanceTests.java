@@ -46,12 +46,23 @@ class McpConformanceTests extends AbstractGatewayTest {
                         "http://127.0.0.1:" + port + "/mcp/" + name,
                         REPORT.toAbsolutePath().toString()))
                 .directory(FRONTEND.toFile())
-                .redirectErrorStream(true);
+                .redirectErrorStream(true)
+                // Straight to the file, so the timed wait starts at once rather than after the output ends.
+                .redirectOutput(REPORT.resolve("output.txt").toFile());
         builder.environment().put("SGW_MCP_TOKEN", newPat());
         Process process = builder.start();
-        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        assertThat(process.waitFor(5, TimeUnit.MINUTES)).isTrue();
-        Files.writeString(REPORT.resolve("output.txt"), output);
+        boolean finished;
+        try {
+            finished = process.waitFor(5, TimeUnit.MINUTES);
+        } finally {
+            if (process.isAlive()) {
+                process.destroyForcibly().waitFor();
+            }
+        }
+        String output = Files.readString(REPORT.resolve("output.txt"), StandardCharsets.UTF_8);
+        assertThat(finished)
+                .as("the suite finished within five minutes:%n%s", output)
+                .isTrue();
 
         assertThat(process.exitValue())
                 .as("every Skills extension scenario passes; the report is in %s:%n%s", REPORT, output)

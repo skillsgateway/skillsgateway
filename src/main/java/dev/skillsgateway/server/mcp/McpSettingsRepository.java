@@ -56,10 +56,13 @@ public class McpSettingsRepository {
                 .list();
     }
 
-    /** One scope's row for one setting; a null marketplace id is the global default. */
-    Optional<McpSettingRow> find(Long marketplaceId, McpSetting setting) {
+    /**
+     * One scope's row for one setting (a null marketplace id is the global default), locked until the surrounding transaction ends, so a change
+     * decided from it cannot interleave with another change to the same row.
+     */
+    Optional<McpSettingRow> findForUpdate(Long marketplaceId, McpSetting setting) {
         return jdbc.sql("SELECT * FROM mcp_settings WHERE marketplace_id IS NOT DISTINCT FROM :marketplaceId"
-                        + " AND setting = :setting::mcp_setting")
+                        + " AND setting = :setting::mcp_setting FOR UPDATE")
                 .param("marketplaceId", marketplaceId, Types.BIGINT)
                 .param("setting", setting.wire())
                 .query(McpSettingsRepository::map)

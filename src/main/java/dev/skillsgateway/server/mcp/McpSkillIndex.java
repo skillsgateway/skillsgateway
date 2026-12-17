@@ -58,10 +58,16 @@ public final class McpSkillIndex {
 
     private final Map<String, Skill> skills;
     private final List<McpWithheldSkill> withheld;
+    /** The most segments any skill's path has: no longer prefix of a URI can name a skill. */
+    private final int deepest;
 
     private McpSkillIndex(Map<String, Skill> skills, List<McpWithheldSkill> withheld) {
         this.skills = Collections.unmodifiableMap(skills);
         this.withheld = List.copyOf(withheld);
+        this.deepest = skills.keySet().stream()
+                .mapToInt(path -> path.split("/", -1).length)
+                .max()
+                .orElse(0);
     }
 
     /** Every served skill, ordered by path. */
@@ -75,10 +81,11 @@ public final class McpSkillIndex {
 
     /**
      * The skill whose path the segments start with, and the rest as a relative path. Skill paths are
-     * kept prefix-free when the index is built, so at most one skill matches.
+     * kept prefix-free when the index is built, so at most one skill matches. Only prefixes as deep as
+     * the deepest skill path are tried, so a URI of many segments costs no more than a short one.
      */
     public Optional<Located> locate(List<String> segments) {
-        for (int length = segments.size(); length >= 1; length--) {
+        for (int length = Math.min(segments.size(), deepest); length >= 1; length--) {
             Skill skill = skills.get(String.join("/", segments.subList(0, length)));
             if (skill != null) {
                 return Optional.of(new Located(skill, String.join("/", segments.subList(length, segments.size()))));

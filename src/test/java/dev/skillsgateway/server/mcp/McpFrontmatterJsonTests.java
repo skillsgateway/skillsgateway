@@ -69,6 +69,32 @@ class McpFrontmatterJsonTests {
     }
 
     @Test
+    void a_value_repeated_into_more_than_the_budget_has_no_json_form() {
+        // An acyclic, shallow alias chain where each level repeats the one below twice: 2^20 values.
+        Object level = "x";
+        for (int i = 0; i < 20; i++) {
+            level = List.of(level, level);
+        }
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("name", "x");
+        fields.put("laughs", level);
+
+        long started = System.nanoTime();
+        assertThat(McpFrontmatterJson.of(fields)).isEmpty();
+        assertThat(System.nanoTime() - started)
+                .as("refused as soon as the budget is spent, not after writing it all out")
+                .isLessThan(1_000_000_000L);
+
+        Object small = "x";
+        for (int i = 0; i < 10; i++) {
+            small = List.of(small, small);
+        }
+        assertThat(McpFrontmatterJson.of(Map.of("within", small)))
+                .as("2^10 values fit")
+                .isPresent();
+    }
+
+    @Test
     void nesting_deeper_than_the_limit_has_no_json_form() {
         Object deepest = "bottom";
         for (int depth = 0; depth < McpFrontmatterJson.MAX_DEPTH; depth++) {

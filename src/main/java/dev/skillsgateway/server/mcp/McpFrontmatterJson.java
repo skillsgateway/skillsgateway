@@ -1,12 +1,14 @@
 package dev.skillsgateway.server.mcp;
 
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -16,55 +18,69 @@ import java.util.Set;
  * writes them: a timestamp as ISO-8601, binary as base64, a set as a list.
  *
  * <p>YAML anchors can make a list or a map contain itself, which the safe loader returns as a cyclic
- * graph. JSON has no way to write that, so such a frontmatter, or one nested deeper than
- * {@link #MAX_DEPTH}, has no JSON form at all.
+ * graph, or repeat one value under many aliases, so a few hundred bytes of frontmatter can stand for
+ * millions of values once written out. JSON writes every repetition in full, so a frontmatter that is
+ * cyclic, nested deeper than {@link #MAX_DEPTH} or that writes out to more than {@link #MAX_VALUES}
+ * values has no JSON form to serve.
  */
 final class McpFrontmatterJson {
 
     /** Deeper than any real frontmatter and than the YAML loader's own nesting limit. */
     static final int MAX_DEPTH = 64;
 
+    /** Values written out, repetitions included: far more than any real frontmatter holds. */
+    static final int MAX_VALUES = 10_000;
+
     private McpFrontmatterJson() {}
 
-    /** The JSON form of {@code fields}, or empty when it is cyclic or nested deeper than {@link #MAX_DEPTH}. */
+    /** The JSON form of {@code fields}, or empty when it has none (see the class description). */
     static Optional<Map<String, Object>> of(Map<String, Object> fields) {
         try {
-            Set<Object> path = Collections.newSetFromMap(new IdentityHashMap<>());
-            return Optional.of(map(fields, path, 0));
+            return Optional.of(new Walk().map(fields, 0));
         } catch (Unwritable e) {
             return Optional.empty();
         }
     }
 
-    private static Map<String, Object> map(Map<?, ?> map, Set<Object> path, int depth) {
-        enter(map, path, depth);
-        Map<String, Object> converted = new LinkedHashMap<>();
-        map.forEach((key, item) -> converted.put(String.valueOf(key), value(item, path, depth + 1)));
-        path.remove(map);
-        return Collections.unmodifiableMap(converted);
-    }
+    /** One conversion: the containers on the current path, and how many values it has written. */
+    private static final class Walk {
 
-    private static Object value(Object value, Set<Object> path, int depth) {
-        return switch (value) {
-            case null -> null;
-            case Map<?, ?> map -> map(map, path, depth);
-            case Collection<?> items -> {
-                enter(items, path, depth);
-                var converted =
-                        items.stream().map(item -> value(item, path, depth + 1)).toList();
-                path.remove(items);
-                yield converted;
+        private final Set<Object> path = Collections.newSetFromMap(new IdentityHashMap<>());
+        private int values;
+
+        private Map<String, Object> map(Map<?, ?> map, int depth) {
+            enter(map, depth);
+            Map<String, Object> converted = new LinkedHashMap<>();
+            map.forEach((key, item) -> converted.put(String.valueOf(key), value(item, depth + 1)));
+            path.remove(map);
+            return Collections.unmodifiableMap(converted);
+        }
+
+        private Object value(Object value, int depth) {
+            if (++values > MAX_VALUES) {
+                throw new Unwritable();
             }
-            case Date date -> date.toInstant().atOffset(ZoneOffset.UTC).toString();
-            case byte[] binary -> Base64.getEncoder().encodeToString(binary);
-            default -> value;
-        };
-    }
+            return switch (value) {
+                case null -> null;
+                case Map<?, ?> map -> map(map, depth);
+                case Collection<?> items -> {
+                    enter(items, depth);
+                    List<Object> converted = new ArrayList<>(items.size());
+                    items.forEach(item -> converted.add(value(item, depth + 1)));
+                    path.remove(items);
+                    yield Collections.unmodifiableList(converted);
+                }
+                case Date date -> date.toInstant().atOffset(ZoneOffset.UTC).toString();
+                case byte[] binary -> Base64.getEncoder().encodeToString(binary);
+                default -> value;
+            };
+        }
 
-    /** Marks a container as being written, refusing one already on the path or one too deep. */
-    private static void enter(Object container, Set<Object> path, int depth) {
-        if (depth > MAX_DEPTH || !path.add(container)) {
-            throw new Unwritable();
+        /** Marks a container as being written, refusing one already on the path or one too deep. */
+        private void enter(Object container, int depth) {
+            if (depth > MAX_DEPTH || !path.add(container)) {
+                throw new Unwritable();
+            }
         }
     }
 

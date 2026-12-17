@@ -120,4 +120,19 @@ class McpAuthenticationTests extends AbstractGatewayTest {
                     .isFalse();
         }
     }
+
+    @Test
+    @SVCs({"SVC_GW_AUTH_0116"})
+    void a_percent_encoded_marketplace_path_is_challenged_with_that_marketplaces_metadata() throws Exception {
+        String name = served("mcpenc");
+        // The front servlet routes on the decoded path, so the challenge must name the same resource.
+        String encoded = String.format("%%%02x", (int) name.charAt(0)) + name.substring(1);
+
+        McpTestClient.Answer challenged = mcp.list("/mcp/" + encoded, null, null);
+
+        assertThat(challenged.status()).isEqualTo(401);
+        assertThat(challenged.header("WWW-Authenticate"))
+                .isEqualTo("Bearer resource_metadata=\"" + mcp.base() + "/.well-known/oauth-protected-resource/mcp/"
+                        + name + "\"");
+    }
 }

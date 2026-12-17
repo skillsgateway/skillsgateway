@@ -1,6 +1,7 @@
 package dev.skillsgateway.server.mcp;
 
 import static dev.skillsgateway.server.mcp.McpWithheldSkill.INVALID_FRONTMATTER;
+import static dev.skillsgateway.server.mcp.McpWithheldSkill.INVALID_PATH;
 import static dev.skillsgateway.server.mcp.McpWithheldSkill.NAME_MISMATCH;
 import static dev.skillsgateway.server.mcp.McpWithheldSkill.TOO_LARGE;
 import static dev.skillsgateway.server.mcp.McpWithheldSkill.TOO_MANY_FILES;
@@ -65,6 +66,13 @@ final class McpSkillPolicy {
             total += reader.getObjectSize(file.id(), Constants.OBJ_BLOB);
             if (total > MAX_BYTES) {
                 return new Withheld(TOO_LARGE);
+            }
+        }
+        // A file no URI can name would be listed with a digest that no read can ever verify.
+        int prefix = skill.directory().length() + 1;
+        for (String path : files.keySet()) {
+            if (!McpUris.isServable(path.substring(prefix))) {
+                return new Withheld(INVALID_PATH);
             }
         }
         byte[] skillMd =

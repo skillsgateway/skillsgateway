@@ -77,10 +77,8 @@ public class McpSecurityConfiguration {
      */
     @Requirements({"GW_AUTH_0093"})
     private static void challenge(HttpServletRequest request, jakarta.servlet.http.HttpServletResponse response) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
-        McpRoute route = path.equals(McpRoute.PATH)
-                ? McpRoute.GLOBAL
-                : McpRoute.of(path.substring(McpRoute.PATH.length())).orElse(McpRoute.GLOBAL);
+        // The decoded path the front servlet routes on, so an encoded name names the same marketplace.
+        McpRoute route = McpRoute.of(request.getPathInfo()).orElse(McpRoute.GLOBAL);
         String metadata =
                 ServletUriComponentsBuilder.fromContextPath(request).build().toUriString()
                         + METADATA_PREFIX

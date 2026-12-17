@@ -13,13 +13,15 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The MCP endpoint and global settings (GW_FACADE_0039), resolved the way the vetting chain's are:
  * the marketplace's own override, else the global default, else the built-in default of off, with the
  * deciding source travelling with the value. Every change goes through here, so the API, the bulk
- * edit and the declarative estate share one validation and one ledger shape.
+ * edit and the declarative estate share one validation and one ledger shape, and a change commits
+ * with its ledger entry or not at all.
  */
 @Service
 @Requirements({"GW_FACADE_0039"})
@@ -107,6 +109,7 @@ public class McpSettingsService {
      * one. Any other change is written and recorded. Answers whether anything was written.
      */
     @Requirements({"GW_FACADE_0039"})
+    @Transactional
     public boolean set(
             McpSetting setting,
             boolean enabled,
@@ -123,6 +126,7 @@ public class McpSettingsService {
      * however the note of the act differs from the notes the marketplaces hold.
      */
     @Requirements({"GW_FACADE_0039", "GW_FACADE_0040"})
+    @Transactional
     public boolean setValue(
             McpSetting setting,
             boolean enabled,
@@ -143,7 +147,9 @@ public class McpSettingsService {
             boolean reasonAlone) {
         LedgerScope scope = scopeOf(marketplaceName);
         String newReason = blankToNull(reason);
-        McpSettingRow existing = repository.find(scope.marketplaceId(), setting).orElse(null);
+        // Locked: the decision below and the write it leads to see the same row.
+        McpSettingRow existing =
+                repository.findForUpdate(scope.marketplaceId(), setting).orElse(null);
         if (existing != null && existing.enabled() == enabled) {
             if (!reasonAlone || newReason == null || newReason.equals(existing.reason())) {
                 return false;
@@ -162,6 +168,7 @@ public class McpSettingsService {
      * there was one; a scope with none writes nothing and is not audited.
      */
     @Requirements({"GW_FACADE_0039"})
+    @Transactional
     public boolean clear(
             McpSetting setting, String marketplaceName, String reason, String principal, String correlationId) {
         LedgerScope scope = scopeOf(marketplaceName);

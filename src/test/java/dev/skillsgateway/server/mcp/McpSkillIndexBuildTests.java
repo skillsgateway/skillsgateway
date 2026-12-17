@@ -152,6 +152,89 @@ class McpSkillIndexBuildTests {
     }
 
     @Test
+    void a_frontmatter_whose_aliases_expand_past_the_budget_is_withheld() throws Exception {
+        // Twenty levels, each repeating the one below twice: forty aliases, within the loader's fifty,
+        // and about a million values once written out.
+        StringBuilder frontmatter = new StringBuilder("---\nname: laughs\ndescription: Expands.\nl0: &a0 [x]\n");
+        for (int i = 1; i <= 20; i++) {
+            frontmatter
+                    .append("l")
+                    .append(i)
+                    .append(": &a")
+                    .append(i)
+                    .append(" [*a")
+                    .append(i - 1)
+                    .append(", *a")
+                    .append(i - 1)
+                    .append("]\n");
+        }
+        frontmatter.append("---\n# laughs\n");
+        try (Repository repository = repository()) {
+            String sha = commit(
+                    repository,
+                    Map.of("skills/laughs/SKILL.md", frontmatter.toString(), "skills/x/SKILL.md", skill("x")));
+
+            McpSkillIndex index = McpSkillIndex.build(repository, sha);
+
+            assertThat(index.withheld())
+                    .containsExactly(new McpWithheldSkill("laughs", McpWithheldSkill.INVALID_FRONTMATTER));
+            assertThat(index.skills()).extracting(McpSkillIndex.Skill::path).containsExactly("x");
+        }
+    }
+
+    @Test
+    void a_skill_with_a_file_no_uri_can_name_is_withheld_and_the_rest_are_served() throws Exception {
+        try (Repository repository = repository()) {
+            String sha = commit(
+                    repository,
+                    Map.of(
+                            "skills/spaced/SKILL.md",
+                            skill("spaced"),
+                            "skills/spaced/docs/hello world.txt",
+                            "hello\n",
+                            "skills/accented/SKILL.md",
+                            skill("accented"),
+                            "skills/accented/résumé.md",
+                            "cv\n",
+                            "skills/x/SKILL.md",
+                            skill("x"),
+                            "skills/x/docs/plain-name.md",
+                            "fine\n"));
+
+            McpSkillIndex index = McpSkillIndex.build(repository, sha);
+
+            assertThat(index.withheld())
+                    .as("listed with a digest, such a file could never be read")
+                    .containsExactlyInAnyOrder(
+                            new McpWithheldSkill("spaced", McpWithheldSkill.INVALID_PATH),
+                            new McpWithheldSkill("accented", McpWithheldSkill.INVALID_PATH));
+            assertThat(index.skills()).extracting(McpSkillIndex.Skill::path).containsExactly("x");
+        }
+    }
+
+    @Test
+    void a_uri_of_many_segments_is_located_as_cheaply_as_a_short_one() throws Exception {
+        try (Repository repository = repository()) {
+            String sha = commit(repository, Map.of("skills/x/SKILL.md", skill("x")));
+            McpSkillIndex index = McpSkillIndex.build(repository, sha);
+            List<String> deep = java.util.Collections.nCopies(50_000, "a");
+
+            long started = System.nanoTime();
+            assertThat(index.locate(deep)).isEmpty();
+            assertThat(System.nanoTime() - started)
+                    .as("only prefixes as deep as the deepest skill path are tried")
+                    .isLessThan(500_000_000L);
+
+            List<String> underX = new java.util.ArrayList<>(List.of("x"));
+            underX.addAll(java.util.Collections.nCopies(50_000, "a"));
+            assertThat(index.locate(underX))
+                    .as("a deep path under a skill still locates that skill")
+                    .hasValueSatisfying(
+                            located -> assertThat(located.skill().path()).isEqualTo("x"));
+        }
+    }
+
+    @Test
     void a_manifest_over_the_declaration_cap_declares_no_plugin() throws Exception {
         String padding = "x".repeat(1024 * 1024 + 1);
         String manifest = """

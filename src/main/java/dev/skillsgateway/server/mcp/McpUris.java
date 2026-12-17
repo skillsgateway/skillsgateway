@@ -43,4 +43,12 @@ final class McpUris {
         }
         return Optional.of(segments);
     }
+
+    /**
+     * Whether a file at {@code relative} within a skill can be named by a URI this surface reads. The
+     * index lists only files that pass, so every URI it lists can also be read.
+     */
+    static boolean isServable(String relative) {
+        return segments(SCHEME + relative).isPresent();
+    }
 }
