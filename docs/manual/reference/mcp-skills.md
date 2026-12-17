@@ -347,7 +347,7 @@ anything that lets served content execute code without per-skill approval.
 | Unit of transfer | The whole marketplace snapshot | One skill, file by file, only when the model loads it | Gain |
 | Usage visibility | Who *holds* a skill (presence) | Who *loaded* a skill, observed by the gateway | Gain, the main one |
 | Freshness | The client must pull; staleness is a reported metric | The next listing picks it up | Gain |
-| Revocation | Races local clones | An unlisted skill cannot be loaded or verified | Gain |
+| Revocation | Races local clones | The gateway stops serving an unlisted skill at once; a client that cached it can still use its copy | Gain |
 | Version pinning by the consumer | Possible (pin a SHA) | Not possible; you always get the served version | Lose |
 | Integrity checks | Git object hashes | SHA-256 digest and size per file, checked by the client | Equal |
 | Client approval | Install a plugin once | Claude Code asks for each new skill version, unless an administrator allow rule exists | Lose (friction) |

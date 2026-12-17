@@ -483,7 +483,7 @@ requirements:
   - id: GW_VETTING_0016
     title: Re-vetting violations are announced with their affected consumers
     significance: shall
-    description: The system shall emit a lifecycle event when a re-vetting run finds a violation on an approved snapshot and a further lifecycle event when a snapshot is revoked, and shall report, from the append-only fetch ledger, every authenticated identity that received any of that snapshot's content, through the git facade or over MCP, where over MCP a listing or an entry of a skill delivers its frontmatter and a read of a skill's file delivers that file, together with how often and when it last did.
+    description: The system shall emit a lifecycle event when a re-vetting run finds a violation on an approved snapshot and a further lifecycle event when a snapshot is revoked, and shall report, from the append-only fetch ledger, every authenticated identity that received any of that snapshot's content, through the git facade or over MCP, where over MCP a listing or an entry of a skill delivers its frontmatter, a listing of a skill's root directory delivers its SKILL.md's description, and a read of a skill's file delivers that file, together with how often and when it last did.
     rationale: A retroactive violation is only actionable if the operator can see who already has the content; the ledger has recorded exactly that since the first fetch, so the blast radius is a report rather than an investigation, and an event is what lets a receiver act without polling. Over MCP a host puts a skill's description into the model's context from the listing alone, so a violation in the frontmatter reached every client that listed the skill, not only those that loaded it.
     categories: ["security", "interaction-capability"]
     revision: 0.6.0
@@ -1712,12 +1712,12 @@ requirements:
   - id: GW_RETENTION_0010
     title: Administrative ledger entries are never trimmed
     significance: shall
-    description: "The system shall never remove an append-only audit ledger entry recording an administrative action, whatever its age and whatever the export positions permit, admitting to trimming only a closed set of facade read events so that a ledger event kind introduced later is not eligible until it is deliberately admitted."
+    description: "The system shall never remove an append-only audit ledger entry recording an administrative action, whatever its age and whatever the export positions permit, admitting to trimming only a closed set of read events, the facade's and MCP's, so that a ledger event kind introduced later is not eligible until it is deliberately admitted."
     rationale: "The compliance-bearing half of the ledger is also its low-volume half, so exempting it costs nothing and removes the whole class of error where a retention setting quietly erases the record of who decided what. This is the principle GW_RETENTION_0008 already fixes for revocation, generalised to the whole administrative half rather than restated as a new one. The admitted set is closed rather than open because the failure modes are not symmetric: a forgotten addition grows the table, while a forgotten exclusion deletes evidence."
     references:
       requirement_ids: ["GW_RETENTION_0008"]
     categories: ["security", "functional-suitability"]
-    revision: 0.2.0
+    revision: 0.6.0
 
   - id: GW_RETENTION_0011
     title: Delivered and failed webhook deliveries are removed after a bounded age
@@ -3898,7 +3898,7 @@ requirements:
   - id: GW_AUDIT_0011
     title: MCP reads on the ledger
     significance: shall
-    description: "The system shall append to the audit ledger, before answering, every MCP skill listing, skill retrieval, file read and directory listing it serves, attributed to the authenticated identity and credential kind, with the marketplace, the served SHA, the skill and the file, and shall distinguish a read of a skill's SKILL.md, which is a load, from a read of any other file."
+    description: "The system shall append to the audit ledger, before answering, every MCP skill listing, skill retrieval, file read and directory listing it serves, attributed to the authenticated identity and credential kind, with the marketplace and the served SHA, and with the skill and the file wherever the request addresses them, recording a listing once for each marketplace it lists, and shall distinguish a read of a skill's SKILL.md, which is a load, from a read of any other file."
     rationale: "Every fetch landing on the ledger is the invariant the second door has to keep. Separating a load from a supporting-file read is what lets usage be counted from the gateway's own actions and recall answer who loaded a skill."
     references:
       requirement_ids: ["GW_AUDIT_0001", "GW_FACADE_0037"]

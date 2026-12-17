@@ -80,12 +80,15 @@ export function SetupWizard({
   marketplace,
   serving,
   mcpEndpoint = null,
+  onRetryMcp,
   onClose,
 }: {
   marketplace: string;
   serving: boolean;
   /** The marketplace's own MCP endpoint; the MCP option is offered only when there is one. */
   mcpEndpoint?: string | null;
+  /** Set when looking the endpoint up failed, which is not the same as there being none. */
+  onRetryMcp?: () => void;
   onClose: () => void;
 }) {
   const create = useCreateToken();
@@ -260,13 +263,19 @@ export function SetupWizard({
                 testId="wizard-mcp-command"
               />
               <p data-testid="wizard-mcp-note" className="text-xs text-muted-foreground">
-                Replace <span className="font-mono">&lt;token&gt;</span> with a token that may read
-                this marketplace. Claude Code asks for approval for each skill version unless an
+                It asks for a token that may read this marketplace, without echoing it. Claude Code asks for approval for each skill version unless an
                 administrator allows{" "}
                 <span className="font-mono">Skill(mcp__{marketplace}__*)</span> in managed
                 settings.
               </p>
             </div>
+          ) : onRetryMcp ? (
+            <p data-testid="wizard-mcp-error" role="alert" className="text-xs text-destructive">
+              Whether this marketplace is offered over MCP could not be looked up.{" "}
+              <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={onRetryMcp}>
+                Try again
+              </Button>
+            </p>
           ) : null}
           <p data-testid="wizard-ledger-note" className="text-xs text-muted-foreground">
             The facade serves only the approved snapshot of this marketplace, on the single branch

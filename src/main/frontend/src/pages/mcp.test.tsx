@@ -173,3 +173,73 @@ test("a_bulk_change_is_reviewed_now_and_after_and_a_refusal_is_reported_as_a_fai
   expect(outcome).toHaveTextContent("marketplace 'corp-marketplace' not found");
   expect(outcome).toHaveTextContent(mcpBulkApplied.correlationId ?? "");
 });
+
+/** A review of a selection that has since changed would apply something nobody reviewed. */
+test("changing_the_selection_closes_the_review_so_nothing_unreviewed_can_be_applied", async () => {
+  asAdmin();
+  renderPage();
+  await userEvent.click(await screen.findByRole("checkbox", { name: "docs-writing" }));
+  await userEvent.click(screen.getByRole("button", { name: "Review the change" }));
+  expect(screen.getByRole("button", { name: "Apply to these marketplaces" })).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("checkbox", { name: "docs-writing" }));
+
+  expect(screen.queryByRole("button", { name: "Apply to these marketplaces" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Review the change" })).toBeDisabled();
+});
+
+/** In-flight submits stay disabled: no On or Off can be pressed while a change is being saved. */
+test("a_default_being_saved_leaves_no_on_or_off_pressable", async () => {
+  asAdmin();
+  let release: () => void = () => {};
+  server.use(
+    http.put("/api/v1/mcp/settings", async () => {
+      await new Promise<void>((resolve) => (release = resolve));
+      return HttpResponse.json(mcpSettings);
+    }),
+  );
+  renderPage();
+  const group = await screen.findByRole("group", { name: "Included in the global endpoint" });
+  await userEvent.click(within(group).getByRole("button", { name: "Off" }));
+
+  await waitFor(() => expect(within(group).getByRole("button", { name: "On" })).toBeDisabled());
+  expect(within(group).getByRole("button", { name: "Off" })).toBeDisabled();
+  release();
+  await waitFor(() => expect(within(group).getByRole("button", { name: "On" })).toBeEnabled());
+});
+
+/** Clearing a row while Apply is in flight must not swallow Apply's result. */
+test("clearing_a_row_while_a_bulk_change_is_in_flight_keeps_the_bulk_result", async () => {
+  asAdmin();
+  let releaseApply: () => void = () => {};
+  server.use(
+    http.post("/api/v1/mcp/settings/bulk", async ({ request }) => {
+      const body = (await request.json()) as { action: string };
+      if (body.action === "clear") return HttpResponse.json(mcpBulkApplied);
+      await new Promise<void>((resolve) => (releaseApply = resolve));
+      return HttpResponse.json(
+        {
+          ...mcpBulkApplied,
+          applied: 0,
+          unchanged: 0,
+          failed: 1,
+          results: [{ marketplace: "partner-marketplace", status: "failed", detail: "refused for the test" }],
+        },
+        { status: 207 },
+      );
+    }),
+  );
+  renderPage();
+  await userEvent.click(await screen.findByRole("checkbox", { name: "partner-marketplace" }));
+  await userEvent.click(screen.getByRole("button", { name: "Review the change" }));
+  await userEvent.click(screen.getByRole("button", { name: "Apply to these marketplaces" }));
+
+  await userEvent.click(screen.getByRole("button", { name: "Use the defaults (docs-writing)" }));
+  releaseApply();
+
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole("alert").some((el) => el.textContent?.includes("refused for the test")),
+    ).toBe(true),
+  );
+});

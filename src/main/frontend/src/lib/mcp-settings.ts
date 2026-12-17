@@ -155,7 +155,15 @@ export function withheldReasonText(reason: McpWithheldSkill["reason"]): string {
   return reason ? WITHHELD_REASON[reason] : "not served";
 }
 
-/** The Claude Code command that adds an MCP endpoint; the token is a placeholder, never a value. */
+/**
+ * The Claude Code command that adds an MCP endpoint. The token is read at a prompt that does not
+ * echo it, as the wizard's git step reads it, so it is in neither the command nor the shell
+ * history; the prompt is a separate `printf` because `read -p` means something else in zsh.
+ */
 export function claudeMcpAddCommand(name: string, url: string): string {
-  return `claude mcp add --transport http ${name} ${url} --header "Authorization: Bearer <token>"`;
+  return (
+    `printf 'Token: ' && read -rs SGW_TOKEN && echo && ` +
+    `claude mcp add --transport http ${name} ${url} --header "Authorization: Bearer $SGW_TOKEN"; ` +
+    `unset SGW_TOKEN`
+  );
 }

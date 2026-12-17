@@ -95,14 +95,20 @@ class LedgerTrimTests extends AbstractGatewayTest {
 
     /** An old MCP entry naming the commit it served, under a marketplace id the revocation report reads. */
     private long oldMcpRead(String event, String principal, String sha) {
-        return jdbc.sql("INSERT INTO fetch_log (ts, source, principal, marketplace, marketplace_id, event, sha)"
-                        + " VALUES (:ts, 'test', :principal, :marketplace, :marketplaceId, :event, :sha) RETURNING id")
+        return oldMcpReadAt(event, principal, sha, "skill=s path=SKILL.md");
+    }
+
+    private long oldMcpReadAt(String event, String principal, String sha, String detail) {
+        return jdbc.sql("INSERT INTO fetch_log (ts, source, principal, marketplace, marketplace_id, event, sha, detail)"
+                        + " VALUES (:ts, 'test', :principal, :marketplace, :marketplaceId, :event, :sha, :detail)"
+                        + " RETURNING id")
                 .param("ts", OffsetDateTime.ofInstant(Instant.now().minus(Duration.ofDays(30)), ZoneOffset.UTC))
                 .param("principal", principal)
                 .param("marketplace", MARKETPLACE)
                 .param("marketplaceId", MARKETPLACE_ID)
                 .param("event", event)
                 .param("sha", sha)
+                .param("detail", detail)
                 .query(Long.class)
                 .single();
     }
@@ -305,17 +311,21 @@ class LedgerTrimTests extends AbstractGatewayTest {
         long adaLatest = oldMcpRead("mcp-load", ada, v1);
         long adaOther = oldMcpRead("mcp-get", ada, v2);
         long bobOnly = oldMcpRead("mcp-list", bob, v1);
-        long directory = oldMcpRead("mcp-directory", ada, v1);
+        long subdirectory = oldMcpReadAt("mcp-directory", ada, v1, "skill=s path=scripts");
+        long root = oldMcpReadAt("mcp-directory", bob, v2, "skill=s path=.");
 
-        sink("takes-everything", directory, true);
+        sink("takes-everything", root, true);
         retentionService.trimLedger(RetentionService.POLICY_ACTOR);
 
         assertThat(survives(adaOlder))
                 .as("superseded by a later delivery of the same commit")
                 .isFalse();
-        assertThat(survives(directory))
-                .as("a directory listing delivers no content")
+        assertThat(survives(subdirectory))
+                .as("a subdirectory listing delivers no content")
                 .isFalse();
+        assertThat(survives(root))
+                .as("bob's root directory listing describes SKILL.md")
+                .isTrue();
         assertThat(survives(adaLatest)).as("ada's latest delivery of v1").isTrue();
         assertThat(survives(adaOther))
                 .as("ada's latest delivery of v2, though v1's is later")
@@ -327,7 +337,7 @@ class LedgerTrimTests extends AbstractGatewayTest {
                 .containsExactlyInAnyOrder(ada, bob);
         assertThat(fetchLogRepository.fetchersOf(MARKETPLACE_ID, v2))
                 .extracting(FetchLogRepository.Fetcher::principal)
-                .containsExactly(ada);
+                .containsExactlyInAnyOrder(ada, bob);
     }
 
     /**

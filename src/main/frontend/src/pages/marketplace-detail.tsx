@@ -641,6 +641,7 @@ export function MarketplaceLayout() {
           marketplace={marketplace.name ?? ""}
           serving={serving}
           mcpEndpoint={mcp.data?.endpointUrl}
+          onRetryMcp={mcp.isError && mcp.data === undefined ? () => void mcp.refetch() : undefined}
           onClose={() => setWizardOpen(false)}
         />
       ) : null}

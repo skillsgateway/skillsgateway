@@ -1115,10 +1115,10 @@ The settings across the estate.
 
 ```json
 {"enabled":true,"globalEndpoint":"https://skills.corp.example/mcp",
- "defaults":{"endpoint":{"enabled":true,"source":"default","reason":null,"updatedBy":null,"updatedAt":null},
-             "global":{"enabled":true,"source":"default","reason":null,"updatedBy":null,"updatedAt":null}},
+ "defaults":{"endpoint":{"enabled":false,"source":"default","reason":null,"updatedBy":null,"updatedAt":null},
+             "global":{"enabled":true,"source":"global","reason":"estate-wide","updatedBy":"alice@example.com","updatedAt":"2026-12-15T08:00:00Z"}},
  "marketplaces":[{"name":"acme",
-   "endpoint":{"enabled":true,"source":"default","reason":null,"updatedBy":null,"updatedAt":null},
+   "endpoint":{"enabled":true,"source":"marketplace","reason":"pilot","updatedBy":"alice@example.com","updatedAt":"2026-12-15T09:00:00Z"},
    "global":{"enabled":false,"source":"marketplace","reason":"pilot","updatedBy":"alice@example.com","updatedAt":"2026-12-15T09:00:00Z"},
    "withheld":[{"skill":"big-skill","reason":"too-large"}]}]}
 ```
@@ -1168,7 +1168,7 @@ One marketplace's settings.
 
 ```json
 {"name":"acme","enabled":true,"endpointUrl":"https://skills.corp.example/mcp/acme",
- "endpoint":{"enabled":true,"source":"default","reason":null,"updatedBy":null,"updatedAt":null},
+ "endpoint":{"enabled":true,"source":"marketplace","reason":"pilot","updatedBy":"alice@example.com","updatedAt":"2026-12-15T09:00:00Z"},
  "global":{"enabled":false,"source":"marketplace","reason":"pilot","updatedBy":"alice@example.com","updatedAt":"2026-12-15T09:00:00Z"},
  "withheld":[]}
 ```
@@ -1217,14 +1217,14 @@ One change addressed to several marketplaces as a single audited act, and the
 action or setting, or a missing value is refused with 422 before anything is
 stored or recorded. Each named marketplace is then attempted independently, and
 one that no longer resolves fails alone. A marketplace already holding the value,
-whatever reason it carries, or with no override to clear, is `UNCHANGED` and
+whatever reason it carries, or with no override to clear, is `unchanged` and
 writes nothing, to the store or to the ledger: a bulk change sets values only,
 and the `reason` is recorded only on the marketplaces whose value it changes.
 
 ```json
 {"correlationId":"4c0e7a1b-…","applied":1,"unchanged":0,"failed":1,
- "results":[{"marketplace":"acme","status":"APPLIED","detail":"global=false"},
-            {"marketplace":"gone","status":"FAILED","detail":"marketplace 'gone' not found"}]}
+ "results":[{"marketplace":"acme","status":"applied","detail":"global=false"},
+            {"marketplace":"gone","status":"failed","detail":"marketplace 'gone' not found"}]}
 ```
 
 `correlationId`, `applied` / `unchanged` / `failed` and `results[]` read as they
@@ -1376,7 +1376,8 @@ and the individual `results`.
 ### `GET /snapshots/{id}/fetchers`
 
 Every authenticated identity this snapshot's content was **sent** to through
-the git facade or over MCP (a skill load or a resource read) **from this snapshot's marketplace**, with how often and when it
+the git facade or over MCP (a skill listing or entry, a listing of a skill's root
+directory, a skill load or a file read) **from this snapshot's marketplace**, with how often and when it
 last was — the blast radius of a retroactive violation, read from the fetch
 ledger. The same commit served by another marketplace reached another audience,
 and is not reported here.
@@ -1385,8 +1386,11 @@ and is not reported here.
 [{"principal":"team-payments","fetches":12,"lastFetch":"2026-08-14T22:10:00Z"}]
 ```
 
-Only pack transfers count. A ref advertisement means a client asked, not that it
-received anything, so counting it would name teams that never got the content.
+Over git, only pack transfers count. A ref advertisement means a client asked, not
+that it received anything, so counting it would name teams that never got the
+content. Over MCP, each listing, entry, root directory listing and file read counts
+once, since each hands over a skill's frontmatter or a file; listing any other
+directory does not.
 
 A transfer is counted when it starts, so a client that abandoned the fetch still
 appears. The report over-reports rather than missing a holder, which is the

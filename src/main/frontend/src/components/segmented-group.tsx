@@ -25,6 +25,7 @@ export function SegmentedGroup<T extends string | number>({
   onChange,
   className,
   describedBy,
+  disabled = false,
 }: {
   label: string;
   /** Keep the name for assistive technology only — for a group whose meaning the row already carries. */
@@ -34,6 +35,8 @@ export function SegmentedGroup<T extends string | number>({
   onChange: (value: T) => void;
   className?: string;
   describedBy?: string;
+  /** Every option unpressable, as while a change is in flight. */
+  disabled?: boolean;
 }) {
   const labelId = useId();
   const group = (
@@ -51,6 +54,7 @@ export function SegmentedGroup<T extends string | number>({
           size="sm"
           variant={option.value === value ? "default" : "outline"}
           aria-pressed={option.value === value}
+          disabled={disabled}
           onClick={() => onChange(option.value)}
         >
           {option.label}

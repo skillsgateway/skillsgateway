@@ -41,13 +41,14 @@ export const Reader: Story = {
   },
 };
 
-/** Nothing withheld and no setting of its own. */
+/** Nothing withheld and no setting anywhere: both off by the built-in default, so no endpoint yet. */
 export const NothingWithheld: Story = {
   args: {
     view: {
       ...marketplaceMcp,
-      endpoint: { enabled: true, source: "default" },
-      global: { enabled: true, source: "default" },
+      endpointUrl: null,
+      endpoint: { enabled: false, source: "default" },
+      global: { enabled: false, source: "default" },
       withheld: [],
     },
   },

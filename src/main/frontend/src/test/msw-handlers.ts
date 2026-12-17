@@ -1423,11 +1423,14 @@ const mcpOff = (source: "marketplace" | "global" | "default"): Schemas["Resoluti
   ...(source === "default" ? {} : { updatedBy: "alice", updatedAt: "2026-08-20T09:00:00Z" }),
 });
 
-/** The estate with MCP on: two marketplaces on the defaults, two with settings of their own. */
+/**
+ * The estate with MCP on: both defaults turned on across the estate (the built-in default is off),
+ * two marketplaces on them, two with settings of their own.
+ */
 export const mcpSettings: Schemas["McpSettingsView"] = {
   enabled: true,
   globalEndpoint: "https://skills.example.com/mcp",
-  defaults: { endpoint: mcpOn("default"), global: mcpOn("default") },
+  defaults: { endpoint: mcpOn("global"), global: mcpOn("global") },
   marketplaces: [
     { name: "corp-marketplace", endpoint: mcpOn("global"), global: mcpOn("global"), withheld: [] },
     { name: "docs-writing", endpoint: mcpOn("global"), global: mcpOff("marketplace"), withheld: [] },

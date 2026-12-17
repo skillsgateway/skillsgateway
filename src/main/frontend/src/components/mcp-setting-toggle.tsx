@@ -58,7 +58,8 @@ export function McpSettingToggle({
           value={onOff(resolution?.enabled)}
           options={ON_OFF}
           describedBy={hintId}
-          onChange={(next) => !disabled && onChange?.(next === "on")}
+          disabled={disabled}
+          onChange={(next) => onChange?.(next === "on")}
         />
       )}
       <p id={hintId} className="text-xs text-muted-foreground">

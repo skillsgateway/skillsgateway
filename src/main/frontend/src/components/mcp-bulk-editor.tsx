@@ -75,7 +75,14 @@ export function McpBulkEditor({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <BulkMarketplacePicker names={names} selected={selected} onChange={setSelected} />
+        <BulkMarketplacePicker
+          names={names}
+          selected={selected}
+          onChange={(next) => {
+            setSelected(next);
+            setConfirming(false);
+          }}
+        />
         <SegmentedGroup
           label="The change"
           value={kind}

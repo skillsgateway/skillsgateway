@@ -56,7 +56,7 @@ marketplace settings above do not cover it. The MCP server allowlist does
 | --- | --- |
 | `allowedMcpServers` | Blocks any MCP server that does not match an entry, including plugin servers and claude.ai connectors. Use a `serverUrl` pattern for the gateway's `/mcp` endpoints |
 | `allowManagedMcpServersOnly` | Makes the managed allowlist the only one, so user and project settings cannot widen it |
-| `disableDirectMcpSkills` | Turns skills from MCP servers off. It is `true` by default for Team and Enterprise sign-ins; set it to `false` only once the allowlist above is in place |
+| `disableDirectMcpSkills` | Turns skills from MCP servers off, except claude.ai connectors, which keep theirs. It is `true` by default for Team and Enterprise sign-ins; set it to `false` only once the allowlist above is in place |
 
 !!! warning "This allowlist blocks every MCP server it does not name"
     Copied as it stands, the example below cuts every user off from every other
@@ -77,7 +77,10 @@ marketplace settings above do not cover it. The MCP server allowlist does
 
 An allowlist that also admits other MCP servers for their tools admits their
 skills too. Add only the servers whose skills you would accept unreviewed, or
-leave `disableDirectMcpSkills` at `true`.
+leave `disableDirectMcpSkills` at `true`. Neither covers claude.ai connectors:
+their skills stay on whatever `disableDirectMcpSkills` says, and an Owner turns
+them off with the **Skills over MCP** switch in **Organization settings >
+Connectors**.
 
 ## Cursor
 

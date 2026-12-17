@@ -365,3 +365,24 @@ test("the_wizards_own_marketplace_stays_a_row_that_can_be_unticked_even_if_the_l
   expect(screen.queryByRole("checkbox", { name: "corp-marketplace" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Create token" })).toBeDisabled();
 });
+
+/** A failed lookup is said, with a way to try again; it is not passed off as "no MCP here". */
+test("a_failed_mcp_lookup_is_shown_with_a_retry_and_not_hidden_as_no_endpoint", async () => {
+  const user = userEvent.setup();
+  let retried = 0;
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SetupWizard
+        marketplace="corp-marketplace"
+        serving
+        onRetryMcp={() => retried++}
+        onClose={() => {}}
+      />
+    </QueryClientProvider>,
+  );
+  const error = await screen.findByTestId("wizard-mcp-error");
+  expect(error).toHaveTextContent("could not be looked up");
+  expect(screen.queryByTestId("wizard-mcp-command")).not.toBeInTheDocument();
+  await user.click(within(error).getByRole("button", { name: "Try again" }));
+  expect(retried).toBe(1);
+});

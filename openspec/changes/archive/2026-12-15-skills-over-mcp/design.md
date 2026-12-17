@@ -484,3 +484,14 @@ None. ADR 0026 decided issue #1061's five open questions.
   refused correction cannot leave it under a default the same run widened; and
   `mcp-degraded` names a plugin's hooks only for hooks the plugin declares, not
   those one skill or agent declares in its frontmatter.
+- **From CodeRabbit's review of the portal, docs and requirements** (review-only
+  PR #1074), with the owner's decisions of 2026-12-17: a listing of a skill's
+  root directory describes its `SKILL.md` from the frontmatter, so the
+  revocation report names its reader and the trim keeps it like the other
+  deliveries (GW_VETTING_0016 — *Re-vetting violations are announced with their
+  affected consumers*, revised); the portal's MCP command reads the token at a
+  prompt that does not echo it, as the git step does; the wizard says when the
+  MCP lookup failed instead of hiding MCP; and a bulk change still names
+  marketplaces, not ids, a known limit: a marketplace replaced under the same
+  name between review and Apply gets the setting, and serves nothing until its
+  own snapshot is approved.

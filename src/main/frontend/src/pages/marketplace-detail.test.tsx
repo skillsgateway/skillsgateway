@@ -1037,7 +1037,7 @@ test("the_settings_tab_shows_the_mcp_endpoint_settings_with_source_and_a_client_
     "https://skills.example.com/mcp/corp-marketplace",
   );
   expect(screen.getByTestId("marketplace-mcp-command")).toHaveTextContent(
-    'claude mcp add --transport http corp-marketplace https://skills.example.com/mcp/corp-marketplace --header "Authorization: Bearer <token>"',
+    `printf 'Token: ' && read -rs SGW_TOKEN && echo && claude mcp add --transport http corp-marketplace https://skills.example.com/mcp/corp-marketplace --header "Authorization: Bearer $SGW_TOKEN"; unset SGW_TOKEN`,
   );
   expect(screen.getByText("From the global default.")).toBeInTheDocument();
   expect(screen.getByText("Own setting.")).toBeInTheDocument();
@@ -1070,7 +1070,7 @@ test("the_wizard_offers_mcp_only_where_the_marketplace_has_an_endpoint", async (
   renderPage("", "settings");
   await user.click(await screen.findByRole("button", { name: "Connect a client" }));
   expect(await screen.findByTestId("wizard-mcp-command")).toHaveTextContent(
-    'claude mcp add --transport http corp-marketplace https://skills.example.com/mcp/corp-marketplace --header "Authorization: Bearer <token>"',
+    `printf 'Token: ' && read -rs SGW_TOKEN && echo && claude mcp add --transport http corp-marketplace https://skills.example.com/mcp/corp-marketplace --header "Authorization: Bearer $SGW_TOKEN"; unset SGW_TOKEN`,
   );
   expect(screen.getByTestId("wizard-mcp-note")).toHaveTextContent(
     "Skill(mcp__corp-marketplace__*)",

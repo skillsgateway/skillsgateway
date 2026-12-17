@@ -180,8 +180,10 @@ over MCP, with a fetch count and a last-fetch time, read from the append-only le
 gateway has been keeping since the first clone. Over MCP, listing or getting a skill
 counts as well as loading or reading one: a listing carries the skill's frontmatter, and
 a host puts its `description` into the model's context, so a violation in the
-frontmatter reached every client that listed it. The count is of deliveries, one per
-pack over git and one per listing, entry or file over MCP, so the two are not
+frontmatter reached every client that listed it. So does listing a skill's root
+directory, which describes its `SKILL.md` from that frontmatter; listing any other
+directory does not count. The count is of deliveries, one per
+pack over git and one per listing, entry, root directory or file over MCP, so the two are not
 comparable figure for figure. Reading it takes the same
 standing as deciding on the snapshot: an admin, or an approver of its
 marketplace.

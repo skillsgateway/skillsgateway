@@ -214,10 +214,10 @@ the rest of this page does.
       removes once they pass its maximum age. A window longer than that age counts
       only its recent part.
 
-The window counts ledger entries. The
+The window counts ledger entries, and the
 [ledger trim](../../guides/snapshot-retention.md#7-bound-the-audit-ledger) removes
-only `info-refs` and `upload-pack` entries, so the `mcp-*` entries this report
-reads are not trimmed. The gateway still ingests no client-reported telemetry
+`mcp-load` entries like the other read entries once they pass its maximum age, so
+a window longer than that age is incomplete. The gateway still ingests no client-reported telemetry
 ([ADR 0016](https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0016-client-invocation-telemetry-is-not-ingested.md));
 a load is the gateway's own action, as
 [ADR 0026](https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0026-skills-over-mcp-is-a-second-read-only-surface.md)

@@ -69,6 +69,9 @@ function McpGovernance() {
   const settings = useMcpSettings();
   const defaults = useSetMcpDefaults();
   const bulk = useBulkMcpSettings();
+  // Its own observer: a mutate replaces the per-call callbacks of the observer's previous one,
+  // so sharing Apply's would drop Apply's result whenever a row is cleared meanwhile.
+  const clear = useBulkMcpSettings();
   const [result, setResult] = useState<BulkChainResult | null>(null);
   const [clearing, setClearing] = useState<string | null>(null);
 
@@ -106,11 +109,11 @@ function McpGovernance() {
 
   const useDefaults = (name: string) => {
     setClearing(name);
-    bulk.mutate(
-      { marketplaces: [name], action: "clear", reason: "back to the defaults" },
-      {
-        onSettled: () => setClearing(null),
-        onSuccess: (answer) => {
+    // The promise belongs to this call, so a second row's clear cannot swallow this one's answer.
+    clear
+      .mutateAsync({ marketplaces: [name], action: "clear", reason: "back to the defaults" })
+      .then(
+        (answer) => {
           // Even one marketplace can be refused; a refusal that toasts success is a lie.
           if ((answer.failed ?? 0) > 0) {
             toast.error(answer.results?.[0]?.detail ?? `Could not clear ${name}`);
@@ -118,9 +121,9 @@ function McpGovernance() {
             toast.success(`${name} uses the defaults`);
           }
         },
-        onError: (error) => toast.error(error.message),
-      },
-    );
+        (error: Error) => toast.error(error.message),
+      )
+      .finally(() => setClearing((current) => (current === name ? null : current)));
   };
 
   const apply = (action: McpAction, marketplaces: string[], reason: string) => {

@@ -601,9 +601,9 @@ cases:
     title: A violation names the identities that fetched the snapshot
     verification: automated-test
     description: |
-      GIVEN an approved snapshot that two authenticated identities have cloned through the git facade and one has only asked the refs of, and that over MCP one identity has loaded a skill of, one has read a file of, one has listed, one has got the entry of and one has only listed a directory of
+      GIVEN an approved snapshot that two authenticated identities have cloned through the git facade and one has only asked the refs of, and that over MCP one identity has loaded a skill of, one has read a file of, one has listed, one has got the entry of, one has listed a skill's root directory of and one has only listed a subdirectory of
       WHEN a re-vetting run finds a violation on it
-      THEN the reported affected identities are exactly those that received content, the two that cloned and the four that loaded, read, listed or got a skill, each with its fetch count and last fetch time, and the violation and revocation lifecycle events are emitted to a subscriber
+      THEN the reported affected identities are exactly those that received content, the two that cloned and the five that loaded, read, listed or got a skill or listed its root directory, each with its fetch count and last fetch time, and the violation and revocation lifecycle events are emitted to a subscriber
     revision: "0.6.0"
 
   - id: SVC_GW_VETTING_0017
@@ -2663,9 +2663,9 @@ cases:
       GIVEN administrative and publication ledger entries older than the configured maximum
       age and below every enabled sink's export position
       WHEN the compaction pass trims the ledger
-      THEN every such entry survives, only the closed set of facade read events is removed,
+      THEN every such entry survives, only the closed set of read events, the facade's and MCP's, is removed,
       and an event kind outside that set is not eligible
-    revision: "0.1.0"
+    revision: "0.6.0"
 
   - id: SVC_GW_RETENTION_0011
     requirement_ids: ["GW_RETENTION_0011"]
@@ -5237,7 +5237,7 @@ cases:
     title: The global and marketplace endpoints serve the same skill under their own URIs
     verification: automated-test
     description: |
-      GIVEN two served marketplaces with default settings, both holding a skill of the same name
+      GIVEN MCP enabled and two served marketplaces, each with its endpoint and global settings on, both holding a skill of the same name
       WHEN a client lists skills on each marketplace endpoint and on the global endpoint, and reads each listed URI on the endpoint that listed it
       THEN a marketplace endpoint names its skills skill://<plugin>/<skill>/SKILL.md, the global endpoint names them skill://<marketplace>/<plugin>/<skill>/SKILL.md, both same-named skills appear on the global endpoint as distinct URIs, the last segment before SKILL.md equals the skill's name, and every read returns the same bytes on either endpoint
     revision: "0.6.0"
@@ -5329,7 +5329,7 @@ cases:
     description: |
       GIVEN MCP enabled and a served marketplace
       WHEN an access token and an identity-provider token each list, get a skill, read its SKILL.md, read a supporting file and list a directory
-      THEN the ledger holds one entry per request, each with the principal, credential kind, marketplace, served SHA, skill and file, the SKILL.md read is recorded as a load and the supporting-file read is not, and a request refused for scope records no read
+      THEN the ledger holds one entry per request, and a listing one per marketplace it lists, each with the principal, credential kind, marketplace and served SHA, and with the skill and file where the request addresses them, the SKILL.md read is recorded as a load and the supporting-file read is not, and a request refused for scope records no read
     revision: "0.6.0"
 
   - id: SVC_GW_OBSERVABILITY_0009
@@ -5397,7 +5397,7 @@ cases:
     title: The trim keeps each identity's latest MCP delivery of each commit
     verification: automated-test
     description: |
-      GIVEN one identity's two old MCP deliveries of one commit and one of another commit of the same marketplace, a second identity's old MCP listing of the first commit, and an old MCP directory listing, all below every sink's export position
+      GIVEN one identity's two old MCP deliveries of one commit and one of another commit of the same marketplace, a second identity's old MCP listing of the first commit and its old listing of a skill's root directory in the other commit, and an old listing of a subdirectory, all below every sink's export position
       WHEN the ledger trim runs
-      THEN the first identity's older delivery of the first commit and the directory listing are removed, each identity's most recent delivery of each commit survives, and the revocation report for each commit still names every identity it reached
+      THEN the first identity's older delivery of the first commit and the subdirectory listing are removed, each identity's most recent delivery of each commit survives, and the revocation report for each commit still names every identity it reached
     revision: "0.6.0"

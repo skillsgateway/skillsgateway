@@ -1298,7 +1298,8 @@ includes it are **not** configuration: they are runtime settings, changed in the
 them in version control, under the
 [estate keys](#declarative-estate)
 `skills-gateway.estate.marketplaces[].mcp.*` and `skills-gateway.estate.mcp.*`.
-Both settings are on unless something says otherwise. Identity-provider tokens on
+Both settings are off unless something turns them on, so enabling
+`skills-gateway.mcp.enabled` alone serves no marketplace. Identity-provider tokens on
 `/mcp` follow
 [`facade.idp-bearer`](#identity-provider-bearer-tokens-on-the-facade): there is
 no separate switch.

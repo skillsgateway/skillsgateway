@@ -802,12 +802,15 @@ wizard adds **Or use it over MCP (skills only)** after the git steps. It
 composes, from the address the browser is already on, the command
 
 ```console
-$ claude mcp add --transport http acme https://skills.corp.example/mcp/acme \
-    --header "Authorization: Bearer <token>"
+$ printf 'Token: ' && read -rs SGW_TOKEN && echo && claude mcp add --transport http \
+    acme https://skills.corp.example/mcp/acme --header "Authorization: Bearer $SGW_TOKEN"; \
+    unset SGW_TOKEN
 ```
 
-with `<token>` left for the user to replace with a token that may read the
-marketplace. Beneath it, the wizard says what the
+which asks for a token that may read the marketplace at a prompt that does not
+echo it, as the git step does, so the token is in neither the command nor the
+shell history. Claude Code keeps it in its own configuration, as git's credential
+store does. The marketplace's MCP card offers the same command. Beneath it, the wizard says what the
 [guide](../guides/consuming-skills.md#4-point-your-agent-at-it) says: Claude Code
 asks to approve each skill version unless an administrator allows
 `Skill(mcp__<server>__*)` in managed settings.

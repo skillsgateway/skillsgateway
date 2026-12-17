@@ -235,8 +235,9 @@ public class FetchLogRepository {
      * <p>Only deliveries count: {@code upload-pack}, and over MCP {@code mcp-load} and {@code mcp-read},
      * which hand over a skill's files, and {@code mcp-list} and {@code mcp-get}, which hand over its
      * frontmatter. A host puts a skill's {@code description} into the model's context from the listing
-     * alone, so a violation in the frontmatter reached every client that listed it. A ref advertisement
-     * ({@code info-refs}) and a directory listing ({@code mcp-directory}) carry no content; counting them
+     * alone, so a violation in the frontmatter reached every client that listed it. So does a listing
+     * of a skill's root directory, which describes its {@code SKILL.md} from that frontmatter. A ref
+     * advertisement ({@code info-refs}) and any other directory listing carry no content; counting them
      * would name identities that never received any and bury the ones that did.
      *
      * <p>{@code fetches} counts deliveries: one per pack over git, one per listing, entry or file over
@@ -252,13 +253,24 @@ public class FetchLogRepository {
         // audiences, and this report is read by one marketplace's approver.
         return jdbc.sql("SELECT principal, COUNT(*) AS fetches, MAX(ts) AS last_fetch FROM fetch_log"
                         + " WHERE marketplace_id = :marketplaceId AND sha = :sha"
-                        + " AND event IN ('upload-pack', 'mcp-list', 'mcp-get', 'mcp-load', 'mcp-read')"
+                        + " AND (event = 'upload-pack' OR " + mcpDelivery("fetch_log") + ")"
                         + " AND principal IS NOT NULL GROUP BY principal ORDER BY MAX(ts) DESC")
                 .param("marketplaceId", marketplaceId)
                 .param("sha", sha)
                 .query((rs, rowNum) -> new Fetcher(
                         rs.getString("principal"), rs.getLong("fetches"), Timestamps.instant(rs, "last_fetch")))
                 .list();
+    }
+
+    /**
+     * The MCP entries that delivered a commit's content to their identity: a listing, an entry, a load,
+     * a file read, or a listing of a skill's root directory ({@code path=.}), which describes its
+     * {@code SKILL.md}. Shared by the revocation report and the trim that keeps what it reads.
+     */
+    private static String mcpDelivery(String alias) {
+        return ("(%1$s.event IN ('mcp-list', 'mcp-get', 'mcp-load', 'mcp-read')"
+                        + " OR (%1$s.event = 'mcp-directory' AND %1$s.detail LIKE '%% path=.'))")
+                .formatted(alias);
     }
 
     /** One identity that received a snapshot's content through the facade. */
@@ -566,12 +578,12 @@ public class FetchLogRepository {
                         + " SELECT f.id FROM fetch_log f"
                         + "  WHERE f.event = ANY(:events) AND f.ts < :cutoff AND f.id <= :watermark"
                         + "   AND (f.principal IS NULL OR f.sha IS NULL"
-                        + "    OR f.event NOT IN ('upload-pack', 'mcp-list', 'mcp-get', 'mcp-load', 'mcp-read')"
+                        + "    OR (f.event <> 'upload-pack' AND NOT " + mcpDelivery("f") + ")"
                         + "    OR (f.event = 'upload-pack' AND EXISTS (SELECT 1 FROM fetch_log n"
                         + "     WHERE n.event = 'upload-pack' AND n.principal = f.principal"
                         + "     AND n.marketplace = f.marketplace AND n.sha IS NOT NULL AND n.id > f.id))"
-                        + "    OR (f.event <> 'upload-pack' AND EXISTS (SELECT 1 FROM fetch_log n"
-                        + "     WHERE n.event IN ('mcp-list', 'mcp-get', 'mcp-load', 'mcp-read')"
+                        + "    OR (" + mcpDelivery("f") + " AND EXISTS (SELECT 1 FROM fetch_log n"
+                        + "     WHERE " + mcpDelivery("n")
                         + "     AND n.principal = f.principal AND n.marketplace = f.marketplace"
                         + "     AND n.sha = f.sha AND n.id > f.id)))"
                         + "  ORDER BY f.id LIMIT :limit)")
