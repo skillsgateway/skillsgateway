@@ -43,6 +43,7 @@
         <cyclonedx-plugin.version>2.9.3</cyclonedx-plugin.version>
         <springdoc.version>3.2.1</springdoc.version>
         <scalar.version>0.4.4</scalar.version>
+        <mcp-sdk.version>2.2.1</mcp-sdk.version>
         <!-- Skips the UI gate execution (typecheck/lint/vitest/tags) without skipping
              the UI build; used by the container-image workflow, where no browsers exist. -->
         <skip.ui.verify>false</skip.ui.verify>
@@ -78,6 +79,14 @@
                 <groupId>io.awspring.cloud</groupId>
                 <artifactId>spring-cloud-aws-dependencies</artifactId>
                 <version>${spring-cloud-aws.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- MCP Java SDK (ADR 0026): the stateless 2026-07-28 server the Skills-over-MCP surface runs on. -->
+            <dependency>
+                <groupId>io.modelcontextprotocol.sdk</groupId>
+                <artifactId>mcp-bom</artifactId>
+                <version>${mcp-sdk.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -160,6 +169,15 @@
             <groupId>io.github.reqstool</groupId>
             <artifactId>reqstool-java-annotations</artifactId>
             <version>${reqstool-annotations.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.modelcontextprotocol.sdk</groupId>
+            <artifactId>mcp-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.modelcontextprotocol.sdk</groupId>
+            <artifactId>mcp-json-jackson3</artifactId>
         </dependency>
 
         <!-- Embedded CEL evaluator for policy deny rules (ADR 0006): non-Turing-complete,

@@ -240,7 +240,8 @@ class ClaimRoleMappingTests extends AbstractClaimMappingTest {
                         List.of(new DeclaredGrant(principal, "admin", null)),
                         List.of(),
                         List.of(),
-                        List.of()),
+                        List.of(),
+                        null),
                 "claim-mapping-test");
 
         assertThat(roleService.rolesOf(principal))

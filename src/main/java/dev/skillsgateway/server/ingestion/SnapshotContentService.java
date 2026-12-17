@@ -39,8 +39,6 @@ import tools.jackson.databind.JsonNode;
 @Service
 public class SnapshotContentService {
 
-    private static final String MANIFEST_PATH = ".claude-plugin/marketplace.json";
-
     /** Diff status vocabulary; {@code moved} and {@code unchanged} apply to skills only. */
     private static final String ADDED = "added";
 
@@ -246,7 +244,7 @@ public class SnapshotContentService {
                 try (Repository repo = storage.open(role, marketplace);
                         RevWalk walk = new RevWalk(repo)) {
                     RevCommit commit = walk.parseCommit(ObjectId.fromString(sha));
-                    if (readFile(repo, commit, MANIFEST_PATH) != null) {
+                    if (readFile(repo, commit, PluginComponents.MANIFEST_PATH) != null) {
                         return Optional.of(plugins(repo, commit, false));
                     }
                 }
@@ -266,11 +264,12 @@ public class SnapshotContentService {
     @Requirements({"GW_INGEST_0008", "GW_INGEST_0045", "GW_INGEST_0065", "GW_INGEST_0074"})
     private static List<PluginContent> plugins(Repository repo, RevCommit commit, boolean withComponents)
             throws IOException {
-        byte[] manifestBytes = readFile(repo, commit, MANIFEST_PATH);
+        byte[] manifestBytes = readFile(repo, commit, PluginComponents.MANIFEST_PATH);
         if (manifestBytes == null) {
             return List.of();
         }
-        PluginComponents.Manifest manifest = PluginComponents.Manifest.parse(MANIFEST_PATH, manifestBytes);
+        PluginComponents.Manifest manifest =
+                PluginComponents.Manifest.parse(PluginComponents.MANIFEST_PATH, manifestBytes);
         TreeFiles files = withComponents ? TreeFiles.of(repo, commit) : null;
         // Shared by every entry (GW_INGEST_0074): entries naming one root would otherwise each re-read
         // every skill file under it, entries times skills for a tree that holds each file once.
@@ -296,7 +295,7 @@ public class SnapshotContentService {
                 continue;
             }
             PluginComponents.Components components =
-                    PluginComponents.read(files, root, manifest, "/plugins/" + i, cache);
+                    PluginComponents.read(files, root, manifest, PluginComponents.entryPointer(i), cache);
             plugins.add(new PluginContent(
                     name,
                     description,
@@ -329,9 +328,6 @@ public class SnapshotContentService {
     /** {@link PluginComponents.Files} over one commit's tree, indexed once and read on demand. */
     private record TreeFiles(Repository repo, Map<String, ObjectId> blobs) implements PluginComponents.Files {
 
-        /** Component declarations are small; anything larger is reported unread rather than inflated. */
-        private static final long MAX_BYTES = 1024 * 1024;
-
         static TreeFiles of(Repository repo, RevCommit commit) throws IOException {
             Map<String, ObjectId> blobs = new java.util.LinkedHashMap<>();
             try (TreeWalk tree = new TreeWalk(repo)) {
@@ -356,7 +352,7 @@ public class SnapshotContentService {
                 return null;
             }
             org.eclipse.jgit.lib.ObjectLoader loader = repo.open(blob);
-            return loader.getSize() > MAX_BYTES ? null : loader.getBytes();
+            return loader.getSize() > PluginComponents.MAX_DECLARATION_BYTES ? null : loader.getBytes();
         }
     }
 

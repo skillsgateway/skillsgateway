@@ -31,6 +31,20 @@ public record BulkChainResult(
         results = results == null ? List.of() : List.copyOf(results);
     }
 
+    /** The result for these outcomes, its counts derived from them so the summary cannot disagree with the list. */
+    public static BulkChainResult of(String correlationId, List<Outcome> results) {
+        return new BulkChainResult(
+                correlationId,
+                count(results, Status.APPLIED),
+                count(results, Status.UNCHANGED),
+                count(results, Status.FAILED),
+                results);
+    }
+
+    private static int count(List<Outcome> results, Status status) {
+        return (int) results.stream().filter(o -> o.status() == status).count();
+    }
+
     /** Whether every marketplace in the request was applied or already in the requested state. */
     public boolean whollySucceeded() {
         return failed == 0;

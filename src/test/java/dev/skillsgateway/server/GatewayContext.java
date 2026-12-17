@@ -88,7 +88,10 @@ import org.springframework.context.annotation.Import;
             // and approves it, all in one database; the name-collision rule would refuse the second of
             // those approvals in the run. Its enforcing default is exercised in its own context by
             // AbstractNameCollisionTest, whose fixtures carry unique plugin names.
-            "skills-gateway.approval.name-collision.enabled=false"
+            "skills-gateway.approval.name-collision.enabled=false",
+            // The MCP surface is on here, so its suites share this context; its off posture, the
+            // default, is McpDisabledTests' in a context that leaves it unset.
+            "skills-gateway.mcp.enabled=true"
         })
 @Import(SyncMvcAsyncTestConfiguration.class)
 public @interface GatewayContext {}

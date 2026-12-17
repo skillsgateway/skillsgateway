@@ -1,7 +1,7 @@
 package dev.skillsgateway.server.vetting;
 
 import dev.skillsgateway.server.admin.AdminAuditLogger;
-import dev.skillsgateway.server.persistence.Marketplace;
+import dev.skillsgateway.server.admin.LedgerScope;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import io.github.reqstool.annotations.Requirements;
 import java.util.ArrayList;
@@ -42,9 +42,6 @@ public class VettingChainSettingsService {
 
     /** Ledger event when a marketplace's order override is removed (GW_VETTING_0036). */
     public static final String EVENT_ORDER_CLEARED = "vetting-chain-order-cleared";
-
-    /** The ledger's marketplace column is NOT NULL; a gateway-wide scope uses this placeholder. */
-    private static final String GLOBAL_SCOPE = "-";
 
     private final VettingChainSettingsRepository repository;
     private final MarketplaceRepository marketplaceRepository;
@@ -124,7 +121,7 @@ public class VettingChainSettingsService {
                     HttpStatus.UNPROCESSABLE_CONTENT,
                     "the 'mode' field is required; the chain modes are %s".formatted(modeNames()));
         }
-        Scope scope = scopeOf(marketplaceName);
+        LedgerScope scope = scopeOf(marketplaceName);
         ChainModeSetting setting = repository.setMode(scope.marketplaceId(), mode, blankToNull(reason), principal);
         auditLogger.record(
                 principal,
@@ -135,8 +132,8 @@ public class VettingChainSettingsService {
                         .formatted(
                                 mode.stored(),
                                 scope.description(),
-                                reasonSuffix(reason),
-                                correlationSuffix(correlationId)));
+                                LedgerScope.reasonSuffix(reason),
+                                LedgerScope.bulkSuffix(correlationId)));
         return setting;
     }
 
@@ -155,7 +152,7 @@ public class VettingChainSettingsService {
     public ChainOrderSetting setOrder(
             List<String> requested, String marketplaceName, String reason, String principal, String correlationId) {
         List<String> order = validateOrder(requested);
-        Scope scope = scopeOf(marketplaceName);
+        LedgerScope scope = scopeOf(marketplaceName);
         ChainOrderSetting setting = repository.setOrder(scope.marketplaceId(), order, blankToNull(reason), principal);
         auditLogger.record(
                 principal,
@@ -166,8 +163,8 @@ public class VettingChainSettingsService {
                         .formatted(
                                 String.join(",", order),
                                 scope.description(),
-                                reasonSuffix(reason),
-                                correlationSuffix(correlationId)));
+                                LedgerScope.reasonSuffix(reason),
+                                LedgerScope.bulkSuffix(correlationId)));
         return setting;
     }
 
@@ -179,7 +176,7 @@ public class VettingChainSettingsService {
      */
     @Requirements({"GW_VETTING_0036"})
     public boolean clearMode(String marketplaceName, String reason, String principal, String correlationId) {
-        Scope scope = requireMarketplaceScope(marketplaceName);
+        LedgerScope scope = requireMarketplaceScope(marketplaceName);
         if (!repository.deleteMode(scope.marketplaceId())) {
             return false;
         }
@@ -188,14 +185,18 @@ public class VettingChainSettingsService {
                 scope.ledgerMarketplace(),
                 EVENT_MODE_CLEARED,
                 null,
-                "scope=%s%s%s".formatted(scope.description(), reasonSuffix(reason), correlationSuffix(correlationId)));
+                "scope=%s%s%s"
+                        .formatted(
+                                scope.description(),
+                                LedgerScope.reasonSuffix(reason),
+                                LedgerScope.bulkSuffix(correlationId)));
         return true;
     }
 
     /** The same for a marketplace's order override (GW_VETTING_0036). */
     @Requirements({"GW_VETTING_0036"})
     public boolean clearOrder(String marketplaceName, String reason, String principal, String correlationId) {
-        Scope scope = requireMarketplaceScope(marketplaceName);
+        LedgerScope scope = requireMarketplaceScope(marketplaceName);
         if (!repository.deleteOrder(scope.marketplaceId())) {
             return false;
         }
@@ -204,7 +205,11 @@ public class VettingChainSettingsService {
                 scope.ledgerMarketplace(),
                 EVENT_ORDER_CLEARED,
                 null,
-                "scope=%s%s%s".formatted(scope.description(), reasonSuffix(reason), correlationSuffix(correlationId)));
+                "scope=%s%s%s"
+                        .formatted(
+                                scope.description(),
+                                LedgerScope.reasonSuffix(reason),
+                                LedgerScope.bulkSuffix(correlationId)));
         return true;
     }
 
@@ -288,46 +293,18 @@ public class VettingChainSettingsService {
                 .toString();
     }
 
-    /** Which scope a request names, resolved once so the store and the ledger cannot disagree. */
-    private record Scope(Long marketplaceId, String name) {
-
-        String ledgerMarketplace() {
-            return marketplaceId == null ? GLOBAL_SCOPE : name;
-        }
-
-        String description() {
-            return marketplaceId == null ? "global" : "marketplace(" + name + ")";
-        }
-    }
-
-    private Scope scopeOf(String marketplaceName) {
-        if (marketplaceName == null || marketplaceName.isBlank()) {
-            return new Scope(null, null);
-        }
-        Marketplace marketplace = marketplaceRepository
-                .findByName(marketplaceName)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "marketplace '%s' not found".formatted(marketplaceName)));
-        return new Scope(marketplace.id(), marketplace.name());
+    private LedgerScope scopeOf(String marketplaceName) {
+        return LedgerScope.of(marketplaceRepository, marketplaceName);
     }
 
     /** A marketplace scope, refusing the global one: only a marketplace can hold an override. */
-    private Scope requireMarketplaceScope(String marketplaceName) {
-        Scope scope = scopeOf(marketplaceName);
+    private LedgerScope requireMarketplaceScope(String marketplaceName) {
+        LedgerScope scope = scopeOf(marketplaceName);
         if (scope.marketplaceId() == null) {
             throw new ResponseStatusException(
                     HttpStatus.UNPROCESSABLE_CONTENT, "an override is cleared for a marketplace, not globally");
         }
         return scope;
-    }
-
-    /** The thread that ties one marketplace's entry to the estate-wide act it was part of. */
-    static String correlationSuffix(String correlationId) {
-        return correlationId == null || correlationId.isBlank() ? "" : " bulk=" + correlationId;
-    }
-
-    private static String reasonSuffix(String reason) {
-        return reason == null || reason.isBlank() ? "" : " reason=" + reason;
     }
 
     private static String blankToNull(String value) {

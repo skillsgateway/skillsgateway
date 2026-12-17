@@ -88,8 +88,9 @@ class MarketplaceNameRuleTests extends AbstractGatewayTest {
         String url = createUpstream(DEFAULT_MANIFEST).toUri().toString();
         Estate estate = new Estate(
                 List.of(
-                        new DeclaredMarketplace(tooLong, url, null, null, null),
-                        new DeclaredMarketplace(fits, url, null, null, null)),
+                        new DeclaredMarketplace(tooLong, url, null, null, null, null, null),
+                        new DeclaredMarketplace(fits, url, null, null, null, null, null)),
+                null,
                 null,
                 null,
                 null,

@@ -265,7 +265,7 @@ class UpstreamCredentialsTests {
     void no_entries_is_the_anonymous_gateway() {
         UpstreamCredentials credentials = new UpstreamCredentials(new SkillsGatewayProperties(
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null));
+                null, null));
 
         assertThat(credentials.select("https://forge.example/acme/x.git")).isEmpty();
         assertThat(credentials.secrets()).isEmpty();
@@ -281,7 +281,7 @@ class UpstreamCredentialsTests {
         assertThat(ingestion.toString()).doesNotContain(ACME_TOKEN);
         assertThat(new SkillsGatewayProperties(
                                 null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                                null, null, ingestion, null)
+                                null, null, null, ingestion, null)
                         .toString())
                 .doesNotContain(ACME_TOKEN);
     }

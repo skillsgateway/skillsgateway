@@ -128,13 +128,14 @@ class RemovedHostingRefusalTests extends AbstractGatewayTest {
         EstateReconciliation report = reconciler.reconcile(
                 new Estate(
                         List.of(
-                                new DeclaredMarketplace(hosted, null, null, "hosted", null),
-                                new DeclaredMarketplace(policy, url, null, null, "allow-rewrite"),
-                                new DeclaredMarketplace(upstream, url, null, "upstream", null)),
+                                new DeclaredMarketplace(hosted, null, null, "hosted", null, null, null),
+                                new DeclaredMarketplace(policy, url, null, null, "allow-rewrite", null, null),
+                                new DeclaredMarketplace(upstream, url, null, "upstream", null, null, null)),
                         List.of(),
                         List.of(),
                         List.of(),
-                        List.of()),
+                        List.of(),
+                        null),
                 "removed-hosting-test");
 
         assertThat(report.entries())

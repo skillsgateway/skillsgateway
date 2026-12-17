@@ -30,6 +30,7 @@ public class SpaController {
         "/security",
         "/security/tokens",
         "/configuration/tokens",
+        "/configuration/mcp",
         "/integrations",
         "/integrations/webhooks",
         "/integrations/sinks",

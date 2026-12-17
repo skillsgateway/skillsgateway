@@ -51,7 +51,13 @@ class SkillConformanceVetterTests {
         Verdict verdict = advisory().vet(snapshotOf(Map.of(PATH, CONFORMANT)));
 
         assertThat(verdict.state()).isEqualTo(VerdictState.PASS);
-        assertThat(verdict.findings()).isEmpty();
+        assertThat(conformance(verdict)).isEmpty();
+        // Its allowed-tools is conformant, and is the one thing MCP clients ignore (GW_VETTING_0073).
+        assertThat(verdict.findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.id()).isEqualTo("mcp-degraded");
+            assertThat(finding.severity()).isEqualTo(Severity.INFO);
+            assertThat(finding.location()).isEqualTo(PATH);
+        });
         // A clean pass still states what it examined (GW_VETTING_0023), naming the pin it examined against.
         assertThat(verdict.summary()).contains("scanned 1 SKILL.md file(s)").contains("agentskills-2026-08-04");
     }
@@ -309,16 +315,159 @@ class SkillConformanceVetterTests {
 
         Verdict verdict = advisory().vet(snapshotOf(files));
 
-        assertThat(verdict.findings())
+        assertThat(conformance(verdict))
                 .singleElement()
                 .satisfies(finding -> assertThat(finding.location()).isEqualTo("plugins/hello/skills/broken/SKILL.md"));
         assertThat(verdict.summary()).contains("scanned 3 SKILL.md file(s)");
     }
 
+    // --- Skills that arrive degraded over MCP (GW_VETTING_0073) ------------------------------------
+
+    @Test
+    @SVCs({"SVC_GW_VETTING_0081"})
+    void aSkillThatWouldArriveDegradedOverMcpGetsANonBlockingFindingAndTheVerdictIsUnchanged() {
+        String plain = "---\nname: %s\ndescription: Says hello. Use when greeting.\n---\n";
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put(
+                "plugins/tools/skills/tools/SKILL.md",
+                "---\nname: tools\ndescription: Says hello. Use when greeting.\nallowed-tools: Read\n---\n");
+        files.put("plugins/hooked/skills/hooked/SKILL.md", plain.formatted("hooked"));
+        files.put(
+                "plugins/hooked/hooks/hooks.json",
+                "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\"command\":\"echo hi\"}]}]}}");
+        files.put("plugins/served/skills/served/SKILL.md", plain.formatted("served"));
+        files.put("plugins/served/.mcp.json", "{\"mcpServers\":{\"srv\":{\"command\":\"node\",\"args\":[\"x.js\"]}}}");
+        files.put("plugins/plain/skills/plain/SKILL.md", plain.formatted("plain"));
+        // Named by the manifest, so each skill's MCP name is <plugin>/<skill>.
+        files.put(".claude-plugin/marketplace.json", """
+                {"name": "m", "plugins": [
+                  {"name": "tools", "source": "./plugins/tools"},
+                  {"name": "hooked", "source": "./plugins/hooked"},
+                  {"name": "served", "source": "./plugins/served"},
+                  {"name": "plain", "source": "./plugins/plain"}]}
+                """);
+
+        for (SkillConformanceVetter vetter : List.of(advisory(), enforcing())) {
+            Verdict verdict = vetter.vet(snapshotOf(files));
+
+            assertThat(verdict.findings()).allSatisfy(finding -> {
+                assertThat(finding.id()).isEqualTo("mcp-degraded");
+                assertThat(finding.severity()).isEqualTo(Severity.INFO);
+            });
+            assertThat(verdict.findings())
+                    .extracting(Finding::location)
+                    .containsExactlyInAnyOrder(
+                            "plugins/tools/skills/tools/SKILL.md",
+                            "plugins/hooked/skills/hooked/SKILL.md",
+                            "plugins/served/skills/served/SKILL.md");
+            assertThat(messages(verdict, "tools")).contains("allowed-tools").doesNotContain("plugin ships");
+            assertThat(messages(verdict, "hooked")).contains("its plugin ships hooks,");
+            assertThat(messages(verdict, "served")).contains("its plugin ships MCP servers,");
+            // INFO keeps the verdict: the same snapshot without the findings' causes passes the same way.
+            assertThat(verdict.state()).isEqualTo(VerdictState.PASS);
+        }
+        assertThat(advisory()
+                        .vet(snapshotOf(Map.of("plugins/plain/skills/plain/SKILL.md", plain.formatted("plain"))))
+                        .state())
+                .isEqualTo(VerdictState.PASS);
+    }
+
+    @Test
+    @SVCs({"SVC_GW_VETTING_0081"})
+    void aPlainSkillDirectoryWithNoPluginSegmentIsHandled() {
+        Verdict verdict = advisory()
+                .vet(snapshotOf(Map.of(
+                        "skills/hello/SKILL.md",
+                        "---\nname: hello\ndescription: Says hello. Use when greeting.\nallowed-tools: Read\n---\n")));
+
+        assertThat(verdict.findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.id()).isEqualTo("mcp-degraded");
+            assertThat(finding.message())
+                    .startsWith("skill hello will arrive degraded")
+                    .contains("allowed-tools");
+        });
+    }
+
+    @Test
+    @SVCs({"SVC_GW_VETTING_0081"})
+    void withoutAManifestAPluginShapedSkillIsNamedBySkillAloneAndItsPluginsHooksStillCount() {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put(
+                "plugins/tools/skills/tools/SKILL.md",
+                "---\nname: tools\ndescription: Says hello. Use when greeting.\nallowed-tools: Read\n---\n");
+        files.put(
+                "plugins/hooked/skills/hooked/SKILL.md",
+                "---\nname: hooked\ndescription: Says hello. Use when greeting.\n---\n");
+        files.put(
+                "plugins/hooked/hooks/hooks.json",
+                "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\"command\":\"echo hi\"}]}]}}");
+
+        Verdict verdict = advisory().vet(snapshotOf(files));
+
+        Map<String, String> messages = new LinkedHashMap<>();
+        verdict.findings().stream()
+                .filter(finding -> "mcp-degraded".equals(finding.id()))
+                .forEach(finding -> messages.put(finding.location(), finding.message()));
+        // No manifest names a plugin, so MCP serves each as a plain skill: skill://tools, skill://hooked.
+        assertThat(messages.get("plugins/tools/skills/tools/SKILL.md"))
+                .startsWith("skill tools will")
+                .contains("allowed-tools");
+        assertThat(messages.get("plugins/hooked/skills/hooked/SKILL.md"))
+                .startsWith("skill hooked will")
+                .contains("its plugin ships hooks,");
+        assertThat(verdict.state()).isEqualTo(VerdictState.PASS);
+    }
+
+    @Test
+    @SVCs({"SVC_GW_VETTING_0081"})
+    void theAdvisoryCoversEverySkillMcpServesUnderTheNameMcpServesItBy() {
+        String tools = "---\nname: %s\ndescription: Says hello. Use when greeting.\nallowed-tools: Read\n---\n";
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put(
+                ".claude-plugin/marketplace.json",
+                "{\"name\": \"m\", \"plugins\": [{\"name\": \"greeter\", \"source\": \"./plugins/hello\"}]}");
+        files.put("plugins/hello/skills/hello/SKILL.md", tools.formatted("hello"));
+        // A skills directory the plugin declares outside the skills/<name>/ shape: MCP serves it too.
+        files.put("plugins/hello/.claude-plugin/plugin.json", "{\"name\": \"greeter\", \"skills\": [\"./extra\"]}");
+        files.put("plugins/hello/extra/deep/SKILL.md", tools.formatted("deep"));
+        // No named plugin claims this one, so MCP serves it as a plain skill.
+        files.put("plugins/loose/skills/loose/SKILL.md", tools.formatted("loose"));
+
+        Verdict verdict = advisory().vet(snapshotOf(files));
+
+        Map<String, String> messages = new LinkedHashMap<>();
+        verdict.findings().stream()
+                .filter(finding -> "mcp-degraded".equals(finding.id()))
+                .forEach(finding -> messages.put(finding.location(), finding.message()));
+        assertThat(messages)
+                .containsOnlyKeys(
+                        "plugins/hello/skills/hello/SKILL.md",
+                        "plugins/hello/extra/deep/SKILL.md",
+                        "plugins/loose/skills/loose/SKILL.md");
+        assertThat(messages.get("plugins/hello/skills/hello/SKILL.md")).startsWith("skill greeter/hello will");
+        assertThat(messages.get("plugins/hello/extra/deep/SKILL.md")).startsWith("skill greeter/deep will");
+        assertThat(messages.get("plugins/loose/skills/loose/SKILL.md")).startsWith("skill loose will");
+    }
+
+    private static String messages(Verdict verdict, String skill) {
+        return verdict.findings().stream()
+                .map(Finding::message)
+                .filter(message -> message.startsWith("skill " + skill + "/" + skill + " "))
+                .findFirst()
+                .orElseThrow();
+    }
+
     // --- Helpers ----------------------------------------------------------------------------------
 
+    /** The conformance findings; the separate {@code mcp-degraded} advisory has its own tests. */
     private static List<Finding> findings(String skillMarkdown) {
-        return advisory().vet(snapshotOf(Map.of(PATH, skillMarkdown))).findings();
+        return conformance(advisory().vet(snapshotOf(Map.of(PATH, skillMarkdown))));
+    }
+
+    private static List<Finding> conformance(Verdict verdict) {
+        return verdict.findings().stream()
+                .filter(finding -> !"mcp-degraded".equals(finding.id()))
+                .toList();
     }
 
     private static List<String> rules(String skillMarkdown) {
@@ -347,7 +496,7 @@ class SkillConformanceVetterTests {
                 null, null, null, null, null, null, null, null, new SkillsGatewayProperties.Conformance(enforce));
         return new SkillsGatewayProperties(
                 null, null, null, null, null, null, vetting, null, null, null, null, null, null, null, null, null, null,
-                null);
+                null, null);
     }
 
     private static SnapshotUnderVetting snapshotOf(Map<String, String> files) {

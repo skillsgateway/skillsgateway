@@ -1,6 +1,7 @@
 package dev.skillsgateway.server.vetting;
 
 import dev.skillsgateway.server.admin.AdminAuditLogger;
+import dev.skillsgateway.server.admin.LedgerScope;
 import dev.skillsgateway.server.persistence.Marketplace;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.webhook.WebhookEvent;
@@ -141,7 +142,7 @@ public class VetterToggleService {
                                 scope,
                                 enabled,
                                 reason == null || reason.isBlank() ? "" : " reason=" + reason,
-                                VettingChainSettingsService.correlationSuffix(correlationId)));
+                                LedgerScope.bulkSuffix(correlationId)));
         // The reason is operator-supplied free text and stays in the ledger: the event announces,
         // an authenticated caller discloses (GW_WEBHOOK_0009). The "-" marketplace is the gateway-wide
         // scope, the same placeholder the ledger row above carries.
@@ -186,7 +187,7 @@ public class VetterToggleService {
                                 vetter,
                                 marketplace.name(),
                                 reason == null || reason.isBlank() ? "" : " reason=" + reason,
-                                VettingChainSettingsService.correlationSuffix(correlationId)));
+                                LedgerScope.bulkSuffix(correlationId)));
         return true;
     }
 
