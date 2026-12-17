@@ -25,7 +25,9 @@ public class LoadsService {
             "A lower bound: clients cache what they loaded, so repeated use of a loaded skill is not counted.",
             "It can over-count: some hosts read every skill when they import a server, whether or not it is used.",
             "It measures retrieval, not adherence: a loaded skill may never have been followed.",
-            "It does not see git consumers: skills delivered through the git facade are reported as presence.");
+            "It does not see git consumers: skills delivered through the git facade are reported as presence.",
+            "It counts only what the ledger still holds: where the ledger trim's maximum age is shorter than the"
+                    + " window, older loads are already gone and are not counted.");
 
     private final FetchLogRepository fetchLogRepository;
 

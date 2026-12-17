@@ -186,7 +186,8 @@ $ curl "localhost:8080/api/v1/adoption/loads?days=30"
 {"measure":"loads",
  "statement":"Skill loads over MCP: how many times a skill's SKILL.md was read ...",
  "caveats":["A lower bound: ...","It can over-count: ...",
-            "It measures retrieval, not adherence: ...","It does not see git consumers: ..."],
+            "It measures retrieval, not adherence: ...","It does not see git consumers: ...",
+            "It counts only what the ledger still holds: ..."],
  "days":30,
  "skills":[{"marketplace":"acme","skill":"toolkit/code-review","loads":42,
             "lastLoad":"2026-12-15T09:04:11Z"}]}
@@ -199,7 +200,7 @@ the rest of this page does.
 !!! warning "Read the caveats before the number"
 
     `measure` and `statement` are part of the payload so that an export carries
-    its own caveat, and `caveats` states the four limits:
+    its own caveat, and `caveats` states the five limits:
 
     - **A lower bound.** Clients cache what they loaded, so repeated use of a
       loaded skill is not counted.
@@ -208,6 +209,10 @@ the rest of this page does.
     - **Retrieval, not adherence.** A loaded skill may never have been followed.
     - **MCP clients only.** Skills delivered through the git facade are reported as
       [presence](#get-apiv1adoptionpresence), which this figure does not replace.
+    - **Only what the ledger still holds.** Loads are counted from ledger entries,
+      which the [ledger trim](../../guides/snapshot-retention.md#7-bound-the-audit-ledger)
+      removes once they pass its maximum age. A window longer than that age counts
+      only its recent part.
 
 The window counts ledger entries. The
 [ledger trim](../../guides/snapshot-retention.md#7-bound-the-audit-ledger) removes

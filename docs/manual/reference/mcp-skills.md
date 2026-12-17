@@ -316,14 +316,18 @@ A **load** is a `SKILL.md` read, an `mcp-load` entry. Two figures count them:
 
 The number is a **lower bound** (clients cache what they loaded), can
 **over-count** (some hosts read every skill when they import a server),
-measures **retrieval, not adherence**, and **does not see git consumers**.
+measures **retrieval, not adherence**, **does not see git consumers**, and
+counts only the loads the ledger still holds, so a window longer than the
+ledger trim's maximum age counts only its recent part.
 Who loaded a skill is answerable from the ledger only. The
 [ledger trim](../guides/snapshot-retention.md#7-bound-the-audit-ledger) removes
 MCP read entries under the same rules as git reads, once they are older than the
 configured maximum age and every enabled audit sink has exported them
 (GW_RETENTION_0009 — *Audit ledger read entries are trimmed only behind every
-sink's export position*). MCP settings changes are administrative entries and are
-never trimmed.
+sink's export position*), except each identity's latest delivery of each
+commit, which a revocation names it from
+(GW_RETENTION_0012 — *The ledger trim keeps each identity's latest delivery*).
+MCP settings changes are administrative entries and are never trimmed.
 
 ## Git facade or MCP
 

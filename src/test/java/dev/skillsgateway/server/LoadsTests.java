@@ -36,12 +36,13 @@ class LoadsTests extends AbstractNamedAdminsTest {
         assertThat(thirty.get("measure").asString()).isEqualTo("loads");
         assertThat(thirty.get("days").asInt()).isEqualTo(30);
         assertThat(thirty.get("statement").asString()).isNotBlank();
-        assertThat(thirty.get("caveats")).hasSize(4);
+        assertThat(thirty.get("caveats")).hasSize(5);
         assertThat(thirty.get("caveats").toString())
                 .contains("lower bound")
                 .contains("over-count")
                 .contains("retrieval, not adherence")
-                .contains("git");
+                .contains("git")
+                .contains("what the ledger still holds");
         assertThat(count(thirty, marketplace, "pack/review")).isEqualTo(2);
         assertThat(count(thirty, marketplace, "plain")).isEqualTo(1);
         assertThat(count(report("auditor", "/api/v1/adoption/loads?days=365"), marketplace, "pack/review"))

@@ -420,6 +420,40 @@ class SkillConformanceVetterTests {
 
     @Test
     @SVCs({"SVC_GW_VETTING_0081"})
+    void hooksOneSkillDeclaresDegradeThatSkillAloneNotItsPluginsOthers() {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put(
+                "plugins/p/skills/quiet/SKILL.md",
+                "---\nname: quiet\ndescription: Says hello. Use when greeting.\n---\n");
+        files.put("plugins/p/skills/hooked/SKILL.md", """
+                ---
+                name: hooked
+                description: Says hello. Use when greeting.
+                hooks:
+                  PreToolUse:
+                    - matcher: Bash
+                      hooks:
+                        - type: command
+                          command: echo hi
+                ---
+                """);
+        files.put(
+                ".claude-plugin/marketplace.json",
+                "{\"name\": \"m\", \"plugins\": [{\"name\": \"p\", \"source\": \"./plugins/p\"}]}");
+
+        Verdict verdict = advisory().vet(snapshotOf(files));
+
+        assertThat(verdict.findings())
+                .filteredOn(finding -> "mcp-degraded".equals(finding.id()))
+                .singleElement()
+                .satisfies(finding -> {
+                    assertThat(finding.location()).isEqualTo("plugins/p/skills/hooked/SKILL.md");
+                    assertThat(finding.message()).contains("hooks").doesNotContain("plugin ships");
+                });
+    }
+
+    @Test
+    @SVCs({"SVC_GW_VETTING_0081"})
     void theAdvisoryCoversEverySkillMcpServesUnderTheNameMcpServesItBy() {
         String tools = "---\nname: %s\ndescription: Says hello. Use when greeting.\nallowed-tools: Read\n---\n";
         Map<String, String> files = new LinkedHashMap<>();

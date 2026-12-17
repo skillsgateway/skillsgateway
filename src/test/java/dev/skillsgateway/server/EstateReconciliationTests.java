@@ -273,6 +273,43 @@ class EstateReconciliationTests extends AbstractGatewayTest {
         assertThat(fetchLogRepository.maxId()).isEqualTo(ledger);
     }
 
+    /** A refused URL correction fails the entry, but not before its exclusion is in force. */
+    @Test
+    @SVCs({"SVC_GW_ESTATE_0007"})
+    void a_declared_exclusion_holds_when_the_same_entry_is_refused_and_the_default_is_widened() throws Exception {
+        String excluded = uniqueName("estate-mcp-excluded");
+        ingestionService.ingest(
+                registrationService
+                        .register(excluded, readableUpstream(), "alice")
+                        .marketplace(),
+                null);
+        Estate estate = new Estate(
+                List.of(new DeclaredMarketplace(
+                        excluded,
+                        "https://example.invalid/" + excluded + ".git",
+                        null,
+                        null,
+                        null,
+                        null,
+                        new DeclaredMcp(null, false))),
+                null,
+                null,
+                null,
+                null,
+                new DeclaredMcp(null, true));
+
+        EstateReconciliation report = reconciler.reconcile(estate, "api");
+
+        assertThat(actionOf(report, excluded))
+                .as("its URL correction is refused")
+                .isEqualTo("failed");
+        assertThat(mcpSettingsService.resolveDefaults().global().enabled()).isTrue();
+        McpSettingsService.Resolved resolved = mcpSettingsService.resolve(
+                marketplaceRepository.findByName(excluded).orElseThrow().id());
+        assertThat(resolved.global().enabled()).isFalse();
+        assertThat(resolved.global().source()).isEqualTo(McpSettingSource.MARKETPLACE);
+    }
+
     @Test
     @SVCs({"SVC_GW_ESTATE_0001"})
     void a_converged_estate_reconciles_with_zero_writes_and_zero_ledger_entries() throws Exception {

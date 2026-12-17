@@ -106,8 +106,8 @@ public class AdoptionController {
             description = "Per (marketplace, skill): reads of the skill's SKILL.md over MCP in the window, from"
                     + " the ledger only, with no identity. A lower bound (clients cache), possibly an over-count"
                     + " (hosts that read every skill at import), retrieval and not adherence, and blind to git"
-                    + " consumers; the response carries those four caveats. Out-of-range windows are clamped to"
-                    + " 1..365 days.")
+                    + " consumers, counted from what the ledger still holds; the response carries those caveats."
+                    + " Out-of-range windows are clamped to 1..365 days.")
     @ApiResponse(responseCode = "200", description = "The loads report")
     public LoadsService.LoadsReport loads(
             @Parameter(description = "Report window in days, default 30, clamped to 1..365")

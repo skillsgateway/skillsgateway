@@ -63,7 +63,10 @@ final class McpDegradation {
         for (String entry : entries.getOrDefault(root, java.util.Collections.singletonList(null))) {
             PluginComponents.Components components =
                     PluginComponents.read(files, root, entry == null ? null : manifest, entry, cache);
-            hooks |= !components.hooks().isEmpty() || !components.hookModules().isEmpty();
+            // A skill's or agent's frontmatter hooks run only while it is active: the skill's own are
+            // its ignored "hooks" field, and neither degrades the plugin's other skills.
+            hooks |= components.hooks().stream().anyMatch(hook -> "plugin".equals(hook.declaredBy()))
+                    || !components.hookModules().isEmpty();
             servers |= !components.mcpServers().isEmpty();
         }
         String shipped = hooks && servers ? "hooks and MCP servers" : hooks ? "hooks" : servers ? "MCP servers" : null;

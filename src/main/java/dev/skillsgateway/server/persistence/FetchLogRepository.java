@@ -556,17 +556,24 @@ public class FetchLogRepository {
      *
      * <p>Each identity's latest pack send of a marketplace stays (GW_RETENTION_0012): it is what
      * {@link #latestFetchPerIdentity()} reads, so taking it would drop the identity from the
-     * staleness and presence reports.
+     * staleness and presence reports. So does each identity's latest MCP delivery of a commit: an MCP
+     * client holds no clone, so that entry is what {@link #fetchersOf(long, String)} names it from when
+     * the commit is revoked.
      */
     @Requirements({"GW_RETENTION_0009", "GW_RETENTION_0010", "GW_RETENTION_0012"})
     public int trimChunk(Instant cutoff, long watermark, int limit) {
         return jdbc.sql("DELETE FROM fetch_log WHERE id IN ("
                         + " SELECT f.id FROM fetch_log f"
                         + "  WHERE f.event = ANY(:events) AND f.ts < :cutoff AND f.id <= :watermark"
-                        + "   AND (f.event <> 'upload-pack' OR f.principal IS NULL OR f.sha IS NULL"
-                        + "    OR EXISTS (SELECT 1 FROM fetch_log n WHERE n.event = 'upload-pack'"
+                        + "   AND (f.principal IS NULL OR f.sha IS NULL"
+                        + "    OR f.event NOT IN ('upload-pack', 'mcp-list', 'mcp-get', 'mcp-load', 'mcp-read')"
+                        + "    OR (f.event = 'upload-pack' AND EXISTS (SELECT 1 FROM fetch_log n"
+                        + "     WHERE n.event = 'upload-pack' AND n.principal = f.principal"
+                        + "     AND n.marketplace = f.marketplace AND n.sha IS NOT NULL AND n.id > f.id))"
+                        + "    OR (f.event <> 'upload-pack' AND EXISTS (SELECT 1 FROM fetch_log n"
+                        + "     WHERE n.event IN ('mcp-list', 'mcp-get', 'mcp-load', 'mcp-read')"
                         + "     AND n.principal = f.principal AND n.marketplace = f.marketplace"
-                        + "     AND n.sha IS NOT NULL AND n.id > f.id))"
+                        + "     AND n.sha = f.sha AND n.id > f.id)))"
                         + "  ORDER BY f.id LIMIT :limit)")
                 .param("events", TRIMMABLE_EVENTS.toArray(String[]::new))
                 .param("cutoff", OffsetDateTime.ofInstant(cutoff, ZoneOffset.UTC))

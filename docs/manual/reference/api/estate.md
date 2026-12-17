@@ -39,7 +39,7 @@ $ curl localhost:8080/api/v1/estate
 | Field | Meaning |
 | --- | --- |
 | `trigger` | `startup` or `api`. |
-| `entries[].kind` | `marketplace`, `grant`, `webhook`, or `audit-sink`. |
+| `entries[].kind` | `mcp` (the global MCP defaults, named `global-defaults`), `marketplace`, `grant`, `webhook`, `audit-sink`, or `policy-rule`. |
 | `entries[].action` | `created`, `updated`, `unchanged`, or `failed`. |
 | `entries[].detail` | What changed (`changed=url,secret`) or why the entry failed. Never a secret value. |
 

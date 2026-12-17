@@ -12,3 +12,8 @@ CREATE TABLE mcp_settings (
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE NULLS NOT DISTINCT (marketplace_id, setting)
 );
+
+-- The ledger trim's test for a later MCP delivery of the same commit to the same identity
+-- (GW_RETENTION_0012). Partial on the delivering events, which no row carries before this version.
+CREATE INDEX idx_fetch_log_mcp_delivery ON fetch_log (principal, marketplace, sha, id DESC)
+    WHERE event IN ('mcp-list', 'mcp-get', 'mcp-load', 'mcp-read');

@@ -11,7 +11,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +44,9 @@ import org.springframework.test.context.TestPropertySource;
 class LedgerTrimTests extends AbstractGatewayTest {
 
     private static final String MARKETPLACE = "ledger-trim";
+
+    /** {@code fetch_log.marketplace_id} has no foreign key, so the MCP rows need no registered marketplace. */
+    private static final long MARKETPLACE_ID = 990_001L;
 
     @Autowired
     private RetentionService retentionService;
@@ -86,6 +91,27 @@ class LedgerTrimTests extends AbstractGatewayTest {
                 .param("sha", sha)
                 .query(Long.class)
                 .single();
+    }
+
+    /** An old MCP entry naming the commit it served, under a marketplace id the revocation report reads. */
+    private long oldMcpRead(String event, String principal, String sha) {
+        return jdbc.sql("INSERT INTO fetch_log (ts, source, principal, marketplace, marketplace_id, event, sha)"
+                        + " VALUES (:ts, 'test', :principal, :marketplace, :marketplaceId, :event, :sha) RETURNING id")
+                .param("ts", OffsetDateTime.ofInstant(Instant.now().minus(Duration.ofDays(30)), ZoneOffset.UTC))
+                .param("principal", principal)
+                .param("marketplace", MARKETPLACE)
+                .param("marketplaceId", MARKETPLACE_ID)
+                .param("event", event)
+                .param("sha", sha)
+                .query(Long.class)
+                .single();
+    }
+
+    /** Unique per run, so a revocation report read here names only this run's identities. */
+    private static String randomSha() {
+        byte[] bytes = new byte[20];
+        ThreadLocalRandom.current().nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
     }
 
     private String sink(String label, long cursor, boolean enabled) {
@@ -216,7 +242,7 @@ class LedgerTrimTests extends AbstractGatewayTest {
                 oldRead("mcp-global-included"),
                 oldRead("mcp-global-excluded"),
                 oldRead("mcp-setting-cleared"));
-        long watermark = reads.getLast();
+        long watermark = settings.getLast();
         long beyond = oldRead("mcp-load");
 
         sink("takes-the-reads", watermark, true);
@@ -262,6 +288,46 @@ class LedgerTrimTests extends AbstractGatewayTest {
                 .filteredOn(latest -> MARKETPLACE.equals(latest.marketplace()))
                 .extracting(FetchLogRepository.LatestFetch::principal, FetchLogRepository.LatestFetch::sha)
                 .contains(tuple(ada, v2), tuple(bob, v1));
+    }
+
+    /**
+     * An MCP client keeps no clone a later fetch replaces, so its latest delivery is kept per commit:
+     * the revocation report of each commit it was served still names it after the trim.
+     */
+    @Test
+    @SVCs({"SVC_GW_RETENTION_0014"})
+    void each_identitys_latest_mcp_delivery_of_each_commit_survives_and_still_names_it_on_revocation() {
+        String ada = uniqueName("ada");
+        String bob = uniqueName("bob");
+        String v1 = randomSha();
+        String v2 = randomSha();
+        long adaOlder = oldMcpRead("mcp-list", ada, v1);
+        long adaLatest = oldMcpRead("mcp-load", ada, v1);
+        long adaOther = oldMcpRead("mcp-get", ada, v2);
+        long bobOnly = oldMcpRead("mcp-list", bob, v1);
+        long directory = oldMcpRead("mcp-directory", ada, v1);
+
+        sink("takes-everything", directory, true);
+        retentionService.trimLedger(RetentionService.POLICY_ACTOR);
+
+        assertThat(survives(adaOlder))
+                .as("superseded by a later delivery of the same commit")
+                .isFalse();
+        assertThat(survives(directory))
+                .as("a directory listing delivers no content")
+                .isFalse();
+        assertThat(survives(adaLatest)).as("ada's latest delivery of v1").isTrue();
+        assertThat(survives(adaOther))
+                .as("ada's latest delivery of v2, though v1's is later")
+                .isTrue();
+        assertThat(survives(bobOnly)).as("bob's only delivery, however old").isTrue();
+
+        assertThat(fetchLogRepository.fetchersOf(MARKETPLACE_ID, v1))
+                .extracting(FetchLogRepository.Fetcher::principal)
+                .containsExactlyInAnyOrder(ada, bob);
+        assertThat(fetchLogRepository.fetchersOf(MARKETPLACE_ID, v2))
+                .extracting(FetchLogRepository.Fetcher::principal)
+                .containsExactly(ada);
     }
 
     /**

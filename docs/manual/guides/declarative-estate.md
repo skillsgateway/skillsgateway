@@ -330,7 +330,7 @@ store; the gateway keeps only a hash.
   run: |
     curl -sSf "$GATEWAY/api/v1/estate" \
       -H "Authorization: Bearer $SKILLS_GATEWAY_TOKEN" \
-      | jq -e '.entries | map(select(.outcome == "failed")) | length == 0'
+      | jq -e '.entries | map(select(.action == "failed")) | length == 0'
 ```
 
 A Terraform provider follows the same shape: the credential in the provider

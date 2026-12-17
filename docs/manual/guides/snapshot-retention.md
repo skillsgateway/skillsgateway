@@ -219,9 +219,16 @@ until somebody deliberately admits it.
 **Each identity's latest pack send is kept.** The
 [staleness and presence reports](../reference/api/adoption.md) say what an
 identity holds from its most recent `upload-pack` of a marketplace, so the trim
-leaves that one entry per identity and marketplace, however old. Everything
-older is still trimmed, and the kept rows grow with the estate, not with
-traffic.
+leaves that one entry per identity and marketplace, however old.
+
+**Each identity's latest MCP delivery of each commit is kept.** An MCP client
+holds no clone that a later fetch replaces: each commit it was served reached
+it. So the trim also leaves, per identity, marketplace and commit, the latest
+`mcp-list`, `mcp-get`, `mcp-load` or `mcp-read`, and a revocation of that
+commit still names the identity
+(GW_RETENTION_0012 — *The ledger trim keeps each identity's latest delivery*).
+Everything older is still trimmed, and the kept rows grow with the estate and
+its approvals, not with traffic.
 
 Each pass is bounded by a fixed work budget and resumes on the next one, so the
 first run against a ledger years deep does not hold the compaction lease until it

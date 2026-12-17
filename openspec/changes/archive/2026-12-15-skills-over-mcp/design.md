@@ -473,3 +473,14 @@ None. ADR 0026 decided issue #1061's five open questions.
   deepest skill path; each settings change commits with its ledger entry under
   a row lock; and the `401` challenge routes on the decoded path, as the front
   servlet does.
+- **From CodeRabbit's review of the settings and server side** (review-only PR
+  #1073), with the owner's decisions of 2026-12-17: the ledger trim keeps each
+  identity's latest MCP delivery of each commit, so a revocation still names an
+  MCP-only client after its older reads are trimmed (GW_RETENTION_0012 — *The
+  ledger trim keeps each identity's latest delivery*, revised, with
+  SVC_GW_RETENTION_0014 and a partial index in `V4`); the loads report carries a
+  fifth caveat, that it counts only what the ledger still holds; the estate
+  applies an existing marketplace's MCP settings before its URL correction, so a
+  refused correction cannot leave it under a default the same run widened; and
+  `mcp-degraded` names a plugin's hooks only for hooks the plugin declares, not
+  those one skill or agent declares in its frontmatter.

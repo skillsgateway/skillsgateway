@@ -201,6 +201,11 @@ public class EstateReconciler {
      */
     @Requirements({"GW_ESTATE_0002", "GW_INGEST_0041", "GW_INGEST_0066", "GW_AUTH_0090"})
     private Entry reconcileMarketplace(DeclaredMarketplace declared) {
+        // An existing marketplace's MCP settings go first: a refusal below must not leave it under
+        // global defaults this run has just widened, on this run or any rerun of it.
+        Optional<String> mcp = marketplaceRepository.findByName(declared.name()).isPresent()
+                ? reconcileMcp(declared.name(), declared.mcp())
+                : Optional.empty();
         requireNoRemovedHosting(declared);
         String mode = declared.syncMode();
         if (mode != null && !DECLARABLE_SYNC_MODES.contains(mode)) {
@@ -246,7 +251,7 @@ public class EstateReconciler {
         autoApproval
                 .flatMap(request -> reconcileAutoApproval(declared.name(), request))
                 .ifPresent(changes::add);
-        reconcileMcp(declared.name(), declared.mcp()).ifPresent(changes::add);
+        mcp.ifPresent(changes::add);
         return changes.isEmpty()
                 ? Entry.unchanged("marketplace", declared.name())
                 : Entry.updated("marketplace", declared.name(), String.join("; ", changes));

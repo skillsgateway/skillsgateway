@@ -5391,3 +5391,13 @@ cases:
       WHEN the compaction pass trims the ledger
       THEN every MCP read entry at or below the position is removed, the one above it survives, and every MCP settings entry survives
     revision: "0.6.0"
+
+  - id: SVC_GW_RETENTION_0014
+    requirement_ids: ["GW_RETENTION_0012"]
+    title: The trim keeps each identity's latest MCP delivery of each commit
+    verification: automated-test
+    description: |
+      GIVEN one identity's two old MCP deliveries of one commit and one of another commit of the same marketplace, a second identity's old MCP listing of the first commit, and an old MCP directory listing, all below every sink's export position
+      WHEN the ledger trim runs
+      THEN the first identity's older delivery of the first commit and the directory listing are removed, each identity's most recent delivery of each commit survives, and the revocation report for each commit still names every identity it reached
+    revision: "0.6.0"
