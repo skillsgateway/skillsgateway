@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java
+index c26ddb43..961aa0dd 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java
+@@ -83,7 +83,7 @@ public class McpSkillIndexes {
+         CompletableFuture<McpSkillIndex> mine = new CompletableFuture<>();
+         Entry entry = cache.compute(
+                 marketplace,
+-                (name, current) -> current != null && current.sha().equals(sha) ? current : new Entry(sha, mine));
++                (name, current) -> new Entry(sha, mine));
+         if (entry.index() == mine) {
+             McpSkillIndex built;
+             try {

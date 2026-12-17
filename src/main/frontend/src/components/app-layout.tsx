@@ -6,6 +6,7 @@ import {
   LogOut,
   Monitor,
   Moon,
+  Plug,
   ScrollText,
   ShieldCheck,
   Lock,
@@ -36,7 +37,7 @@ import {
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import { signOut } from "@/api/client";
-import { useAccess, useAwaitingDecision, useMe, type EffectiveRole, type MeView } from "@/api/queries";
+import { useAccess, useAwaitingDecision, useMcpSettings, useMe, type EffectiveRole, type MeView } from "@/api/queries";
 import { isDecidable } from "@/lib/snapshot-roles";
 import { decodeSegment, pageTitle, useDocumentTitle, useStripSignInMarker } from "@/lib/page-address";
 
@@ -48,6 +49,8 @@ type NavItem = {
   end?: boolean;
   /** Offered only to a session holding this role: the server refuses every read behind it to anyone else. */
   needs?: "admin" | "auditor";
+  /** Offered only while the gateway serves MCP, as the settings read says. */
+  mcp?: boolean;
   /** Carries the count of snapshots awaiting a decision across marketplaces. */
   awaiting?: boolean;
   /** Fixed sections, always listed beneath the entry; the entry itself then names them, not a page. */
@@ -83,6 +86,8 @@ const groups: { label: string; items: NavItem[] }[] = [
       // scopes it was given. Personal tokens are under the user menu's Security, not here
       // (GW_AUTH_0071, GW_AUTH_0072).
       { to: "/configuration/tokens", label: "System access tokens", icon: KeyRound, needs: "admin" },
+      // Admin-only, and only while MCP is on: with it off there is nothing behind the page.
+      { to: "/configuration/mcp", label: "Skills over MCP", icon: Plug, needs: "admin", mcp: true },
       {
         to: "/integrations",
         label: "Integrations",
@@ -525,8 +530,10 @@ export function AppLayout() {
   // A hint only: the role-gated pages are protected by the server refusing their reads, not by the
   // sidebar declining to mention them. Their addresses still open, on the role they need.
   const access = useAccess();
+  const mcp = useMcpSettings(access.isAdmin);
   const offered = (item: NavItem) =>
-    item.needs === undefined || (item.needs === "admin" ? access.isAdmin : access.isAuditor);
+    (item.needs === undefined || (item.needs === "admin" ? access.isAdmin : access.isAuditor)) &&
+    (!item.mcp || mcp.data?.enabled === true);
   // A group left with nothing the session can read is not drawn at all.
   const offeredGroups = groups
     .map((group) => ({ ...group, items: group.items.filter(offered) }))

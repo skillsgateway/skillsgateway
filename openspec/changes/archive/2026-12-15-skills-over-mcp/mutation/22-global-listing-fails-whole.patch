@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java b/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
+index acecadcd..4581ac48 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
+@@ -54,7 +54,7 @@ class McpAccess {
+             if (resolved.get(marketplace.name()).global().enabled()) {
+                 try {
+                     indexes.served(marketplace.name()).ifPresent(visible::add);
+-                } catch (RuntimeException e) {
++                } catch (IllegalStateException e) {
+                     log.warn(
+                             "MCP global listing left out marketplace {}: its served snapshot could not be read",
+                             marketplace.name(),

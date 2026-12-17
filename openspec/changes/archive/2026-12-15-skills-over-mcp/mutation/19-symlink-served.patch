@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillDiscovery.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillDiscovery.java
+index 4ac59eb2..5a807b3f 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillDiscovery.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillDiscovery.java
+@@ -44,7 +44,7 @@ final class McpSkillDiscovery {
+             RevCommit commit = walk.parseCommit(ObjectId.fromString(sha));
+             for (BoundedTree.Entry entry : BoundedTree.files(repository, commit.getTree())) {
+                 // A symbolic link or a submodule is not file content a client can verify.
+-                if (entry.mode() == FileMode.REGULAR_FILE || entry.mode() == FileMode.EXECUTABLE_FILE) {
++                if (entry.mode() != FileMode.GITLINK) {
+                     files.put(entry.path(), entry);
+                 }
+             }

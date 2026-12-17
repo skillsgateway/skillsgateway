@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { expect, test } from "vitest";
+import { loadsReport } from "@/test/msw-handlers";
 import { server } from "@/test/msw-server";
 import { AdoptionPage } from "./adoption";
 
@@ -89,4 +90,47 @@ test("a_failing_presence_report_renders_an_alert", async () => {
   server.use(http.get("/api/v1/adoption/presence", () => HttpResponse.json({}, { status: 500 })));
   renderPage();
   expect(await screen.findByRole("alert")).toBeInTheDocument();
+});
+
+/**
+ * Loads appear per skill under their own heading, beside presence and not as it, and the caveats
+ * are the ones the API sent, shown on the page.
+ *
+ * @SVCs SVC_GW_OBSERVABILITY_0011
+ */
+test("loads_over_mcp_are_shown_per_skill_with_the_apis_four_caveats_on_the_page", async () => {
+  server.use(http.get("/api/v1/adoption/loads", () => HttpResponse.json(loadsReport)));
+  renderPage();
+
+  const heading = await screen.findByRole("heading", { name: "Skill loads over MCP" });
+  const section = heading.closest("section") as HTMLElement;
+  const row = await within(section).findByRole("row", { name: /api-review.*platform-skills.*1240/ });
+  expect(row).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Skill presence" })).toBeInTheDocument();
+
+  const note = within(section).getByRole("note");
+  expect(note).toHaveTextContent("What a load is, and is not");
+  expect(within(note).getAllByRole("listitem")).toHaveLength(4);
+  for (const caveat of loadsReport.caveats ?? []) {
+    expect(note).toHaveTextContent(caveat);
+  }
+});
+
+test("a_window_with_no_loads_says_so_and_still_shows_the_caveats", async () => {
+  renderPage();
+  expect(await screen.findByText(/No skill was loaded over MCP in the last 30 days/)).toBeInTheDocument();
+  expect(screen.getByText("What a load is, and is not")).toBeInTheDocument();
+});
+
+test("switching_the_window_asks_for_loads_in_that_window", async () => {
+  const asked: string[] = [];
+  server.use(
+    http.get("/api/v1/adoption/loads", ({ request }) => {
+      asked.push(new URL(request.url).searchParams.get("days") ?? "");
+      return HttpResponse.json(loadsReport);
+    }),
+  );
+  renderPage();
+  await userEvent.click(await screen.findByRole("button", { name: "7 days" }));
+  await waitFor(() => expect(asked).toContain("7"));
 });

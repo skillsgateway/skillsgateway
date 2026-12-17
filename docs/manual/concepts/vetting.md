@@ -696,6 +696,7 @@ select it.
 | `skill-field-invalid` | A field is present and breaks its constraint: wrong type, over its length limit, a `name` that is not lowercase or does not match its directory | only under enforcement |
 | `skill-not-scanned` | The `SKILL.md` was over the size limit or binary, so conformance could not be checked | only under enforcement |
 | `skill-field-unknown` | A frontmatter field the pinned specification does not define | never |
+| `mcp-degraded` | A skill relies on what does not arrive over [MCP](../reference/mcp-skills.md): its frontmatter sets `allowed-tools`, `model`, `agent`, `context` or `hooks`, which MCP clients ignore, or its plugin ships hooks or MCP servers. The message names what will not arrive | never; `INFO` |
 
 **Advisory by default.** With
 [`skills-gateway.vetting.conformance.enforce`](../reference/configuration.md#vetting)
@@ -705,6 +706,15 @@ blocking default would let one malformed skill hold up every other skill beside
 it — and a formatting defect is not what the gateway's blocking states are for.
 Set the property to `true` and the same defects become `HIGH`, blocking and
 waivable like any other finding.
+
+`mcp-degraded` is informational under both postures as well, and for a different
+reason: the skill is fine over git, which is the delivery the verdict is about
+(GW_VETTING_0073 — *Skills degraded over MCP are reported*). The reviewer sees
+that a skill depends on something [Skills over MCP](../reference/mcp-skills.md)
+does not carry; nothing is blocked and no waiver is needed. It covers every
+skill MCP would serve, including a skills directory a plugin declares outside
+`skills/`, and names each as MCP does: `<plugin>/<skill>` by the manifest's
+plugin name, or `<skill>` for a skill directory no named plugin claims.
 
 `skill-field-unknown` stays informational under both postures. The pinned
 specification is a snapshot of a document that still moves, and the
@@ -718,9 +728,13 @@ gateway. Nothing is retrieved over the network while vetting: a chain run has to
 be reproducible from the release alone, and
 [continuous re-vetting](../guides/re-vetting.md) has to be able to say whether a
 changed answer about approved content came from the content or from the rules.
-The vetter's recorded version names the pin, a digest of its constraint table
-and the posture in force — `skill-conformance@agentskills-2026-08-04+schema-2ae36a+advisory`
-— so a specification bump is visible in every run's chain identity.
+The vetter's recorded version names the pin, a digest of its constraint table,
+the version of its MCP rules and the posture in force —
+`skill-conformance@agentskills-2026-08-04+schema-2ae36a+mcp1+advisory` — so a
+specification bump is visible in every run's chain identity. The `+mcp1` part
+arrived with `mcp-degraded`: adding a rule changes the answer about unchanged
+content, so [re-vetting](../guides/re-vetting.md) records the new version when it
+next runs against an approved snapshot.
 
 !!! note "Upstream publishes no version number"
 

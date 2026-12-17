@@ -1,0 +1,2 @@
+# The runner's negative control: a mutant that changes nothing the tests can see must be reported as surviving.
+00-control-comment-only.patch|McpLoadMetricTests

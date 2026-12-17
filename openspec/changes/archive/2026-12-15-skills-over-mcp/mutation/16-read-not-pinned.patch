@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java
+index c26ddb43..43782b99 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillIndexes.java
+@@ -119,7 +119,7 @@ public class McpSkillIndexes {
+             }
+             try (Repository repository = serving.get()) {
+                 ObjectId tip = repository.resolve(GitStorage.SERVED_REF);
+-                if (tip == null || !tip.name().equals(served.sha())) {
++                if (tip == null) {
+                     return Optional.empty();
+                 }
+                 return Optional.of(

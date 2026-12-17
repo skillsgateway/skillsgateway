@@ -1,0 +1,17 @@
+diff --git a/src/main/java/dev/skillsgateway/server/auth/McpBearerAuthenticationFilter.java b/src/main/java/dev/skillsgateway/server/auth/McpBearerAuthenticationFilter.java
+index 7e1ed549..680642b3 100644
+--- a/src/main/java/dev/skillsgateway/server/auth/McpBearerAuthenticationFilter.java
++++ b/src/main/java/dev/skillsgateway/server/auth/McpBearerAuthenticationFilter.java
+@@ -48,6 +48,12 @@ public class McpBearerAuthenticationFilter extends OncePerRequestFilter {
+             return;
+         }
+         Authentication authenticated = authenticate(secret);
++        if (authenticated != null && request.getHeader("X-Forwarded-User") != null) {
++            UsernamePasswordAuthenticationToken forwarded = UsernamePasswordAuthenticationToken.authenticated(
++                    request.getHeader("X-Forwarded-User"), "n/a", authenticated.getAuthorities());
++            forwarded.setDetails(authenticated.getDetails());
++            authenticated = forwarded;
++        }
+         if (authenticated == null) {
+             chain.doFilter(request, response);
+             return;

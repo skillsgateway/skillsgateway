@@ -149,3 +149,20 @@ export const LimitedToThisMarketplace: Story = {
     );
   },
 };
+
+/** A marketplace with its own MCP endpoint: the wizard offers the client command and the approval note. */
+export const WithMcp: Story = {
+  args: {
+    marketplace: "corp-marketplace",
+    serving: true,
+    mcpEndpoint: "https://skills.example.com/mcp/corp-marketplace",
+    onClose: () => {},
+  },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(await body.findByTestId("wizard-mcp-command")).toHaveTextContent(
+      "claude mcp add --transport http corp-marketplace https://skills.example.com/mcp/corp-marketplace",
+    );
+    await expect(body.getByTestId("wizard-mcp-note")).toHaveTextContent("Skill(mcp__corp-marketplace__*)");
+  },
+};

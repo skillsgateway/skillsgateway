@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillPolicy.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillPolicy.java
+index 4a1c007b..dafecc56 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillPolicy.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillPolicy.java
+@@ -57,7 +57,7 @@ final class McpSkillPolicy {
+             SortedMap<String, BoundedTree.Entry> files,
+             Set<String> served)
+             throws IOException {
+-        if (files.size() > MAX_FILES) {
++        if (files.size() > MAX_FILES + 1) {
+             return Verdict.withhold(TOO_MANY_FILES);
+         }
+         long total = 0;

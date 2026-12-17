@@ -1,7 +1,7 @@
-import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useCreateToken } from "@/api/queries";
+import { CopyButton, Snippet } from "@/components/copy-snippet";
 import { MarketplaceScopePicker, type ScopeSelection } from "@/components/marketplace-scope-picker";
 import { SegmentedGroup } from "@/components/segmented-group";
 import { Button } from "@/components/ui/button";
@@ -15,27 +15,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
 import { DEFAULT_LIFETIME, expiryFor, LIFETIMES, type Lifetime } from "@/lib/token-lifetimes";
+import { claudeMcpAddCommand } from "@/lib/mcp-settings";
 import { scopeChoiceValid, scopesFor, wizardReachSentence } from "@/lib/token-scope";
-
-function CopyButton({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error("Could not access the clipboard");
-    }
-  };
-  return (
-    <Button variant="outline" size="icon" aria-label={label} onClick={() => void copy()}>
-      {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-    </Button>
-  );
-}
 
 /**
  * The credential step: name git's `store` helper for this origin only, then hand it the token.
@@ -54,44 +36,6 @@ function credentialCommand(origin: string, protocol: string, host: string): stri
     `printf 'Token: ' && read -rs SGW_TOKEN && echo && ` +
     `printf 'protocol=${scheme}\\nhost=${host}\\nusername=token\\npassword=%s\\n' "$SGW_TOKEN" ` +
     `| git credential approve; unset SGW_TOKEN`
-  );
-}
-
-/**
- * One command with its own copy control.
- *
- * `lead` marks the credential line — the one a consumer who copies a single thing should copy.
- * That emphasis is carried by the box, not by a differently shaped control: all three snippets
- * copy from the same corner with the same icon button, so the set reads as one family.
- */
-function Snippet({
-  title,
-  command,
-  copyLabel,
-  testId,
-  lead = false,
-}: {
-  title: string;
-  command: string;
-  copyLabel: string;
-  testId: string;
-  lead?: boolean;
-}) {
-  return (
-    <div className="space-y-1">
-      <div className="text-sm font-medium">{title}</div>
-      <div
-        className={cn(
-          "flex items-start gap-2 rounded-md border p-3",
-          lead ? "border-primary/40 bg-primary/5" : "bg-muted",
-        )}
-      >
-        <code data-testid={testId} className="min-w-0 flex-1 font-mono text-xs whitespace-pre-wrap break-all">
-          {command}
-        </code>
-        <CopyButton value={command} label={copyLabel} />
-      </div>
-    </div>
   );
 }
 
@@ -130,15 +74,18 @@ export function HeldNotice({ marketplace }: { marketplace: string }) {
  * (the server never returns one, and this component never stores one). No command carries it:
  * the credential step reads it at a prompt.
  *
- * @Requirements GW_AUTH_0014, GW_AUTH_0043, GW_AUTH_0062, GW_AUTH_0063, GW_AUTH_0079, GW_AUTH_0081
+ * @Requirements GW_AUTH_0014, GW_AUTH_0043, GW_AUTH_0062, GW_AUTH_0063, GW_AUTH_0079, GW_AUTH_0081, GW_FACADE_0042
  */
 export function SetupWizard({
   marketplace,
   serving,
+  mcpEndpoint = null,
   onClose,
 }: {
   marketplace: string;
   serving: boolean;
+  /** The marketplace's own MCP endpoint; the MCP option is offered only when there is one. */
+  mcpEndpoint?: string | null;
   onClose: () => void;
 }) {
   const create = useCreateToken();
@@ -304,6 +251,23 @@ export function SetupWizard({
             copyLabel="Copy clone command"
             testId="wizard-clone-command"
           />
+          {mcpEndpoint ? (
+            <div className="space-y-2">
+              <Snippet
+                title="Or use it over MCP (skills only)"
+                command={claudeMcpAddCommand(marketplace, mcpEndpoint)}
+                copyLabel="Copy MCP add command"
+                testId="wizard-mcp-command"
+              />
+              <p data-testid="wizard-mcp-note" className="text-xs text-muted-foreground">
+                Replace <span className="font-mono">&lt;token&gt;</span> with a token that may read
+                this marketplace. Claude Code asks for approval for each skill version unless an
+                administrator allows{" "}
+                <span className="font-mono">Skill(mcp__{marketplace}__*)</span> in managed
+                settings.
+              </p>
+            </div>
+          ) : null}
           <p data-testid="wizard-ledger-note" className="text-xs text-muted-foreground">
             The facade serves only the approved snapshot of this marketplace, on the single branch
             'main'. Each fetch it serves is recorded on the audit ledger under your identity; a
