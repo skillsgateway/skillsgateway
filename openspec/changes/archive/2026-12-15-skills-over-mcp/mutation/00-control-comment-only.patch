@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpCursor.java b/src/main/java/dev/skillsgateway/server/mcp/McpCursor.java
+index f82fbcd2..9abf31e8 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpCursor.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpCursor.java
+@@ -4,7 +4,7 @@ import io.modelcontextprotocol.modern.McpException;
+ import java.nio.charset.StandardCharsets;
+ import java.util.Base64;
+ 
+-/** An opaque page cursor: the offset into a sorted listing. A cursor this server did not write is refused. */
++/** An opaque page cursor (control mutant): the offset into a sorted listing. A cursor this server did not write is refused. */
+ final class McpCursor {
+ 
+     private static final String PREFIX = "o:";

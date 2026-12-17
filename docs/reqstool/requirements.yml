@@ -483,10 +483,10 @@ requirements:
   - id: GW_VETTING_0016
     title: Re-vetting violations are announced with their affected consumers
     significance: shall
-    description: The system shall emit a lifecycle event when a re-vetting run finds a violation on an approved snapshot and a further lifecycle event when a snapshot is revoked, and shall report, from the append-only fetch ledger, every authenticated identity that received that snapshot's content through the git facade together with how often and when it last did.
-    rationale: A retroactive violation is only actionable if the operator can see who already has the content; the ledger has recorded exactly that since the first fetch, so the blast radius is a report rather than an investigation, and an event is what lets a receiver act without polling.
+    description: The system shall emit a lifecycle event when a re-vetting run finds a violation on an approved snapshot and a further lifecycle event when a snapshot is revoked, and shall report, from the append-only fetch ledger, every authenticated identity that received any of that snapshot's content, through the git facade or over MCP, where over MCP a listing or an entry of a skill delivers its frontmatter, a listing of a skill's root directory delivers its SKILL.md's description, and a read of a skill's file delivers that file, together with how often and when it last did.
+    rationale: A retroactive violation is only actionable if the operator can see who already has the content; the ledger has recorded exactly that since the first fetch, so the blast radius is a report rather than an investigation, and an event is what lets a receiver act without polling. Over MCP a host puts a skill's description into the model's context from the listing alone, so a violation in the frontmatter reached every client that listed the skill, not only those that loaded it.
     categories: ["security", "interaction-capability"]
-    revision: 0.1.0
+    revision: 0.6.0
 
   - id: GW_VETTING_0017
     title: Re-vetting and revocation are audit-logged
@@ -1702,22 +1702,22 @@ requirements:
   - id: GW_RETENTION_0009
     title: Audit ledger read entries are trimmed only behind every sink's export position
     significance: shall
-    description: "The system shall, while retention is enabled and a ledger maximum age is configured, remove during its scheduled hard-delete compaction pass those append-only audit ledger entries that record a facade read — a ref advertisement or a pack send — whose timestamp is older than that maximum age and whose ledger position is at or below the lowest export position held by any enabled audit export sink; shall remove nothing while no enabled sink exists or no maximum age is configured; shall bound each pass by a fixed work budget and resume on the next pass rather than exceed it; and shall report per pass how many entries it removed and which sink holds the position that bounded it."
+    description: "The system shall, while retention is enabled and a ledger maximum age is configured, remove during its scheduled hard-delete compaction pass those append-only audit ledger entries that record a read the gateway served — a facade ref advertisement or pack send, or an MCP skill listing, skill retrieval, file read or directory listing — whose timestamp is older than that maximum age and whose ledger position is at or below the lowest export position held by any enabled audit export sink; shall remove nothing while no enabled sink exists or no maximum age is configured; shall bound each pass by a fixed work budget and resume on the next pass rather than exceed it; and shall report per pass how many entries it removed and which sink holds the position that bounded it."
     rationale: "Nothing else bounds the one table that grows with every client poll, and an operator under a retention obligation has no mechanism at all today. The export position required by GW_AUDIT_0004 is the only evidence the gateway has that some other system now holds an entry, so trimming behind it is the one deletion that destroys no record; a deployment that exports nothing is deliberately left unbounded rather than silently stripped of its only copy of the evidence, which makes registering a destination the stated price of bounding the table rather than a surprise. The work budget exists because the pass shares a lease with compaction and must not hold it indefinitely on the first run against a table years deep."
     references:
       requirement_ids: ["GW_AUDIT_0004"]
     categories: ["security", "reliability"]
-    revision: 0.1.0
+    revision: 0.6.0
 
   - id: GW_RETENTION_0010
     title: Administrative ledger entries are never trimmed
     significance: shall
-    description: "The system shall never remove an append-only audit ledger entry recording an administrative action, whatever its age and whatever the export positions permit, admitting to trimming only a closed set of facade read events so that a ledger event kind introduced later is not eligible until it is deliberately admitted."
+    description: "The system shall never remove an append-only audit ledger entry recording an administrative action, whatever its age and whatever the export positions permit, admitting to trimming only a closed set of read events, the facade's and MCP's, so that a ledger event kind introduced later is not eligible until it is deliberately admitted."
     rationale: "The compliance-bearing half of the ledger is also its low-volume half, so exempting it costs nothing and removes the whole class of error where a retention setting quietly erases the record of who decided what. This is the principle GW_RETENTION_0008 already fixes for revocation, generalised to the whole administrative half rather than restated as a new one. The admitted set is closed rather than open because the failure modes are not symmetric: a forgotten addition grows the table, while a forgotten exclusion deletes evidence."
     references:
       requirement_ids: ["GW_RETENTION_0008"]
     categories: ["security", "functional-suitability"]
-    revision: 0.2.0
+    revision: 0.6.0
 
   - id: GW_RETENTION_0011
     title: Delivered and failed webhook deliveries are removed after a bounded age
@@ -1730,14 +1730,14 @@ requirements:
     revision: 0.1.0
 
   - id: GW_RETENTION_0012
-    title: The ledger trim keeps each identity's latest pack send per marketplace
+    title: The ledger trim keeps each identity's latest delivery
     significance: shall
-    description: "The system shall, when trimming audit ledger read entries, keep for each identity and marketplace the most recent pack-send entry that records a delivered commit, whatever its age and whatever the export positions permit."
-    rationale: "The staleness and presence reports say what an identity holds from its most recent fetch of a marketplace. A trim that took that entry would drop the identity from both, and the identities whose latest fetch is oldest are the ones a recall most needs to find. Keeping one entry per identity and marketplace leaves the table bounded by the estate's size rather than by its traffic."
+    description: "The system shall, when trimming audit ledger read entries, keep for each identity and marketplace the most recent pack-send entry that records a delivered commit, and for each identity, marketplace and commit the most recent MCP entry that delivered that commit's content (a skill listing, skill retrieval, load or file read), whatever their age and whatever the export positions permit."
+    rationale: "The staleness and presence reports say what an identity holds from its most recent fetch of a marketplace. A trim that took that entry would drop the identity from both, and the identities whose latest fetch is oldest are the ones a recall most needs to find. An MCP client holds no clone whose commit a later fetch replaces: each commit it was served reached its context, so the entry that names it to a revocation is kept per commit, not per marketplace. Keeping one entry per identity and marketplace, and one per identity and served commit over MCP, leaves the table bounded by the estate's size and its approvals rather than by its traffic."
     references:
-      requirement_ids: ["GW_RETENTION_0009", "GW_OBSERVABILITY_0002", "GW_OBSERVABILITY_0006"]
+      requirement_ids: ["GW_RETENTION_0009", "GW_OBSERVABILITY_0002", "GW_OBSERVABILITY_0006", "GW_VETTING_0016"]
     categories: ["functional-suitability", "security"]
-    revision: 0.5.0
+    revision: 0.6.0
 
   - id: GW_VETTING_0038
     title: Chain staleness is stated at the approval gate
@@ -3814,3 +3814,133 @@ requirements:
     rationale: "The upgrade deletes the database's record of hosted marketplaces and leaves their repositories, which are the only copy of each publisher's source; an administrator who is not told where they are cannot copy them before someone tidies the data directory. The list is read rather than stored so that nothing has to be cleaned up afterwards, and it offers no delete so that no click removes a source of record."
     categories: ["functional-suitability", "interaction-capability"]
     revision: 0.5.0
+
+  - id: GW_FACADE_0037
+    title: Skills over MCP serving surface
+    significance: shall
+    description: "The system shall, only while the deployment enables it, serve the skill directories of each marketplace's currently served approved snapshot over the Model Context Protocol Skills extension, read-only and stateless, for protocol revision 2026-07-28: it shall advertise the extension in server discovery, list skills, return a skill's frontmatter verbatim with every file of the skill and each file's SHA-256 digest and size computed from the served commit, read a file's bytes and list a directory from that same commit, mark every result private to the credential with a time to live, never answer a skill as dynamic, never serve content from quarantine or from a snapshot that is no longer served, never resolve a path outside the skill's own directory, and, while the deployment does not enable it, answer every request under the MCP path exactly as an unknown path and advertise no MCP capability."
+    rationale: "A second door is only acceptable with the first door's invariants: approved, SHA-pinned content and nothing else. Digests computed from the served commit let a client verify what it loaded against what was approved, and an off switch that leaves no trace keeps the surface absent where it is not wanted."
+    references:
+      requirement_ids: ["GW_FACADE_0001"]
+    categories: ["functional-suitability", "security", "compatibility"]
+    revision: 0.6.0
+
+  - id: GW_FACADE_0038
+    title: Global and per-marketplace MCP endpoints
+    significance: shall
+    description: "The system shall serve a marketplace's skills at an endpoint of its own while that marketplace's endpoint setting is on, and through one global endpoint that lists the skills of every marketplace whose global setting is on, naming each skill on the marketplace endpoint by plugin and skill and on the global endpoint by marketplace, plugin and skill; and shall answer a marketplace endpoint whose setting is off, and any skill on the global endpoint of a marketplace whose global setting is off, exactly as it answers an unknown marketplace or skill."
+    rationale: "One connection for everything is the easy path; one per marketplace gives clear names, per-marketplace client rules and a way round clients' per-server skill limits. Each route has to honour its own setting, or turning one off would be a label rather than a control."
+    references:
+      requirement_ids: ["GW_FACADE_0037"]
+    categories: ["functional-suitability", "security"]
+    revision: 0.6.0
+
+  - id: GW_FACADE_0039
+    title: MCP endpoint settings resolution
+    significance: shall
+    description: "The system shall resolve each marketplace's MCP endpoint setting and global setting independently from its own override if it has one, otherwise from a global default an administrator can change, otherwise from a built-in default of off, so that enabling MCP serves no marketplace until one is opted in; shall report for each marketplace and setting which of the three it resolved from; shall keep an override in force even when it equals the global default, so that a later change to the global default does not reach that marketplace; shall return a marketplace to the global default only when its override is cleared; shall let only administrators change or clear a setting; and shall record every change and clear on the audit ledger with the acting identity, the marketplace, the setting, the value and the reason."
+    rationale: "Resolving like the vetting chain's settings lets one change of the global default reach every marketplace that has no setting of its own, so making MCP opt-in instead of opt-out is one act rather than thirty, while a marketplace an administrator decided about deliberately stays decided."
+    references:
+      requirement_ids: ["GW_FACADE_0038"]
+    categories: ["functional-suitability", "security"]
+    revision: 0.6.0
+
+  - id: GW_FACADE_0040
+    title: Bulk change of MCP settings
+    significance: shall
+    description: "The system shall let an administrator, and no one else, apply one change of MCP settings (set the endpoint setting, set the global setting, or clear overrides) to a list of marketplaces in one request; shall validate the request as a whole and change nothing when it is invalid; shall then apply it to each marketplace separately, reporting for each whether it was applied, unchanged or failed and why; shall answer a complete success and a partial failure distinguishably; and shall write one audit ledger entry per marketplace actually changed, all carrying the same correlation identifier that the response returns."
+    rationale: "A setting that has to be changed one marketplace at a time is not usable across an estate of thirty. An auditor has to read the result as one act, not a loop, and a partial failure must say which marketplaces it left as they were."
+    references:
+      requirement_ids: ["GW_FACADE_0039"]
+    categories: ["functional-suitability", "interaction-capability"]
+    revision: 0.6.0
+
+  - id: GW_FACADE_0041
+    title: Skills MCP cannot carry as approved are withheld
+    significance: shall
+    description: "The system shall withhold from MCP, whole, any skill it cannot serve as approved, including one whose directory exceeds the Skills extension's per-skill limits of 512 files or 16 MiB in total, shall never serve such a skill truncated or repaired, and shall report each withheld skill with its marketplace and the reason it is withheld to administrators."
+    rationale: "A truncated or repaired skill verifies against digests that describe something other than what was approved, and a client cannot tell. Withholding it and saying so is the only answer that keeps a load equal to the approved content. The reasons beyond the limits are properties of the extension and of JSON, so they are documented with the surface rather than enumerated here."
+    references:
+      requirement_ids: ["GW_FACADE_0037"]
+    categories: ["functional-suitability", "security"]
+    revision: 0.6.0
+
+  - id: GW_FACADE_0042
+    title: Skills over MCP in the admin portal
+    significance: shall
+    description: "The system shall show administrators in the portal, while the deployment enables MCP, a page with the global endpoint, the two global defaults and each marketplace's two settings with the source each resolved from, a way to clear a marketplace's override, and a bulk edit that shows each selected marketplace's settings now and after the change before it is applied and each marketplace's result afterwards; shall show on a marketplace's settings its MCP endpoint, its two settings with their source and a client configuration snippet; and shall offer MCP as a way to connect in the client set-up wizard where the marketplace is served over MCP."
+    rationale: "Settings an administrator cannot see the effect of before applying them get applied wrongly, and a surface whose address and client configuration nobody can find goes unused."
+    references:
+      requirement_ids: ["GW_FACADE_0039", "GW_FACADE_0040"]
+    categories: ["functional-suitability", "interaction-capability"]
+    revision: 0.6.0
+
+  - id: GW_AUTH_0092
+    title: MCP authentication and marketplace scope
+    significance: shall
+    description: "The system shall authenticate every MCP request itself, accepting only a gateway access token presented as a bearer token and, where the deployment enables identity-provider bearer tokens on the facade, an identity-provider token validated exactly as the facade validates one, audience included; shall never authenticate an MCP request by session or cookie, nor take an identity from any header other than the credential; shall refuse a revoked, expired, malformed or wrong-audience credential and a machine credential exactly as it refuses a missing one; and shall filter every listing to the marketplaces the credential may read and answer a skill or file of any other marketplace, on either endpoint, exactly as it answers an unknown one."
+    rationale: "The MCP surface is a door to the same content as the facade, so it has to be locked with the same key. An answer that differs between out of scope and unknown would tell a scoped token which marketplaces exist, and an identity asserted by an intermediary would make the ledger record whoever the intermediary named."
+    references:
+      requirement_ids: ["GW_AUTH_0006", "GW_AUTH_0040"]
+    categories: ["security"]
+    revision: 0.6.0
+
+  - id: GW_AUTH_0093
+    title: MCP authorization discovery
+    significance: shall
+    description: "The system shall, while MCP is enabled, publish OAuth 2.0 Protected Resource Metadata for the MCP endpoints naming the gateway as the resource and, where the deployment enables identity-provider bearer tokens, the configured identity provider as the authorization server, and shall point to that metadata in the challenge of every unauthenticated MCP request; and shall publish none of it while MCP is disabled."
+    rationale: "Clients that implement MCP authorization discover how to obtain a token from the resource's metadata; without it the only path is a pasted static token, and with it pointing anywhere but the configured provider the token obtained would not be accepted."
+    references:
+      requirement_ids: ["GW_AUTH_0092"]
+    categories: ["compatibility", "security"]
+    revision: 0.6.0
+
+  - id: GW_AUDIT_0011
+    title: MCP reads on the ledger
+    significance: shall
+    description: "The system shall append to the audit ledger, before answering, every MCP skill listing, skill retrieval, file read and directory listing it serves, attributed to the authenticated identity and credential kind, with the marketplace and the served SHA, and with the skill and the file wherever the request addresses them, recording a listing once for each marketplace it lists, and shall distinguish a read of a skill's SKILL.md, which is a load, from a read of any other file."
+    rationale: "Every fetch landing on the ledger is the invariant the second door has to keep. Separating a load from a supporting-file read is what lets usage be counted from the gateway's own actions and recall answer who loaded a skill."
+    references:
+      requirement_ids: ["GW_AUDIT_0001", "GW_FACADE_0037"]
+    categories: ["security", "functional-suitability"]
+    revision: 0.6.0
+
+  - id: GW_OBSERVABILITY_0009
+    title: Identity-free skill load metric
+    significance: shall
+    description: "The system shall count every skill load it serves over MCP in an always-recorded metric whose only tags are closed vocabularies, naming no marketplace, skill, principal, credential or other identity, and shall leave per-marketplace and per-skill load figures to the adoption report."
+    rationale: "Operators need a load rate to see that the surface works and to alert on it, which needs no names. A per-skill figure belongs in the adoption report, where its caveats travel with it; in a metrics backend it would be graphed without them and read as usage it does not measure, and its series would grow with the estate."
+    references:
+      requirement_ids: ["GW_OBSERVABILITY_0003"]
+    categories: ["functional-suitability"]
+    revision: 0.6.0
+
+  - id: GW_OBSERVABILITY_0010
+    title: Skill loads in adoption reporting
+    significance: shall
+    description: "The system shall report, to auditors and administrators, the number of skill loads over MCP per skill in a chosen window, derived only from the ledger's load entries and never from anything a client reports, never broken down by identity; shall state in the response and on the portal's adoption page that the figure is a lower bound because clients cache what they loaded, that it can over-count where a host reads every skill at import, that it measures retrieval and not adherence, and that it does not see git consumers; and shall show it beside presence and not as presence."
+    rationale: "A load is the first usage signal the gateway observes itself, and the cheapest way to misuse it is to read it as adherence or as a census. The caveats have to travel with the number, or it will be read as the invocation measure ADR 0016 refused."
+    references:
+      requirement_ids: ["GW_OBSERVABILITY_0006", "GW_OBSERVABILITY_0008", "GW_AUDIT_0011"]
+    categories: ["functional-suitability"]
+    revision: 0.6.0
+
+  - id: GW_ESTATE_0007
+    title: Declarative MCP settings
+    significance: shall
+    description: "The system shall let the declarative estate declare each marketplace's MCP endpoint and global settings and the two global defaults, shall reconcile a declared value that differs from the stored one through the same audited path the API uses, and shall leave any setting the estate does not declare untouched."
+    rationale: "MCP settings are API-managed runtime state, so an estate that cannot declare them cannot reproduce a gateway; reconciling through the API's own path keeps estate changes on the ledger like any other."
+    references:
+      requirement_ids: ["GW_ESTATE_0001", "GW_FACADE_0039"]
+    categories: ["functional-suitability", "maintainability"]
+    revision: 0.6.0
+
+  - id: GW_VETTING_0073
+    title: Skills degraded over MCP are reported
+    significance: shall
+    description: "The system shall raise a non-blocking finding on a skill whose frontmatter uses a field that MCP clients ignore, or whose plugin ships hooks or MCP servers, naming the skill and what will not arrive over MCP, and shall not let that finding affect approval for delivery over git."
+    rationale: "A skill that relies on its plugin's hooks or bundled server works over git and arrives degraded over MCP. Reviewers should see that before it is served, without it blocking the git delivery where it works."
+    references:
+      requirement_ids: ["GW_FACADE_0037"]
+    categories: ["functional-suitability"]
+    revision: 0.6.0

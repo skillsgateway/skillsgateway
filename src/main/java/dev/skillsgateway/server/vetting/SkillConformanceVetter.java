@@ -1,11 +1,14 @@
 package dev.skillsgateway.server.vetting;
 
 import dev.skillsgateway.server.config.SkillsGatewayProperties;
+import dev.skillsgateway.server.ingestion.SkillLayout;
 import dev.skillsgateway.server.policy.SkillFrontmatter;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /**
@@ -36,9 +39,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class SkillConformanceVetter implements Vetter {
 
-    private static final String SKILL_FILE = "/SKILL.md";
-    private static final String SKILLS_DIRECTORY = "skills";
-
     private final SkillSpec spec;
     private final boolean enforce;
 
@@ -65,7 +65,7 @@ public class SkillConformanceVetter implements Vetter {
     @Override
     @Requirements({"GW_INGEST_0028"})
     public String version() {
-        return spec.version() + "+" + (enforce ? "enforce" : "advisory");
+        return spec.version() + "+mcp1+" + (enforce ? "enforce" : "advisory");
     }
 
     @Override
@@ -81,6 +81,7 @@ public class SkillConformanceVetter implements Vetter {
     public Verdict vet(SnapshotUnderVetting snapshot) {
         List<Finding> findings = new ArrayList<>();
         int[] counts = new int[2]; // {examined, unread}
+        Map<String, SkillFrontmatter.Parsed> examined = new HashMap<>();
         try {
             snapshot.walk(SkillConformanceVetter::skillDefinition, (path, content) -> {
                 String text = ContentRules.text(content);
@@ -98,15 +99,76 @@ public class SkillConformanceVetter implements Vetter {
                     return;
                 }
                 counts[0]++;
-                for (SkillSpec.Defect defect : spec.validate(directoryOf(path), SkillFrontmatter.parse(text))) {
+                SkillFrontmatter.Parsed frontmatter = SkillFrontmatter.parse(text);
+                // The directory's name is the value the specification requires `name` to equal.
+                for (SkillSpec.Defect defect : spec.validate(SkillLayout.nameOf(path), frontmatter)) {
                     findings.add(new Finding(defect.ruleId(), severityOf(defect), path, defect.message()));
                 }
+                examined.put(path, frontmatter);
             });
         } catch (IOException e) {
             // Reading the snapshot failed midway; the chain records this as an error, which blocks.
             throw new IllegalStateException("cannot read snapshot content", e);
         }
+        findings.addAll(mcpDegraded(snapshot, examined));
         return Verdict.of(findings, summary(counts[0], counts[1]));
+    }
+
+    /**
+     * What will not arrive over MCP (GW_VETTING_0073), for every skill MCP would serve and under the name
+     * it serves it by, including a skill directory a plugin declares outside the {@code skills/} layout.
+     * Always INFO and never through {@link #conformanceSeverity()}: the skill works over git, so enforce
+     * mode must not raise it.
+     */
+    @Requirements({"GW_VETTING_0073"})
+    private static List<Finding> mcpDegraded(
+            SnapshotUnderVetting snapshot, Map<String, SkillFrontmatter.Parsed> examined) {
+        McpDegradation degradation = new McpDegradation(snapshot);
+        List<SkillLayout.Skill> served;
+        try {
+            served = degradation.served();
+        } catch (IOException | RuntimeException e) {
+            // Unreadable plugin declarations are the executable-surface vetter's finding, not this one's;
+            // without them only the layout's own skills are known.
+            served = examined.keySet().stream()
+                    .sorted()
+                    .map(SkillLayout.Skill::plain)
+                    .toList();
+        }
+        List<Finding> findings = new ArrayList<>();
+        for (SkillLayout.Skill skill : served) {
+            SkillFrontmatter.Parsed frontmatter = examined.containsKey(skill.skillMd())
+                    ? examined.get(skill.skillMd())
+                    : frontmatterOf(snapshot, skill.skillMd());
+            if (frontmatter == null) {
+                continue;
+            }
+            List<String> fields = McpDegradation.ignoredFields(frontmatter.fields());
+            String shipped;
+            try {
+                shipped = degradation.shipped(skill.root());
+            } catch (IOException | RuntimeException e) {
+                shipped = null;
+            }
+            if (!fields.isEmpty() || shipped != null) {
+                findings.add(new Finding(
+                        "mcp-degraded",
+                        Severity.INFO,
+                        skill.skillMd(),
+                        McpDegradation.message(skill.qualifiedPath(), fields, shipped)));
+            }
+        }
+        return findings;
+    }
+
+    /** A SKILL.md outside the layout the walk selects, or {@code null} when it cannot be read as text. */
+    private static SkillFrontmatter.Parsed frontmatterOf(SnapshotUnderVetting snapshot, String path) {
+        try {
+            String text = ContentRules.text(snapshot.read(path));
+            return text == null ? null : SkillFrontmatter.parse(text);
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     /**
@@ -144,28 +206,12 @@ public class SkillConformanceVetter implements Vetter {
     }
 
     /**
-     * The specification's own layout: a skill is a directory under a plugin's {@code skills/}
-     * holding a SKILL.md. Declared as the walk's selection so no other blob is opened on this
-     * vetter's behalf (GW_VETTING_0030). Shape, not manifest: a skill directory the manifest happens
-     * not to declare is still content the snapshot ships, and consulting the manifest would let an
-     * upstream hide a skill from conformance by omitting its plugin.
+     * The specification's own layout, {@link SkillLayout#isSkillDefinition}: a skill is a directory under
+     * a plugin's {@code skills/} holding a SKILL.md. Declared as the walk's selection so no other blob is
+     * opened on this vetter's behalf (GW_VETTING_0030). Shape, not manifest: consulting the manifest
+     * would let an upstream hide a skill from conformance by omitting its plugin.
      */
     static boolean skillDefinition(String path) {
-        if (!path.endsWith(SKILL_FILE)) {
-            return false;
-        }
-        String directory = path.substring(0, path.length() - SKILL_FILE.length());
-        int slash = directory.lastIndexOf('/');
-        if (slash < 0) {
-            return false;
-        }
-        String parent = directory.substring(0, slash);
-        return parent.equals(SKILLS_DIRECTORY) || parent.endsWith('/' + SKILLS_DIRECTORY);
-    }
-
-    /** The skill's directory name — the value the specification requires {@code name} to equal. */
-    private static String directoryOf(String path) {
-        String directory = path.substring(0, path.length() - SKILL_FILE.length());
-        return directory.substring(directory.lastIndexOf('/') + 1);
+        return SkillLayout.isSkillDefinition(path);
     }
 }

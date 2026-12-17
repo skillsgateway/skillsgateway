@@ -228,13 +228,20 @@ public class FetchLogRepository {
     }
 
     /**
-     * Every identity that has fetched one commit through the facade, with how often and when it
-     * last did (GW_VETTING_0016) — the blast-radius report of ARCHITECTURE.md §5, answered from the ledger
+     * Every identity that has received one commit's content, through the git facade or over MCP, with
+     * how often and when it last did (GW_VETTING_0016) — the blast-radius report of ARCHITECTURE.md §5, answered from the ledger
      * the gateway has been keeping all along rather than from anything new.
      *
-     * <p>Only {@code upload-pack} entries count. A ref advertisement ({@code info-refs}) happens on
-     * every {@code git fetch} whether or not anything is transferred, so counting it would name
-     * teams that never received the content and bury the ones that did.
+     * <p>Only deliveries count: {@code upload-pack}, and over MCP {@code mcp-load} and {@code mcp-read},
+     * which hand over a skill's files, and {@code mcp-list} and {@code mcp-get}, which hand over its
+     * frontmatter. A host puts a skill's {@code description} into the model's context from the listing
+     * alone, so a violation in the frontmatter reached every client that listed it. So does a listing
+     * of a skill's root directory, which describes its {@code SKILL.md} from that frontmatter. A ref
+     * advertisement ({@code info-refs}) and any other directory listing carry no content; counting them
+     * would name identities that never received any and bury the ones that did.
+     *
+     * <p>{@code fetches} counts deliveries: one per pack over git, one per listing, entry or file over
+     * MCP, so the two are not comparable figure for figure.
      *
      * <p>This names principals, not teams: the gateway knows who authenticated, and mapping a
      * principal to a team is the identity provider's knowledge, not the ledger's. Direct
@@ -245,7 +252,8 @@ public class FetchLogRepository {
         // Bound to the marketplace (GW_AUTH_0056): one commit served by two marketplaces reached two
         // audiences, and this report is read by one marketplace's approver.
         return jdbc.sql("SELECT principal, COUNT(*) AS fetches, MAX(ts) AS last_fetch FROM fetch_log"
-                        + " WHERE marketplace_id = :marketplaceId AND sha = :sha AND event = 'upload-pack'"
+                        + " WHERE marketplace_id = :marketplaceId AND sha = :sha"
+                        + " AND (event = 'upload-pack' OR " + mcpDelivery("fetch_log") + ")"
                         + " AND principal IS NOT NULL GROUP BY principal ORDER BY MAX(ts) DESC")
                 .param("marketplaceId", marketplaceId)
                 .param("sha", sha)
@@ -254,13 +262,26 @@ public class FetchLogRepository {
                 .list();
     }
 
+    /**
+     * The MCP entries that delivered a commit's content to their identity: a listing, an entry, a load,
+     * a file read, or a listing of a skill's root directory ({@code path=.}), which describes its
+     * {@code SKILL.md}. Shared by the revocation report and the trim that keeps what it reads.
+     */
+    private static String mcpDelivery(String alias) {
+        return ("(%1$s.event IN ('mcp-list', 'mcp-get', 'mcp-load', 'mcp-read')"
+                        + " OR (%1$s.event = 'mcp-directory' AND %1$s.detail LIKE '%% path=.'))")
+                .formatted(alias);
+    }
+
     /** One identity that received a snapshot's content through the facade. */
-    @Schema(description = "An identity that fetched a snapshot's content through the git facade")
+    @Schema(description = "An identity that received a snapshot's content, through the git facade or over MCP")
     public record Fetcher(
             @Schema(description = "Authenticated identity that fetched it")
             String principal,
 
-            @Schema(description = "How many times it received a pack for this commit")
+            @Schema(
+                    description = "How many times it received this commit's content: packs over git, listings,"
+                            + " entries and files over MCP")
             long fetches,
 
             @Schema(description = "The most recent of those fetches")
@@ -285,6 +306,31 @@ public class FetchLogRepository {
                         Timestamps.instant(rs, "last_fetch")))
                 .list();
     }
+
+    /**
+     * Skill loads over MCP since the window start (GW_OBSERVABILITY_0010): the {@code mcp-load} entries,
+     * grouped by marketplace and the skill the entry's detail names. It selects no identity column, so
+     * nothing built on it can break loads down by who read.
+     */
+    @Requirements({"GW_OBSERVABILITY_0010"})
+    public List<SkillLoads> mcpLoadsSince(Instant since) {
+        return jdbc.sql("SELECT marketplace, substring(detail from '^skill=(.*) path=') AS skill,"
+                        + " COUNT(*) AS loads, MAX(ts) AS last_load FROM fetch_log"
+                        + " WHERE event = 'mcp-load' AND ts >= :since AND detail ~ '^skill=.* path='"
+                        + " GROUP BY marketplace, substring(detail from '^skill=(.*) path=')"
+                        + " ORDER BY marketplace, COUNT(*) DESC, 2")
+                .param("since", since.atOffset(ZoneOffset.UTC))
+                .query((rs, rowNum) -> new SkillLoads(
+                        rs.getString("marketplace"),
+                        rs.getString("skill"),
+                        rs.getLong("loads"),
+                        Timestamps.instant(rs, "last_load")))
+                .list();
+    }
+
+    /** One skill's {@code mcp-load} entries in a window; {@code skill} is {@code <plugin>/<skill>} or {@code <skill>}. */
+    @Schema(name = "SkillLoads", description = "One skill's loads over MCP in a window")
+    public record SkillLoads(String marketplace, String skill, long loads, Instant lastLoad) {}
 
     /**
      * The same window aggregated per marketplace (GW_OBSERVABILITY_0001). Its own query rather than a sum over
@@ -464,8 +510,9 @@ public class FetchLogRepository {
      *
      * <p>An <b>allowlist</b>, not a denylist, and the asymmetry is the whole reason: a ledger event
      * kind added later and forgotten here grows the table, while one forgotten from a denylist
-     * deletes evidence. These two are the facade reads — the rows that exist in their millions
-     * because every client poll writes one — and everything else in this table is the
+     * deletes evidence. These are the reads the gateway served, over git and over MCP (ADR 0026) —
+     * the rows that exist in their millions because every client poll writes one — and everything
+     * else in this table, MCP settings changes included, is the
      * administrative and publication record, which is the compliance-bearing half and also the
      * small one, so exempting all of it costs nothing.
      *
@@ -473,7 +520,8 @@ public class FetchLogRepository {
      * the client address on a facade entry and the literal {@code admin} only on an administrative
      * one, so it is an IP most of the time and cannot carry this decision.
      */
-    public static final Set<String> TRIMMABLE_EVENTS = Set.of("info-refs", "upload-pack");
+    public static final Set<String> TRIMMABLE_EVENTS =
+            Set.of("info-refs", "upload-pack", "mcp-list", "mcp-get", "mcp-load", "mcp-read", "mcp-directory");
 
     /**
      * Rows in the ledger, from the planner's estimate rather than a count (GW_OBSERVABILITY_0003).
@@ -520,17 +568,24 @@ public class FetchLogRepository {
      *
      * <p>Each identity's latest pack send of a marketplace stays (GW_RETENTION_0012): it is what
      * {@link #latestFetchPerIdentity()} reads, so taking it would drop the identity from the
-     * staleness and presence reports.
+     * staleness and presence reports. So does each identity's latest MCP delivery of a commit: an MCP
+     * client holds no clone, so that entry is what {@link #fetchersOf(long, String)} names it from when
+     * the commit is revoked.
      */
     @Requirements({"GW_RETENTION_0009", "GW_RETENTION_0010", "GW_RETENTION_0012"})
     public int trimChunk(Instant cutoff, long watermark, int limit) {
         return jdbc.sql("DELETE FROM fetch_log WHERE id IN ("
                         + " SELECT f.id FROM fetch_log f"
                         + "  WHERE f.event = ANY(:events) AND f.ts < :cutoff AND f.id <= :watermark"
-                        + "   AND (f.event <> 'upload-pack' OR f.principal IS NULL OR f.sha IS NULL"
-                        + "    OR EXISTS (SELECT 1 FROM fetch_log n WHERE n.event = 'upload-pack'"
+                        + "   AND (f.principal IS NULL OR f.sha IS NULL"
+                        + "    OR (f.event <> 'upload-pack' AND NOT " + mcpDelivery("f") + ")"
+                        + "    OR (f.event = 'upload-pack' AND EXISTS (SELECT 1 FROM fetch_log n"
+                        + "     WHERE n.event = 'upload-pack' AND n.principal = f.principal"
+                        + "     AND n.marketplace = f.marketplace AND n.sha IS NOT NULL AND n.id > f.id))"
+                        + "    OR (" + mcpDelivery("f") + " AND EXISTS (SELECT 1 FROM fetch_log n"
+                        + "     WHERE " + mcpDelivery("n")
                         + "     AND n.principal = f.principal AND n.marketplace = f.marketplace"
-                        + "     AND n.sha IS NOT NULL AND n.id > f.id))"
+                        + "     AND n.sha = f.sha AND n.id > f.id)))"
                         + "  ORDER BY f.id LIMIT :limit)")
                 .param("events", TRIMMABLE_EVENTS.toArray(String[]::new))
                 .param("cutoff", OffsetDateTime.ofInstant(cutoff, ZoneOffset.UTC))

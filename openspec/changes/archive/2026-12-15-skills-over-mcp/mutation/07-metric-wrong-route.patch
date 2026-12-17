@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java b/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java
+index 6641bb51..405772c7 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpSkillReader.java
+@@ -100,7 +100,7 @@ class McpSkillReader {
+             boolean load = target.located().isSkillMd();
+             record(request, target.served(), load ? EVENT_LOAD : EVENT_READ, target.detail());
+             if (load) {
+-                metrics.mcpLoad(request.route().kind());
++                metrics.mcpLoad("marketplace");
+             }
+             return McpSchema.ReadResourceResult.builder(List.of(McpResourceContent.of(uri, target.relative(), content)))
+                     .ttlMs(McpSkillsSchema.TTL_MS)

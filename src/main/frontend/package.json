@@ -18,6 +18,7 @@
     "gen:api-types": "pnpm --package=typescript@5.9.3 --package=openapi-typescript@7.13.0 dlx openapi-typescript openapi.json -o src/api/types.gen.ts",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm reqstool:tags && pnpm reqstool:merge",
     "e2e": "bash e2e/run-e2e.sh",
+    "conformance:mcp": "node scripts/mcp-conformance.mjs",
     "reqstool:merge": "node scripts/merge-annotations.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
@@ -45,6 +46,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
     "@playwright/test": "1.65.2",
     "@reqstool/reqstool-typescript-tags": "1.0.0",
     "@storybook/addon-a11y": "11.0.3",

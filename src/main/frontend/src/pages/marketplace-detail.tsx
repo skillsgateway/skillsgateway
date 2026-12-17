@@ -20,6 +20,7 @@ import {
   useMarketplaces,
   type MarketplaceView,
   type Snapshot,
+  useMarketplaceMcp,
 } from "@/api/queries";
 import { AuditStatusBadge, auditRowClass } from "@/components/audit-status";
 import { IngestProgress } from "@/components/ingest-progress";
@@ -36,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { MarketplaceMcpCard } from "@/components/marketplace-mcp";
 import { MarketplaceVettingChain } from "@/components/marketplace-vetting-chain";
 import { AutoApproval } from "@/components/auto-approval";
 import { EditMarketplaceUrl } from "@/components/edit-marketplace-url";
@@ -479,6 +481,7 @@ export function MarketplaceSettingsPage() {
         </CardContent>
       </Card>
       <AutoApproval marketplace={marketplace.name ?? ""} canAdminister={isAdmin} />
+      <MarketplaceMcpCard marketplace={marketplace.name ?? ""} canAdminister={isAdmin} />
       {isAdmin ? <MarketplaceVettingChain marketplace={marketplace.name ?? ""} /> : null}
       {isAdmin ? <RemoveMarketplace name={marketplace.name ?? ""} /> : null}
     </div>
@@ -512,6 +515,8 @@ export function MarketplaceLayout() {
   const navigate = useNavigate();
   const [wizardOpen, setWizardOpen] = useState(false);
   const marketplace = marketplaces.data?.find((m) => m.name === name);
+  // Only the wizard needs this here (the settings tab's card fetches its own), so ask once it is open.
+  const mcp = useMarketplaceMcp(name ?? "", { enabled: wizardOpen });
   const live = ingestLive(ingestStatus.data);
   // Which marketplace's live ingest this page last saw, so switching marketplaces never reads as one ending.
   const watched = useRef<string | null>(null);
@@ -635,6 +640,8 @@ export function MarketplaceLayout() {
         <SetupWizard
           marketplace={marketplace.name ?? ""}
           serving={serving}
+          mcpEndpoint={mcp.data?.endpointUrl}
+          onRetryMcp={mcp.isError && mcp.data === undefined ? () => void mcp.refetch() : undefined}
           onClose={() => setWizardOpen(false)}
         />
       ) : null}

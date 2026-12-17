@@ -1,0 +1,12 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpProtectedResourceController.java b/src/main/java/dev/skillsgateway/server/mcp/McpProtectedResourceController.java
+index 60c2765e..8b828337 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpProtectedResourceController.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpProtectedResourceController.java
+@@ -28,7 +28,6 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+  */
+ @Hidden
+ @RestController
+-@ConditionalOnProperty(prefix = "skills-gateway.mcp", name = "enabled", havingValue = "true")
+ public class McpProtectedResourceController {
+ 
+     /** The registration id {@code application.yaml} fixes for the identity provider. */

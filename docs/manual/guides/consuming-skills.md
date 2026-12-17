@@ -243,6 +243,30 @@ to named marketplaces, create a scoped token through the API.
     downloaded as a marketplace file over plain HTTP, with no credential, and
     answered `401`. The facade serves `/git/acme` and `/git/acme.git` alike.
 
+=== "Claude Code over MCP"
+
+    Where the gateway [serves skills over MCP](../reference/mcp-skills.md), a
+    skill can arrive without a git clone. Add the endpoint with a gateway access
+    token (the same `sgw_` token step 1 mints):
+
+    ```console
+    $ claude mcp add --transport http acme https://skills.corp.example/mcp/acme \
+        --header "Authorization: Bearer ${SGW_TOKEN}"
+    ```
+
+    Use `/mcp` instead of `/mcp/acme` for one server that lists every skill your
+    credential may read. Skills appear as `/acme:<skill>`, and Claude Code reads a
+    skill's files only when the model loads it. Where the deployment accepts
+    [identity-provider tokens](#no-credential-at-all-sso-in-the-credential-helper),
+    a client that does MCP authorization can discover the identity provider from
+    the endpoint and sign in without a token.
+
+    MCP carries **skills only**: plugin hooks, commands, agents and bundled
+    servers do not arrive, and skills that depend on them are flagged
+    [`mcp-degraded`](../concepts/vetting.md#skill-conformance) at review. Claude
+    Code needs 2.1.331 or later; see the
+    [client matrix](../reference/mcp-skills.md#client-compatibility).
+
 === "Copilot / Cursor"
 
     Point the tool at the same URL as an ordinary skills repository — the
@@ -256,6 +280,25 @@ to named marketplaces, create a scoped token through the API.
     ```
 
     Issue a dedicated token per pipeline so revocation is surgical.
+
+    Headless and CI consumers stay on git: Claude Code does not offer MCP skills
+    in `claude -p`, GitHub Actions or the Agent SDK.
+
+### Approving skills over MCP
+
+Claude Code asks you to approve a skill the first time it loads, and **again
+whenever the skill's files change**, so every newly approved snapshot prompts
+every user of the skills it changed. An administrator removes the prompt for a
+server by delivering an allow rule in managed settings:
+
+```json
+{ "permissions": { "allow": ["Skill(mcp__acme__*)"] } }
+```
+
+The server name is the one given to `claude mcp add`. Team and Enterprise
+sign-ins also need `disableDirectMcpSkills: false` in managed settings before
+Claude Code offers MCP skills at all. Without the rule, the approval step is the
+price of the finer delivery; the gateway cannot waive it from its side.
 
 ## What clients see
 

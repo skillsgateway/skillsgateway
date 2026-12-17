@@ -25,6 +25,7 @@ public record SkillsGatewayProperties(
         Approval approval,
         Sync sync,
         Catalog catalog,
+        Mcp mcp,
         Tokens tokens,
         Roles roles,
         Oidc oidc,
@@ -34,6 +35,7 @@ public record SkillsGatewayProperties(
         Ingestion ingestion,
         Mirror mirror) {
 
+    @ConstructorBinding
     public SkillsGatewayProperties {
         if (dataDir == null) {
             dataDir = Path.of("data");
@@ -65,6 +67,9 @@ public record SkillsGatewayProperties(
         if (catalog == null) {
             catalog = new Catalog(null, null);
         }
+        if (mcp == null) {
+            mcp = new Mcp(null);
+        }
         if (tokens == null) {
             tokens = new Tokens(null, null);
         }
@@ -78,7 +83,7 @@ public record SkillsGatewayProperties(
             facade = new Facade(null);
         }
         if (estate == null) {
-            estate = new Estate(null, null, null, null, null);
+            estate = new Estate(null, null, null, null, null, null);
         }
         if (storage == null) {
             storage = new Storage(null, null, null);
@@ -653,8 +658,10 @@ public record SkillsGatewayProperties(
             List<DeclaredGrant> grants,
             List<DeclaredWebhook> webhooks,
             List<DeclaredAuditSink> auditSinks,
-            List<DeclaredPolicyRule> policyRules) {
+            List<DeclaredPolicyRule> policyRules,
+            DeclaredMcp mcp) {
 
+        @ConstructorBinding
         public Estate {
             marketplaces = marketplaces == null ? List.of() : List.copyOf(marketplaces);
             grants = grants == null ? List.of() : List.copyOf(grants);
@@ -668,7 +675,8 @@ public record SkillsGatewayProperties(
                     && grants.isEmpty()
                     && webhooks.isEmpty()
                     && auditSinks.isEmpty()
-                    && policyRules.isEmpty();
+                    && policyRules.isEmpty()
+                    && (mcp == null || mcp.isEmpty());
         }
     }
 
@@ -689,6 +697,7 @@ public record SkillsGatewayProperties(
      *     that declares one fails in words. The component exists to be refused
      * @param autoApproval automatic approval (GW_ESTATE_0006); null means the stored setting is not
      *     managed and never touched
+     * @param mcp MCP settings (GW_ESTATE_0007); null means they are not managed and never touched
      */
     public record DeclaredMarketplace(
             String name,
@@ -696,13 +705,24 @@ public record SkillsGatewayProperties(
             String syncMode,
             String origin,
             String pushPolicy,
-            DeclaredAutoApproval autoApproval) {
+            DeclaredAutoApproval autoApproval,
+            DeclaredMcp mcp) {
 
         @ConstructorBinding
         public DeclaredMarketplace {}
+    }
 
-        public DeclaredMarketplace(String name, String url, String syncMode, String origin, String pushPolicy) {
-            this(name, url, syncMode, origin, pushPolicy, null);
+    /**
+     * Declared MCP settings (GW_ESTATE_0007): on a marketplace, its own settings; on the estate, the
+     * two global defaults. Null for a value means it is not managed and never touched.
+     *
+     * @param endpoint whether the marketplace's own MCP endpoint serves it
+     * @param global whether the global MCP endpoint lists it
+     */
+    public record DeclaredMcp(Boolean endpoint, Boolean global) {
+
+        public boolean isEmpty() {
+            return endpoint == null && global == null;
         }
     }
 
@@ -904,6 +924,21 @@ public record SkillsGatewayProperties(
             }
             if (name == null || name.isBlank()) {
                 name = "catalog";
+            }
+        }
+    }
+
+    /**
+     * Serving approved skills over MCP (GW_FACADE_0037, ADR 0026). Off by default, and off means the
+     * endpoints, their authentication and their discovery metadata are absent, not refusing.
+     *
+     * @param enabled whether the gateway serves MCP at all
+     */
+    public record Mcp(Boolean enabled) {
+
+        public Mcp {
+            if (enabled == null) {
+                enabled = false;
             }
         }
     }

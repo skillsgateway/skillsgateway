@@ -24,7 +24,9 @@ identities that never received anything.
     The [presence report](#get-apiv1adoptionpresence) counts per skill, but a
     git fetch transfers a whole snapshot: every skill in one snapshot has that
     snapshot's identity count, by construction. It says who *holds* a skill,
-    never who *used* it. The gateway does not ingest client usage telemetry
+    never who *used* it. The one usage figure the gateway can give is
+    [loads over MCP](#get-apiv1adoptionloads), which it observes itself and which
+    covers MCP clients only. The gateway does not ingest client usage telemetry
     ([ADR 0016](https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0016-client-invocation-telemetry-is-not-ingested.md)),
     and **adherence** — whether the guidance was followed — is outside what
     the gateway can observe; that belongs to CI and policy gates in the
@@ -161,3 +163,62 @@ export carries its own caveat.
 A snapshot's content is resolved once per process and cached; the
 `skills_gateway.adoption.presence_cache` counter (`result=hit|miss`) shows how
 often the report reads a commit tree.
+
+---
+
+## `GET /api/v1/adoption/loads`
+
+Skill **loads** over [MCP](../mcp-skills.md): per marketplace and skill, how many
+times its `SKILL.md` was read through the gateway's MCP endpoints in a window
+(GW_OBSERVABILITY_0010 — *Skill loads in adoption reporting*). It sits beside
+presence, not in place of it. It is derived from the ledger's `mcp-load` entries
+alone and selects no identity, so it cannot name or count who read.
+
+| Parameter | Meaning |
+| --- | --- |
+| `days` | Report window in days. Default `30`; out-of-range values are clamped to `1..365`. |
+
+```console
+$ curl "localhost:8080/api/v1/adoption/loads?days=30"
+```
+
+```json
+{"measure":"loads",
+ "statement":"Skill loads over MCP: how many times a skill's SKILL.md was read ...",
+ "caveats":["A lower bound: ...","It can over-count: ...",
+            "It measures retrieval, not adherence: ...","It does not see git consumers: ...",
+            "It counts only what the ledger still holds: ..."],
+ "days":30,
+ "skills":[{"marketplace":"acme","skill":"toolkit/code-review","loads":42,
+            "lastLoad":"2026-12-15T09:04:11Z"}]}
+```
+
+**200.** `skill` is `<plugin>/<skill>` for a plugin skill and `<skill>` for a plain
+skill directory. Requires **auditor** (or admin) and the `adoption:read` scope, as
+the rest of this page does.
+
+!!! warning "Read the caveats before the number"
+
+    `measure` and `statement` are part of the payload so that an export carries
+    its own caveat, and `caveats` states the five limits:
+
+    - **A lower bound.** Clients cache what they loaded, so repeated use of a
+      loaded skill is not counted.
+    - **It can over-count.** Some hosts read every skill when they import a
+      server, whether or not it is used.
+    - **Retrieval, not adherence.** A loaded skill may never have been followed.
+    - **MCP clients only.** Skills delivered through the git facade are reported as
+      [presence](#get-apiv1adoptionpresence), which this figure does not replace.
+    - **Only what the ledger still holds.** Loads are counted from ledger entries,
+      which the [ledger trim](../../guides/snapshot-retention.md#7-bound-the-audit-ledger)
+      removes once they pass its maximum age. A window longer than that age counts
+      only its recent part.
+
+The window counts ledger entries, and the
+[ledger trim](../../guides/snapshot-retention.md#7-bound-the-audit-ledger) removes
+`mcp-load` entries like the other read entries once they pass its maximum age, so
+a window longer than that age is incomplete. The gateway still ingests no client-reported telemetry
+([ADR 0016](https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0016-client-invocation-telemetry-is-not-ingested.md));
+a load is the gateway's own action, as
+[ADR 0026](https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0026-skills-over-mcp-is-a-second-read-only-surface.md)
+records.

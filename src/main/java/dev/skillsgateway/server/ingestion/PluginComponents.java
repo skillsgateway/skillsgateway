@@ -40,6 +40,12 @@ import tools.jackson.databind.ObjectMapper;
  */
 public final class PluginComponents {
 
+    /** Where a marketplace repository declares its plugins. */
+    public static final String MANIFEST_PATH = ".claude-plugin/marketplace.json";
+
+    /** Declarations are small; a {@link Files} reports a larger one unread rather than inflating it. */
+    public static final long MAX_DECLARATION_BYTES = 1024 * 1024;
+
     private static final ObjectMapper MAPPER = Json.MAPPER;
     private static final String PLUGIN_JSON = ".claude-plugin/plugin.json";
 
@@ -105,7 +111,7 @@ public final class PluginComponents {
             }
             boolean declares = ENTRY_COMPONENT_KEYS.stream().anyMatch(entry::has);
             if (declares || plainRead.add(root)) {
-                roots.computeIfAbsent(root, key -> new ArrayList<>()).add("/plugins/" + i);
+                roots.computeIfAbsent(root, key -> new ArrayList<>()).add(entryPointer(i));
             }
         }
         return roots;
@@ -237,6 +243,11 @@ public final class PluginComponents {
             Integer line = lines.get(pointer);
             return line == null ? path : path + ":" + line;
         }
+    }
+
+    /** The JSON pointer of the manifest's {@code index}th plugin entry, e.g. {@code /plugins/0}. */
+    public static String entryPointer(int index) {
+        return "/plugins/" + index;
     }
 
     /**

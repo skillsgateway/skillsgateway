@@ -525,7 +525,7 @@ class HostedRemovalMigrationTests extends AbstractGatewayTest {
     @SVCs({"SVC_GW_AUTH_0110"})
     void a_fresh_database_and_an_upgraded_one_have_the_same_schema() throws Exception {
         String fresh = newSchema();
-        flyway(fresh, "3").migrate();
+        flyway(fresh, "latest").migrate();
         String fromV1 = newSchema();
         flyway(fromV1, "1").migrate();
         String fromV2 = newSchema();
@@ -535,7 +535,7 @@ class HostedRemovalMigrationTests extends AbstractGatewayTest {
             try (Pinned db = new Pinned(dataSource, schema)) {
                 seedWithoutHosting(db.jdbc);
             }
-            flyway(schema, "3").migrate();
+            flyway(schema, "latest").migrate();
         }
         List<String> expected;
         try (Pinned db = new Pinned(dataSource, fresh)) {

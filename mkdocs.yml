@@ -151,6 +151,7 @@ nav:
       - Snapshot retention: reference/retention.md
       - Container image: reference/container-image.md
       - Git smart-HTTP facade: reference/git-facade.md
+      - Skills over MCP: reference/mcp-skills.md
       - Compatibility and allowlists: reference/compatibility.md
       - Admin portal: reference/portal.md
       - Observability: reference/observability.md

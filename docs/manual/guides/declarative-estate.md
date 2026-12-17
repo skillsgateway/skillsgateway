@@ -83,6 +83,51 @@ This schema is part of the [compatibility promise](../reference/compatibility.md
 a key added later is additive, but renaming or removing one is a breaking
 change like any other.
 
+## Skills over MCP
+
+Which marketplaces the gateway serves over [MCP](../reference/mcp-skills.md) is
+API-managed runtime state, so it can be declared (GW_ESTATE_0007 — *Declarative
+MCP settings*):
+
+```yaml
+skills-gateway:
+  mcp:
+    enabled: true            # the deployment switch, not an estate key
+  estate:
+    mcp:                     # the global defaults
+      global: false          # opt-in: only marketplaces that say so are on /mcp
+    marketplaces:
+      - name: corp-marketplace
+        url: https://github.com/acme/skills-marketplace.git
+        mcp:
+          endpoint: true     # /mcp/corp-marketplace exists
+          global: true       # and /mcp lists it
+```
+
+- **`estate.mcp.endpoint` and `estate.mcp.global`** set the global defaults, which
+  every marketplace without its own setting resolves from. A declared default is
+  stored even when it equals the built-in one, so it does not depend on it.
+- **`estate.marketplaces[].mcp.endpoint` and `.global`** set that marketplace's
+  own override. A declared value pins the marketplace even when it equals the
+  default, so a later change to the default does not reach it.
+- **MCP is opt-in unless you declare otherwise.** The built-in default of both
+  settings is off. Declaring `estate.mcp.endpoint: true` and
+  `estate.mcp.global: true` serves every marketplace; if you do, declare the
+  overrides of the marketplaces that must stay out, because a marketplace's
+  override is deleted with it and a name registered again would otherwise be
+  served. See [Settings](../reference/mcp-skills.md#settings).
+- **A key you leave out is not managed.** It is never touched, and there is no way
+  to *clear* an override by declaring: removing a key leaves the stored setting as
+  it was. Clear it with the [bulk change](../reference/api/marketplaces.md#post-mcpsettingsbulk)
+  or **Use the defaults** in the portal.
+- **`skills-gateway.mcp.enabled` is not an estate key.** It is deployment
+  configuration; the declared settings are stored whether or not MCP is on.
+
+Changes land on the ledger under the API's own event names
+(`mcp-endpoint-enabled`, `mcp-global-excluded` and so on), attributed to
+`config-reconciler`. The key-by-key contract is in
+[Configuration](../reference/configuration.md#declarative-estate).
+
 ## 2. Supply the secrets
 
 The API generates receiver secrets and shows them once. The declarative form
@@ -285,7 +330,7 @@ store; the gateway keeps only a hash.
   run: |
     curl -sSf "$GATEWAY/api/v1/estate" \
       -H "Authorization: Bearer $SKILLS_GATEWAY_TOKEN" \
-      | jq -e '.entries | map(select(.outcome == "failed")) | length == 0'
+      | jq -e '.entries | map(select(.action == "failed")) | length == 0'
 ```
 
 A Terraform provider follows the same shape: the credential in the provider

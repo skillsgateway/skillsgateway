@@ -1410,6 +1410,99 @@ export const queuedIngest = (name: string): Schemas["IngestStatus"] => ({
 /** A marketplace no one has turned automatic approval on for, on a gateway with it off. */
 export const autoApprovalOff: Schemas["AutoApprovalView"] = { enabled: false, allowedBy: "none", mode: "off" };
 
+/** Skills over MCP: a resolution as the API states it. */
+const mcpOn = (source: "marketplace" | "global" | "default"): Schemas["Resolution"] => ({
+  enabled: true,
+  source,
+  ...(source === "default" ? {} : { updatedBy: "alice", updatedAt: "2026-08-20T09:00:00Z" }),
+});
+const mcpOff = (source: "marketplace" | "global" | "default"): Schemas["Resolution"] => ({
+  enabled: false,
+  source,
+  reason: source === "default" ? undefined : "kept out on purpose",
+  ...(source === "default" ? {} : { updatedBy: "alice", updatedAt: "2026-08-20T09:00:00Z" }),
+});
+
+/**
+ * The estate with MCP on: both defaults turned on across the estate (the built-in default is off),
+ * two marketplaces on them, two with settings of their own.
+ */
+export const mcpSettings: Schemas["McpSettingsView"] = {
+  enabled: true,
+  globalEndpoint: "https://skills.example.com/mcp",
+  defaults: { endpoint: mcpOn("global"), global: mcpOn("global") },
+  marketplaces: [
+    { name: "corp-marketplace", endpoint: mcpOn("global"), global: mcpOn("global"), withheld: [] },
+    { name: "docs-writing", endpoint: mcpOn("global"), global: mcpOff("marketplace"), withheld: [] },
+    {
+      name: "experimental-hooks",
+      endpoint: mcpOff("marketplace"),
+      global: mcpOff("marketplace"),
+      withheld: [],
+    },
+    { name: "partner-marketplace", endpoint: mcpOn("global"), global: mcpOn("global"), withheld: [] },
+  ],
+};
+
+/** MCP switched off for the deployment: the gateway offers no page and no endpoint. */
+const mcpDisabled: Schemas["McpSettingsView"] = { enabled: false, marketplaces: [] };
+
+/** A marketplace served on its own endpoint, left out of the global one, with two skills withheld. */
+export const marketplaceMcp: Schemas["MarketplaceMcpView"] = {
+  name: "corp-marketplace",
+  enabled: true,
+  endpointUrl: "https://skills.example.com/mcp/corp-marketplace",
+  endpoint: mcpOn("global"),
+  global: mcpOff("marketplace"),
+  withheld: [
+    { skill: "big-dataset", reason: "too-large" },
+    { skill: "Release_Notes", reason: "name-mismatch" },
+  ],
+};
+
+const marketplaceMcpOff: Schemas["MarketplaceMcpView"] = {
+  name: "corp-marketplace",
+  enabled: false,
+  endpointUrl: null,
+  endpoint: mcpOff("default"),
+  global: mcpOff("default"),
+  withheld: [],
+};
+
+/** Every setting is applied to every named marketplace. */
+export const mcpBulkApplied: Schemas["BulkChainResult"] = {
+  correlationId: "5c2d7e10-3a41-4b6e-9f0a-1d8e7c6b5a42",
+  applied: 2,
+  unchanged: 1,
+  failed: 0,
+  results: [
+    { marketplace: "corp-marketplace", status: "applied", detail: "global=false" },
+    { marketplace: "experimental-hooks", status: "unchanged", detail: "global=false" },
+    { marketplace: "partner-marketplace", status: "applied", detail: "global=false" },
+  ],
+};
+
+/** The report the API returns, caveats included: the portal prints these, it never writes its own. */
+export const loadsReport: Schemas["LoadsReport"] = {
+  measure: "loads",
+  statement:
+    "Skill loads over MCP: how many times a skill's SKILL.md was read through the gateway's MCP endpoint in the window, counted from the ledger. Shown beside presence, not as it.",
+  caveats: [
+    "A lower bound: clients cache what they loaded, so repeated use of a loaded skill is not counted.",
+    "It can over-count: some hosts read every skill when they import a server, whether or not it is used.",
+    "It measures retrieval, not adherence: a loaded skill may never have been followed.",
+    "It does not see git consumers: skills delivered through the git facade are reported as presence.",
+  ],
+  days: 30,
+  skills: [
+    { marketplace: "platform-skills", skill: "api-review", loads: 1240, lastLoad: "2026-08-14T21:40:00Z" },
+    { marketplace: "docs-writing", skill: "release-notes", loads: 310, lastLoad: "2026-08-14T09:12:00Z" },
+    { marketplace: "data-team", skill: "sql-style", loads: 19, lastLoad: "2026-08-02T15:03:00Z" },
+  ],
+};
+
+export const loadsReportEmpty: Schemas["LoadsReport"] = { ...loadsReport, skills: [] };
+
 export const handlers = [
   // Nothing left over from the removed hosting feature, unless a test says otherwise.
   http.get("/api/v1/storage/former-hosted-repositories", () =>
@@ -1418,6 +1511,11 @@ export const handlers = [
   http.get("/api/v1/adoption", () => HttpResponse.json(marketplaceAdoption)),
   http.get("/api/v1/adoption/staleness", () => HttpResponse.json(staleIdentities)),
   http.get("/api/v1/adoption/presence", () => HttpResponse.json(presenceReport)),
+  http.get("/api/v1/adoption/loads", () => HttpResponse.json(loadsReportEmpty)),
+  // MCP is off unless a test says otherwise, so no page, card or wizard option appears by accident.
+  http.get("/api/v1/mcp/settings", () => HttpResponse.json(mcpDisabled)),
+  http.get("/api/v1/marketplaces/:name/mcp", () => HttpResponse.json(marketplaceMcpOff)),
+  http.post("/api/v1/mcp/settings/bulk", () => HttpResponse.json(mcpBulkApplied)),
   // An administrator by default, so a component test reaches every control; a test of another
   // persona sets its own session (GW_AUTH_0064).
   http.get("/api/v1/me", () =>

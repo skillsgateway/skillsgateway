@@ -1,0 +1,14 @@
+diff --git a/src/main/java/dev/skillsgateway/server/auth/McpBearerAuthenticationFilter.java b/src/main/java/dev/skillsgateway/server/auth/McpBearerAuthenticationFilter.java
+index 4b22bc74..0d621aca 100644
+--- a/src/main/java/dev/skillsgateway/server/auth/McpBearerAuthenticationFilter.java
++++ b/src/main/java/dev/skillsgateway/server/auth/McpBearerAuthenticationFilter.java
+@@ -78,7 +78,8 @@ public class McpBearerAuthenticationFilter extends OncePerRequestFilter {
+                     .orElse(null);
+         }
+         if (identityProvider == null) {
+-            return null;
++            // MUTANT: a bearer token nobody can validate is taken at its word.
++            return new IdpBearerAuthentication("unverified", null);
+         }
+         try {
+             return identityProvider.authenticate(new IdpBearerCredentials(secret));

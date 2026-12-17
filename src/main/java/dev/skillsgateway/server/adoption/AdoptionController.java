@@ -29,10 +29,12 @@ public class AdoptionController {
     private static final int MAX_WINDOW_DAYS = 365;
 
     private final AdoptionService adoptionService;
+    private final LoadsService loadsService;
     private final RoleService roleService;
 
-    public AdoptionController(AdoptionService adoptionService, RoleService roleService) {
+    public AdoptionController(AdoptionService adoptionService, LoadsService loadsService, RoleService roleService) {
         this.adoptionService = adoptionService;
+        this.loadsService = loadsService;
         this.roleService = roleService;
     }
 
@@ -94,5 +96,25 @@ public class AdoptionController {
             Authentication authentication) {
         roleService.requireAuditor(authentication);
         return adoptionService.presence(since);
+    }
+
+    @GetMapping("/loads")
+    @Requirements({"GW_OBSERVABILITY_0010"})
+    @Tag(name = "Adoption")
+    @Operation(
+            summary = "Skill loads over MCP",
+            description = "Per (marketplace, skill): reads of the skill's SKILL.md over MCP in the window, from"
+                    + " the ledger only, with no identity. A lower bound (clients cache), possibly an over-count"
+                    + " (hosts that read every skill at import), retrieval and not adherence, and blind to git"
+                    + " consumers, counted from what the ledger still holds; the response carries those caveats."
+                    + " Out-of-range windows are clamped to 1..365 days.")
+    @ApiResponse(responseCode = "200", description = "The loads report")
+    public LoadsService.LoadsReport loads(
+            @Parameter(description = "Report window in days, default 30, clamped to 1..365")
+                    @RequestParam(required = false, defaultValue = "" + DEFAULT_WINDOW_DAYS)
+                    int days,
+            Authentication authentication) {
+        roleService.requireAuditor(authentication);
+        return loadsService.loads(Math.clamp(days, 1, MAX_WINDOW_DAYS));
     }
 }

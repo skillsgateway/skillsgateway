@@ -1,0 +1,12 @@
+diff --git a/src/main/java/dev/skillsgateway/server/auth/McpSecurityConfiguration.java b/src/main/java/dev/skillsgateway/server/auth/McpSecurityConfiguration.java
+index 723b0fb8..c7d6893b 100644
+--- a/src/main/java/dev/skillsgateway/server/auth/McpSecurityConfiguration.java
++++ b/src/main/java/dev/skillsgateway/server/auth/McpSecurityConfiguration.java
+@@ -25,7 +25,6 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+  * {@code /mcp/**} falls through to the web chain as any unknown path does.
+  */
+ @Configuration
+-@ConditionalOnProperty(prefix = "skills-gateway.mcp", name = "enabled", havingValue = "true")
+ public class McpSecurityConfiguration {
+ 
+     /** Where RFC 9728 puts a resource's metadata: the resource's path after this prefix. */

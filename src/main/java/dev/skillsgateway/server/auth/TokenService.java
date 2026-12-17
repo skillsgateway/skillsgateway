@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TokenService {
 
-    private static final String TOKEN_PREFIX = "sgw_";
+    static final String TOKEN_PREFIX = "sgw_";
 
     private final TokenRepository tokenRepository;
     private final MarketplaceRepository marketplaceRepository;

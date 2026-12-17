@@ -72,7 +72,9 @@ class ConfigSurfaceBudgetTests {
     // `approval.auto.required-vetters`. Its three estate keys sit inside the estate marketplace list's
     // element, which this walk does not descend into. The proposal argues all six, under "Why the
     // capability map cannot simply absorb this".
-    private static final int BUDGET = 112;
+    // 115 since skills-over-mcp (#1061, ADR 0026): `mcp.enabled`, and the estate's two global defaults
+    // `estate.mcp.endpoint` and `estate.mcp.global`. Per-marketplace estate keys sit in the list element.
+    private static final int BUDGET = 115;
 
     /** Where the measured breakdown is written, so a run's numbers survive for a PR body. */
     private static final Path REPORT = Path.of("target", "config-surface.txt");

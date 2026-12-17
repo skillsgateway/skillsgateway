@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/adoption/loads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Skill loads over MCP
+         * @description Per (marketplace, skill): reads of the skill's SKILL.md over MCP in the window, from the ledger only, with no identity. A lower bound (clients cache), possibly an over-count (hosts that read every skill at import), retrieval and not adherence, and blind to git consumers, counted from what the ledger still holds; the response carries those caveats. Out-of-range windows are clamped to 1..365 days.
+         */
+        get: operations["loads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/adoption/presence": {
         parameters: {
             query?: never;
@@ -380,6 +400,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/marketplaces/{name}/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A marketplace's MCP settings
+         * @description Whether MCP is enabled, the marketplace's endpoint address (null while MCP or its endpoint setting is off), its two settings with the source that decided each, and its withheld skills. Open to any session, as the marketplace's Settings page is.
+         */
+        get: operations["marketplace"];
+        /**
+         * Set a marketplace's MCP settings
+         * @description Sets the marketplace's own override of the endpoint and global settings. An omitted setting is left as it is. An override stays in force when it equals the global default. Each change is on the audit ledger. Administrator-only.
+         */
+        put: operations["setMarketplace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/marketplaces/{name}/revet": {
         parameters: {
             query?: never;
@@ -494,6 +538,50 @@ export interface paths {
         get: operations["list_7"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The MCP settings across the estate
+         * @description Whether MCP is enabled, the global endpoint, the global defaults and each marketplace's two settings, each with the source that decided it. Administrator-only.
+         */
+        get: operations["settings"];
+        /**
+         * Set the global MCP defaults
+         * @description Sets the global default of the endpoint and global settings; a marketplace with no override resolves from them. An omitted setting is left as it is. Each change is on the audit ledger. Administrator-only.
+         */
+        put: operations["setDefaults"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/settings/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply one MCP settings change to several marketplaces
+         * @description Sets the endpoint setting, sets the global setting, or removes overrides, across the named marketplaces, as a single act. The request's shape is validated whole: an unknown action or setting, a missing value or an empty selection is refused with 422 and nothing is stored or recorded. Each marketplace is then attempted independently: the answer is 200 when every one succeeded and 207 when any did not, and 'results' reports the outcome per marketplace either way. A marketplace already holding the value, or with no override to clear, is unchanged and writes nothing. Each marketplace changed receives its own ledger entry carrying the response's correlationId. Administrator-only.
+         */
+        post: operations["bulk_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1425,7 +1513,7 @@ export interface paths {
          * List chain mode and vetter order settings
          * @description Every administrative chain-mode and vetter-order setting — the global settings and the per-marketplace overrides. Administrator-only: the settings that decide how much evidence stands behind an approval are not shown to marketplace-scoped approvers.
          */
-        get: operations["settings"];
+        get: operations["settings_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2654,6 +2742,11 @@ export interface components {
              */
             after?: number;
         };
+        /** @description The global defaults */
+        Defaults: {
+            endpoint?: components["schemas"]["Resolution"];
+            global?: components["schemas"]["Resolution"];
+        };
         /** @description One changed path between the served baseline and the pinned commit */
         DiffEntryView: {
             /** @description True when either side is binary; such an entry carries no diff text */
@@ -2897,11 +2990,11 @@ export interface components {
             /** @description An illustrative body of the kind every marketplace.snapshot.* event other than marketplace.snapshot.approval_pending delivers. Example values, not a real delivery. */
             examplePayload: components["schemas"]["EventPayload"];
         };
-        /** @description An identity that fetched a snapshot's content through the git facade */
+        /** @description An identity that received a snapshot's content, through the git facade or over MCP */
         Fetcher: {
             /**
              * Format: int64
-             * @description How many times it received a pack for this commit
+             * @description How many times it received this commit's content: packs over git, listings, entries and files over MCP
              */
             fetches?: number;
             /**
@@ -3214,6 +3307,22 @@ export interface components {
              */
             spdxId?: string;
         };
+        /** @description Skill loads over MCP in a window, with the caveats that qualify them */
+        LoadsReport: {
+            /** @description Four statements the figure must be read with */
+            caveats?: string[];
+            /**
+             * Format: int32
+             * @description The window in days, after clamping
+             */
+            days?: number;
+            /** @description Always "loads": what this figure measures */
+            measure?: string;
+            /** @description Per skill, in the window */
+            skills?: components["schemas"]["SkillLoads"][];
+            /** @description What the numbers are */
+            statement?: string;
+        };
         /** @description A machine API credential without its secret */
         MachineCredentialView: {
             /** @description The named API scopes it holds */
@@ -3329,6 +3438,21 @@ export interface components {
             /** @description Per-snapshot-SHA breakdown, most recently fetched first */
             snapshots?: components["schemas"]["SnapshotAdoption"][];
         };
+        /** @description One marketplace's MCP settings */
+        MarketplaceMcpView: {
+            /** @description Whether the gateway serves MCP at all */
+            enabled?: boolean;
+            /** @description Whether the marketplace is served on its own endpoint */
+            endpoint?: components["schemas"]["Resolution"];
+            /** @description The marketplace's own MCP endpoint, or null while the gateway does not serve MCP or the marketplace's endpoint setting is off */
+            endpointUrl?: string | null;
+            /** @description Whether the marketplace is listed on the global endpoint */
+            global?: components["schemas"]["Resolution"];
+            /** @description The marketplace */
+            name?: string;
+            /** @description Skills of the marketplace withheld from MCP, or null when its served snapshot could not be read */
+            withheld?: components["schemas"]["McpWithheldSkill"][] | null;
+        };
         /** @description Payload of a marketplace administration event */
         MarketplacePayload: {
             /** @description Acting identity */
@@ -3341,6 +3465,15 @@ export interface components {
             marketplace: string;
             /** @description Event time, ISO-8601 */
             occurredAt: string;
+        };
+        /** @description One marketplace's row in the estate-wide MCP settings */
+        MarketplaceRow: {
+            endpoint?: components["schemas"]["Resolution"];
+            global?: components["schemas"]["Resolution"];
+            /** @description The marketplace */
+            name?: string;
+            /** @description Skills of the marketplace withheld from MCP, or null when its served snapshot could not be read */
+            withheld?: components["schemas"]["McpWithheldSkill"][] | null;
         };
         /** @description A registered marketplace with its snapshots and forge metadata */
         MarketplaceView: {
@@ -3397,6 +3530,52 @@ export interface components {
             upstreamUpdatedAt?: string;
             /** @description Upstream clone URL */
             url?: string;
+        };
+        /** @description One MCP settings change addressed to several marketplaces */
+        McpBulkChange: {
+            /**
+             * @description Which change to make
+             * @enum {string}
+             */
+            action?: "set-endpoint" | "set-global" | "clear";
+            /** @description The marketplaces the change applies to; each is attempted independently */
+            marketplaces?: string[];
+            /** @description Note recorded with every change and on every ledger entry the request causes */
+            reason?: string;
+            /** @description For clear: which overrides to remove, any of endpoint and global; both when omitted */
+            settings?: string[];
+            /** @description For set-endpoint and set-global: the value to set */
+            value?: boolean;
+        };
+        /** @description Change MCP settings; an omitted setting is left as it is */
+        McpSettingsRequest: {
+            /** @description Whether the scope is served on its own MCP endpoint */
+            endpoint?: boolean;
+            /** @description Whether the scope is listed on the global MCP endpoint */
+            global?: boolean;
+            /** @description Optional note recorded with the change and on the audit ledger */
+            reason?: string;
+        };
+        /** @description The MCP settings across the estate */
+        McpSettingsView: {
+            /** @description What a marketplace with no override resolves to */
+            defaults?: components["schemas"]["Defaults"];
+            /** @description Whether the gateway serves MCP at all */
+            enabled?: boolean;
+            /** @description The global MCP endpoint, or null while the gateway does not serve MCP */
+            globalEndpoint?: string | null;
+            /** @description Every marketplace and its two settings */
+            marketplaces?: components["schemas"]["MarketplaceRow"][];
+        };
+        /** @description A skill withheld from MCP */
+        McpWithheldSkill: {
+            /**
+             * @description Why it is withheld: over the extension's 512-file or 16 MiB limit, a frontmatter without a name and a description or that cannot be written as JSON, a name that differs from the directory or breaks the naming rules, or a URI equal to, or a directory of, another served skill's, or a file whose name no skill URI can carry
+             * @enum {string}
+             */
+            reason?: "too-many-files" | "too-large" | "name-mismatch" | "invalid-frontmatter" | "uri-collision" | "invalid-path";
+            /** @description The skill's directory name */
+            skill?: string;
         };
         /** @description The authenticated browser session's identity and effective roles */
         MeView: {
@@ -3848,6 +4027,25 @@ export interface components {
              */
             reason?: string;
         };
+        /** @description An MCP setting's effective value, and where it came from */
+        Resolution: {
+            /** @description Whether the setting is on */
+            enabled?: boolean;
+            /** @description The reason recorded with the deciding setting, or null */
+            reason?: string;
+            /**
+             * @description Which setting decided the value
+             * @enum {string}
+             */
+            source?: "marketplace" | "global" | "default";
+            /**
+             * Format: date-time
+             * @description When the deciding setting was made, or null for the default
+             */
+            updatedAt?: string;
+            /** @description Who made the deciding setting, or null for the default */
+            updatedBy?: string;
+        };
         /** @description What one re-vetting run concluded about one approved snapshot */
         RevetResult: {
             /** @description Identities that fetched this commit through the facade before the violation */
@@ -4060,6 +4258,15 @@ export interface components {
             name?: string;
             /** @description Path of the SKILL.md within the snapshot */
             path?: string;
+        };
+        /** @description One skill's loads over MCP in a window */
+        SkillLoads: {
+            /** Format: date-time */
+            lastLoad?: string;
+            /** Format: int64 */
+            loads?: number;
+            marketplace?: string;
+            skill?: string;
         };
         /** @description One skill's presence across every delivered snapshot that contains it */
         SkillPresence: {
@@ -4831,6 +5038,29 @@ export interface operations {
             };
         };
     };
+    loads: {
+        parameters: {
+            query?: {
+                /** @description Report window in days, default 30, clamped to 1..365 */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The loads report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LoadsReport"];
+                };
+            };
+        };
+    };
     presence: {
         parameters: {
             query?: {
@@ -5563,6 +5793,90 @@ export interface operations {
             };
         };
     };
+    marketplace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The marketplace's MCP settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketplaceMcpView"];
+                };
+            };
+            /** @description Named marketplace not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    setMarketplace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The marketplace's MCP settings after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MarketplaceMcpView"];
+                };
+            };
+            /** @description Caller does not hold the administrative role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Named marketplace not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Neither setting was given */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     revetMarketplace: {
         parameters: {
             query?: never;
@@ -5811,6 +6125,128 @@ export interface operations {
             };
             /** @description Marketplace not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The MCP settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["McpSettingsView"];
+                };
+            };
+            /** @description Caller does not hold the administrative role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    setDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The MCP settings after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["McpSettingsView"];
+                };
+            };
+            /** @description Caller does not hold the administrative role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Neither setting was given */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    bulk_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpBulkChange"];
+            };
+        };
+        responses: {
+            /** @description Every named marketplace was applied or already in that state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BulkChainResult"];
+                };
+            };
+            /** @description At least one named marketplace was refused; see 'results' */
+            207: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BulkChainResult"];
+                };
+            };
+            /** @description Caller does not hold the administrative role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unknown action or setting, a missing value, or an empty selection */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7777,7 +8213,7 @@ export interface operations {
             };
         };
     };
-    settings: {
+    settings_1: {
         parameters: {
             query?: never;
             header?: never;

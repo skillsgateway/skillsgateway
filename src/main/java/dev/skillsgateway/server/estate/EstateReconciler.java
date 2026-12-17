@@ -13,10 +13,14 @@ import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredAuditSink
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredAutoApproval;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredGrant;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredMarketplace;
+import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredMcp;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredPolicyRule;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.DeclaredWebhook;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.Estate;
 import dev.skillsgateway.server.estate.EstateReconciliation.Entry;
+import dev.skillsgateway.server.mcp.McpSetting;
+import dev.skillsgateway.server.mcp.McpSettingSource;
+import dev.skillsgateway.server.mcp.McpSettingsService;
 import dev.skillsgateway.server.persistence.AuditSink;
 import dev.skillsgateway.server.persistence.Marketplace;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
@@ -77,6 +81,7 @@ public class EstateReconciler {
     private final AdminAuditLogger auditLogger;
     private final AutoApprovalSettingService settingService;
     private final AutoApprovalService autoApprovalService;
+    private final McpSettingsService mcpSettingsService;
     private final AtomicReference<EstateReconciliation> lastRun = new AtomicReference<>();
 
     public EstateReconciler(
@@ -90,7 +95,9 @@ public class EstateReconciler {
             PolicyRuleService policyRuleService,
             AdminAuditLogger auditLogger,
             AutoApprovalSettingService settingService,
-            AutoApprovalService autoApprovalService) {
+            AutoApprovalService autoApprovalService,
+            McpSettingsService mcpSettingsService) {
+        this.mcpSettingsService = mcpSettingsService;
         this.settingService = settingService;
         this.autoApprovalService = autoApprovalService;
         this.registrationService = registrationService;
@@ -115,6 +122,10 @@ public class EstateReconciler {
     @Requirements({"GW_ESTATE_0001", "GW_ESTATE_0005"})
     public synchronized EstateReconciliation reconcile(Estate estate, String trigger) {
         List<Entry> entries = new ArrayList<>();
+        // Defaults first, so a marketplace pin is decided against the defaults the estate declares.
+        if (estate.mcp() != null && !estate.mcp().isEmpty()) {
+            entries.add(isolated("mcp", "global-defaults", () -> reconcileMcpDefaults(estate.mcp())));
+        }
         for (DeclaredMarketplace declared : estate.marketplaces()) {
             entries.add(isolated("marketplace", declared.name(), () -> reconcileMarketplace(declared)));
         }
@@ -190,6 +201,11 @@ public class EstateReconciler {
      */
     @Requirements({"GW_ESTATE_0002", "GW_INGEST_0041", "GW_INGEST_0066", "GW_AUTH_0090"})
     private Entry reconcileMarketplace(DeclaredMarketplace declared) {
+        // An existing marketplace's MCP settings go first: a refusal below must not leave it under
+        // global defaults this run has just widened, on this run or any rerun of it.
+        Optional<String> mcp = marketplaceRepository.findByName(declared.name()).isPresent()
+                ? reconcileMcp(declared.name(), declared.mcp())
+                : Optional.empty();
         requireNoRemovedHosting(declared);
         String mode = declared.syncMode();
         if (mode != null && !DECLARABLE_SYNC_MODES.contains(mode)) {
@@ -213,6 +229,7 @@ public class EstateReconciler {
             autoApproval
                     .flatMap(request -> reconcileAutoApproval(declared.name(), request))
                     .ifPresent(warnings::add);
+            reconcileMcp(declared.name(), declared.mcp()).ifPresent(warnings::add);
             return Entry.created(
                     "marketplace", declared.name(), warnings.isEmpty() ? null : String.join("; ", warnings));
         }
@@ -234,6 +251,7 @@ public class EstateReconciler {
         autoApproval
                 .flatMap(request -> reconcileAutoApproval(declared.name(), request))
                 .ifPresent(changes::add);
+        mcp.ifPresent(changes::add);
         return changes.isEmpty()
                 ? Entry.unchanged("marketplace", declared.name())
                 : Entry.updated("marketplace", declared.name(), String.join("; ", changes));
@@ -300,6 +318,62 @@ public class EstateReconciler {
             autoApprovalService.attemptNewest(name, "auto-approval-declared");
         }
         return Optional.of("auto-approval.enabled=" + declared.enabled());
+    }
+
+    /**
+     * Applies a marketplace's declared MCP settings through the service the API uses, as {@link #ACTOR}.
+     * A declared value is always held as the marketplace's own override, written whenever the setting
+     * does not already resolve from such an override to that value, so a later change to the global
+     * default cannot move it. An undeclared (null) value is never touched, and there is no clear: the
+     * estate does not prune (GW_ESTATE_0007).
+     *
+     * @return what changed, or empty when converged
+     */
+    @Requirements({"GW_ESTATE_0007"})
+    private Optional<String> reconcileMcp(String name, DeclaredMcp declared) {
+        if (declared == null) {
+            return Optional.empty();
+        }
+        Marketplace marketplace = marketplaceRepository
+                .findByName(name)
+                .orElseThrow(() -> validationFailure("marketplace '%s' is not registered".formatted(name)));
+        McpSettingsService.Resolved stored = mcpSettingsService.resolve(marketplace.id());
+        return applyMcp(declared, stored, name);
+    }
+
+    /** The two global defaults, reconciled once per run (GW_ESTATE_0007). */
+    @Requirements({"GW_ESTATE_0007"})
+    private Entry reconcileMcpDefaults(DeclaredMcp declared) {
+        Optional<String> changes = applyMcp(declared, mcpSettingsService.resolveDefaults(), null);
+        return changes.map(c -> Entry.updated("mcp", "global-defaults", c))
+                .orElseGet(() -> Entry.unchanged("mcp", "global-defaults"));
+    }
+
+    private Optional<String> applyMcp(DeclaredMcp declared, McpSettingsService.Resolved stored, String marketplace) {
+        List<String> changes = new ArrayList<>();
+        if (needsWrite(declared.endpoint(), stored.endpoint(), marketplace)) {
+            mcpSettingsService.set(McpSetting.ENDPOINT, declared.endpoint(), marketplace, null, ACTOR, null);
+            changes.add("mcp.endpoint=" + declared.endpoint());
+        }
+        if (needsWrite(declared.global(), stored.global(), marketplace)) {
+            mcpSettingsService.set(McpSetting.GLOBAL, declared.global(), marketplace, null, ACTOR, null);
+            changes.add("mcp.global=" + declared.global());
+        }
+        return changes.isEmpty() ? Optional.empty() : Optional.of(String.join("; ", changes));
+    }
+
+    /**
+     * A declared value is held as a stored setting of its own scope even when it equals what the scope
+     * resolves to now: a marketplace's as its override, so a later change to the global default cannot
+     * move it (GW_FACADE_0039), and a global default as a stored default, so it does not rest on the
+     * built-in default, which a release can change.
+     */
+    private static boolean needsWrite(Boolean declared, McpSettingsService.Resolution stored, String marketplace) {
+        if (declared == null) {
+            return false;
+        }
+        McpSettingSource own = marketplace == null ? McpSettingSource.GLOBAL : McpSettingSource.MARKETPLACE;
+        return stored.source() != own || stored.enabled() != declared;
     }
 
     /** The automatic-approval service's refusals are this entry's failure, as the API's are its 4xx. */

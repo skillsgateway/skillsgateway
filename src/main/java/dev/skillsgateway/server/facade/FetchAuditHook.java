@@ -48,6 +48,36 @@ public class FetchAuditHook {
     }
 
     /**
+     * An MCP read (GW_AUDIT_0011), attributed to the authentication the MCP chain established and passed
+     * here explicitly rather than read from the thread. The entry is written before the answer is, as a
+     * pack's is; {@code detail} names the skill and the file.
+     */
+    @Requirements({"GW_AUDIT_0011", "GW_AUTH_0009", "GW_AUDIT_0007", "GW_AUTH_0041"})
+    public void recordMcpRead(
+            String source,
+            Authentication authentication,
+            String marketplace,
+            String event,
+            String ref,
+            String sha,
+            String detail) {
+        Authentication authenticated = authenticated(authentication);
+        AccessToken token = tokenOf(authenticated);
+        fetchLogRepository.append(
+                source,
+                authenticated == null ? null : authenticated.getName(),
+                marketplace,
+                event,
+                ref,
+                sha,
+                detail,
+                token == null ? null : token.id(),
+                actorType(token),
+                credentialKindOf(authenticated));
+        metrics.facadeFetch(event);
+    }
+
+    /**
      * What kind of actor a facade fetch was (GW_AUDIT_0007), typed by the credential that authenticated
      * it: a credential holding any administrative scope writes {@code machine}, anything else
      * writes {@code human}.
@@ -74,7 +104,10 @@ public class FetchAuditHook {
      */
     @Requirements({"GW_AUTH_0041"})
     public CredentialKind credentialKind() {
-        Authentication authentication = current();
+        return credentialKindOf(current());
+    }
+
+    private static CredentialKind credentialKindOf(Authentication authentication) {
         if (authentication == null) {
             return null;
         }
@@ -92,12 +125,18 @@ public class FetchAuditHook {
 
     /** The access token that authenticated this request, or {@code null} when none did. */
     public AccessToken currentToken() {
-        Authentication authentication = current();
+        return tokenOf(current());
+    }
+
+    private static AccessToken tokenOf(Authentication authentication) {
         return authentication != null && authentication.getDetails() instanceof AccessToken token ? token : null;
     }
 
     private static Authentication current() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authenticated(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    private static Authentication authenticated(Authentication authentication) {
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || authentication instanceof AnonymousAuthenticationToken) {

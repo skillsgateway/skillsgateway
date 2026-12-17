@@ -103,7 +103,11 @@ export default defineConfig({
       setupFiles: ["./.storybook/visual.setup.ts"],
       // Some stories print the page's own address (the setup wizard's clone URLs), so the browser
       // server's port is part of the pixels: pinned, and refused rather than moved if it is taken.
-      api: { port: VISUAL_PORT, strictPort: true },
+      // Vitest takes a server driven by a remote browser for one exposed to the network and turns
+      // file writes off, which leaves a new or mismatched story with no image to adopt. The
+      // browser reaches only this port, through Playwright's exposeNetwork tunnel, and writes
+      // only screenshots.
+      api: { port: VISUAL_PORT, strictPort: true, allowWrite: true, allowExec: false },
       browser: {
         expect: {
           toMatchScreenshot: {

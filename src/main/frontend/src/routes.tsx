@@ -11,6 +11,7 @@ import {
   MarketplaceSettingsPage,
   MarketplaceSnapshotsPage,
 } from "@/pages/marketplace-detail";
+import { McpPage } from "@/pages/mcp";
 import { MarketplacesPage } from "@/pages/marketplaces";
 import { NotFoundPage } from "@/pages/not-found";
 import { SnapshotFilesPage } from "@/pages/snapshot-files";
@@ -59,6 +60,7 @@ export const appRoutes: RouteObject[] = [
       { path: "/security", element: <Navigate to="/security/tokens" replace /> },
       { path: "/security/tokens", element: <TokensPage /> },
       { path: "/configuration/tokens", element: <SystemTokensPage /> },
+      { path: "/configuration/mcp", element: <McpPage /> },
       { path: "/integrations", element: <Navigate to="/integrations/webhooks" replace /> },
       { path: "/integrations/webhooks", element: <WebhooksPage /> },
       { path: "/integrations/sinks", element: <AuditSinksPage /> },

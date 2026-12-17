@@ -98,6 +98,11 @@ class RoleEnforcementTests extends AbstractGatewayTest {
             // The estate-wide form of the same three settings (GW_VETTING_0037), and the only way to
             // remove an override (GW_VETTING_0036): the sharpest form of an admin-only control.
             "POST /api/v1/vetting/chain-settings/bulk",
+            // The MCP settings and their bulk edit (GW_FACADE_0039, GW_FACADE_0040): which marketplaces a
+            // second serving surface exposes is administrator judgement.
+            "PUT /api/v1/mcp/settings",
+            "POST /api/v1/mcp/settings/bulk",
+            "PUT /api/v1/marketplaces/{name}/mcp",
             // Reconciling the read-only forge mirror (GW_FACADE_0027): admin-only for the same reason its
             // drift report is, and the route that actually exercises the push credential — if the
             // report is reserved, the button that acts on it cannot be less so.
@@ -155,6 +160,7 @@ class RoleEnforcementTests extends AbstractGatewayTest {
             "GET /api/v1/adoption",
             "GET /api/v1/adoption/staleness",
             "GET /api/v1/adoption/presence",
+            "GET /api/v1/adoption/loads",
             "GET /api/v1/webhooks",
             "GET /api/v1/webhooks/events",
             "GET /api/v1/webhooks/deliveries",
@@ -175,6 +181,8 @@ class RoleEnforcementTests extends AbstractGatewayTest {
             // override runs is the global setting itself, so it sits behind the same check.
             "GET /api/v1/vetting/global-chain",
             "GET /api/v1/vetting/global-chain-settings",
+            // The estate-wide MCP settings (GW_FACADE_0039): administrator-only, like the writes.
+            "GET /api/v1/mcp/settings",
             // The forge mirror's drift report (GW_FACADE_0023) is admin-only too: it names an outbound
             // integration target and the state of its credential's last use, which is deployment
             // infrastructure rather than a record of what the gateway served to whom.
@@ -222,7 +230,9 @@ class RoleEnforcementTests extends AbstractGatewayTest {
             "GET /api/v1/snapshots/{id}/auto-approval",
             // A marketplace's automatic approval (GW_APPROVAL_0044.15): shown on its Settings page to anyone
             // who can see it, so automatic approval is never invisible; setting it stays admin-only.
-            "GET /api/v1/marketplaces/{name}/auto-approval");
+            "GET /api/v1/marketplaces/{name}/auto-approval",
+            // A marketplace's MCP settings (GW_FACADE_0039): on its Settings page for anyone who can see it.
+            "GET /api/v1/marketplaces/{name}/mcp");
 
     @Test
     @SVCs({"SVC_GW_AUTH_0010"})
@@ -392,11 +402,13 @@ class RoleEnforcementTests extends AbstractGatewayTest {
                     || route.equals("GET /api/v1/marketplaces/{name}/vetting-chain-settings")
                     || route.equals("GET /api/v1/vetting/global-chain")
                     || route.equals("GET /api/v1/vetting/global-chain-settings")
+                    || route.equals("GET /api/v1/mcp/settings")
                     || route.equals("GET /api/v1/mirror/drift")
                     || route.equals("GET /api/v1/storage/former-hosted-repositories")) {
                 // Grant administration (GW_AUTH_0013), the machine-credential listing (GW_AUTH_0023), the
                 // vetter settings (GW_VETTING_0029), the chain mode and order (GW_VETTING_0032,
-                // GW_VETTING_0033), the mirror's drift report (GW_FACADE_0023) and the former hosted
+                // GW_VETTING_0033), the MCP settings (GW_FACADE_0039), the mirror's drift report (GW_FACADE_0023) and
+                // the former hosted
                 // repositories (GW_AUTH_0091) are admin-only, not auditor reads.
                 continue;
             }

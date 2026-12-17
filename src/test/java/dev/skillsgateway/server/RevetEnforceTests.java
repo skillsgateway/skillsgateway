@@ -277,6 +277,32 @@ class RevetEnforceTests extends AbstractGatewayTest {
         assertThat(events).contains(WebhookEvent.SNAPSHOT_REVET_VIOLATION, WebhookEvent.SNAPSHOT_REVOKED);
     }
 
+    /** The same blast radius over MCP: whatever delivered a skill's content or its frontmatter counts. */
+    @Test
+    @SVCs({"SVC_GW_VETTING_0016"})
+    void aViolationNamesTheIdentitiesThatReadTheSnapshotOverMcp() throws Exception {
+        Registered registered = approvedWithLapsedWaiver("revetmcp");
+        String name = registered.marketplace().name();
+        String sha = registered.snapshot().sha();
+        fetchLogRepository.append("mcp", "erin", name, "mcp-load", "/mcp", sha, "skill=a path=SKILL.md");
+        fetchLogRepository.append("mcp", "frank", name, "mcp-read", "/mcp", sha, "skill=a path=SKILL.md");
+        // Listing and getting a skill deliver its frontmatter, which a host puts into the model's context.
+        fetchLogRepository.append("mcp", "grace", name, "mcp-list", "/mcp", sha, null);
+        fetchLogRepository.append("mcp", "henry", name, "mcp-get", "/mcp", sha, "skill=a path=SKILL.md");
+        // A skill's root directory describes its SKILL.md from the frontmatter.
+        fetchLogRepository.append("mcp", "ivan", name, "mcp-directory", "/mcp", sha, "skill=a path=.");
+        // Any other directory listing and a ref advertisement carry no content.
+        fetchLogRepository.append("mcp", "kate", name, "mcp-directory", "/mcp", sha, "skill=a path=scripts");
+        fetchLogRepository.append("facade", "judy", name, "info-refs", "/git/" + name, sha, null);
+
+        RevetService.RevetResult result =
+                revetService.revetSnapshot(registered.snapshot().id(), "alice");
+
+        assertThat(result.affected())
+                .extracting(FetchLogRepository.Fetcher::principal)
+                .containsExactlyInAnyOrder("erin", "frank", "grace", "henry", "ivan");
+    }
+
     /** Every step of a retraction and its reversal, readable from the ledger alone. */
     @Test
     @SVCs({"SVC_GW_VETTING_0017"})

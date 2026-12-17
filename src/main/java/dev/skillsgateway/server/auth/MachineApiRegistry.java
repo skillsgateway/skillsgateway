@@ -149,7 +149,11 @@ public final class MachineApiRegistry {
         scopes.put("estate:reconcile", Set.of(post("/api/v1/estate/reconcile")));
         scopes.put(
                 "adoption:read",
-                Set.of(get("/api/v1/adoption"), get("/api/v1/adoption/staleness"), get("/api/v1/adoption/presence")));
+                Set.of(
+                        get("/api/v1/adoption"),
+                        get("/api/v1/adoption/staleness"),
+                        get("/api/v1/adoption/presence"),
+                        get("/api/v1/adoption/loads")));
         scopes.put("roles:read", Set.of(get("/api/v1/roles")));
         return Map.copyOf(scopes);
     }
@@ -245,7 +249,15 @@ public final class MachineApiRegistry {
             // the setting an administrator thought they had pinned it to.
             get("/api/v1/vetting/global-chain"),
             get("/api/v1/vetting/global-chain-settings"),
-            post("/api/v1/vetting/chain-settings/bulk"));
+            post("/api/v1/vetting/chain-settings/bulk"),
+            // The MCP settings and their bulk edit (GW_FACADE_0039, GW_FACADE_0040): administrator
+            // judgement over which marketplaces a second serving surface exposes, reserved on the terms
+            // above.
+            get("/api/v1/mcp/settings"),
+            put("/api/v1/mcp/settings"),
+            post("/api/v1/mcp/settings/bulk"),
+            get("/api/v1/marketplaces/{name}/mcp"),
+            put("/api/v1/marketplaces/{name}/mcp"));
 
     private MachineApiRegistry() {}
 

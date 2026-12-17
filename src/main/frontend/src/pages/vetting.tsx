@@ -15,6 +15,13 @@ import {
   type BulkChainResult,
   type ChainMode,
 } from "@/api/queries";
+import {
+  BulkMarketplacePicker,
+  BulkReasonField,
+  BulkResult,
+  BulkReview,
+  toastBulkAnswer,
+} from "@/components/bulk-edit";
 import { RoleRequired } from "@/components/role-required";
 import { SegmentedGroup } from "@/components/segmented-group";
 import { VettingFlow } from "@/components/vetting-flow";
@@ -24,12 +31,8 @@ import {
   ToggleControls,
   reorder,
 } from "@/components/vetting-chain-controls";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -368,14 +371,11 @@ function BulkCard({
     bulk.mutate(change, {
       onSuccess: (answer) => {
         setResult(answer);
-        // A request in which anything was refused is a failure, whatever else succeeded.
-        if ((answer.failed ?? 0) > 0) {
-          toast.error(
-            `${answer.failed} of ${change.marketplaces?.length ?? 0} refused — see the result below`,
-          );
-        } else {
-          toast.success(actionSentence(action, change.marketplaces?.length ?? 0));
-        }
+        toastBulkAnswer(
+          answer,
+          change.marketplaces?.length ?? 0,
+          actionSentence(action, change.marketplaces?.length ?? 0),
+        );
       },
       onError: (error) => toast.error(error.message),
     });
@@ -441,8 +441,7 @@ export function BulkEditor({
 
   const names = useMemo(() => [...marketplaces].sort((a, b) => a.localeCompare(b)), [marketplaces]);
   const chosen = useMemo(() => names.filter((name) => selected.has(name)), [names, selected]);
-  const allSelected = names.length > 0 && chosen.length === names.length;
-
+  
   const action: BulkAction =
     kind === "set-mode"
       ? { kind: "set-mode", mode }
@@ -487,43 +486,7 @@ export function BulkEditor({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <fieldset className="space-y-2">
-          <legend className="text-sm leading-none font-medium">Marketplaces</legend>
-          {names.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No marketplace is registered yet.</p>
-          ) : (
-            <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-2">
-              <label className="flex items-center gap-2 text-sm font-medium">
-                <Checkbox
-                  checked={allSelected}
-                  onCheckedChange={(checked) =>
-                    setSelected(checked ? new Set(names) : new Set())
-                  }
-                />
-                All marketplaces
-              </label>
-              {names.map((name) => (
-                <label key={name} className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={selected.has(name)}
-                    onCheckedChange={(checked) =>
-                      setSelected((current) => {
-                        const next = new Set(current);
-                        if (checked) {
-                          next.add(name);
-                        } else {
-                          next.delete(name);
-                        }
-                        return next;
-                      })
-                    }
-                  />
-                  {name}
-                </label>
-              ))}
-            </div>
-          )}
-        </fieldset>
+        <BulkMarketplacePicker names={names} selected={selected} onChange={setSelected} />
 
         <SegmentedGroup
           label="The change"
@@ -573,64 +536,29 @@ export function BulkEditor({
           <BulkOrder order={order} onOrder={setOrder} />
         ) : null}
 
-        <div className="space-y-1">
-          <Label htmlFor="bulk-reason">Reason (optional)</Label>
-          <Input
-            id="bulk-reason"
-            autoComplete="off"
-            value={reason}
-            aria-describedby="bulk-hint"
-            onChange={(event) => setReason(event.target.value)}
-            placeholder="Why is the estate changing?"
-          />
-          <p id="bulk-hint" className="text-xs text-muted-foreground">
-            {chosen.length === 0
+        <BulkReasonField
+          reason={reason}
+          onReason={setReason}
+          placeholder="Why is the estate changing?"
+          hint={
+            chosen.length === 0
               ? "Select at least one marketplace to continue."
               : kind === "set-vetter" && vetter === ""
                 ? "Choose the vetter to switch."
                 : kind === "set-order" && order.length === 0
                   ? "The chain has no vetters to arrange."
-                  : `${chosen.length} selected. The next step lists what each one would change from and to.`}
-          </p>
-        </div>
+                  : `${chosen.length} selected. The next step lists what each one would change from and to.`
+          }
+        />
 
         {confirming ? (
-          <div className="space-y-3 rounded-md border bg-muted/40 p-3">
-            <p className="text-sm font-medium">{actionSentence(action, chosen.length)}</p>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Marketplace</TableHead>
-                    <TableHead>Now</TableHead>
-                    <TableHead>After</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {changes.map((change) => (
-                    <TableRow key={change.marketplace}>
-                      <TableCell className="font-medium">{change.marketplace}</TableCell>
-                      <TableCell className="text-muted-foreground">{change.before}</TableCell>
-                      <TableCell>{change.after}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={pending} onClick={apply}>
-                {pending ? "Applying…" : "Apply to these marketplaces"}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={pending}
-                onClick={() => setConfirming(false)}
-              >
-                Go back
-              </Button>
-            </div>
-          </div>
+          <BulkReview
+            sentence={actionSentence(action, chosen.length)}
+            changes={changes}
+            pending={pending}
+            onApply={apply}
+            onBack={() => setConfirming(false)}
+          />
         ) : (
           // The hint above is what explains the disabled state, so it is bound to the control the
           // state belongs to and not only to the field it sits under.
@@ -702,63 +630,6 @@ function BulkOrder({ order, onOrder }: { order: string[]; onOrder: (next: string
           </li>
         ))}
       </ol>
-    </div>
-  );
-}
-
-/**
- * What the request actually did, marketplace by marketplace. The headline is the failure whenever
- * there is one: a summary that led with the successes would be the partial failure reported as a
- * success.
- */
-function BulkResult({ result }: { result: BulkChainResult }) {
-  const failed = result.failed ?? 0;
-  return (
-    <div
-      className="space-y-2 rounded-md border p-3"
-      role={failed > 0 ? "alert" : "status"}
-    >
-      <p className={failed > 0 ? "text-sm font-medium text-destructive" : "text-sm font-medium"}>
-        {failed > 0
-          ? `${failed} refused, ${result.applied ?? 0} applied, ${result.unchanged ?? 0} already as asked`
-          : `${result.applied ?? 0} applied, ${result.unchanged ?? 0} already as asked`}
-      </p>
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Marketplace</TableHead>
-              <TableHead>Outcome</TableHead>
-              <TableHead>Detail</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {(result.results ?? []).map((outcome) => (
-              <TableRow key={outcome.marketplace}>
-                <TableCell className="font-medium">{outcome.marketplace}</TableCell>
-                <TableCell>
-                  <Badge
-                    variant={
-                      outcome.status === "failed"
-                        ? "destructive"
-                        : outcome.status === "applied"
-                          ? "default"
-                          : "secondary"
-                    }
-                  >
-                    {(outcome.status ?? "").toLowerCase()}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-muted-foreground">{outcome.detail}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Correlation id <span className="font-mono">{result.correlationId}</span> — every ledger entry
-        this act wrote carries it.
-      </p>
     </div>
   );
 }

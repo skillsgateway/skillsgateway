@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java b/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
+index acecadcd..b5467413 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
+@@ -51,7 +51,7 @@ class McpAccess {
+         Map<String, McpSettingsService.Resolved> resolved = settings.resolveAll(permitted);
+         List<McpSkillIndexes.Served> visible = new ArrayList<>();
+         for (Marketplace marketplace : permitted) {
+-            if (resolved.get(marketplace.name()).global().enabled()) {
++            if (resolved.get(marketplace.name()) != null) {
+                 try {
+                     indexes.served(marketplace.name()).ifPresent(visible::add);
+                 } catch (RuntimeException e) {

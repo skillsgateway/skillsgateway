@@ -260,3 +260,10 @@ The system SHALL implement GW_AUTH_0089.
 #### Scenario: SVC_GW_AUTH_0109
 - **WHEN** SVC_GW_AUTH_0109 is run
 - **THEN** it passes
+
+### Requirement: GW_FACADE_0042
+The system SHALL implement GW_FACADE_0042.
+
+#### Scenario: SVC_GW_FACADE_0048
+- **WHEN** SVC_GW_FACADE_0048 is run
+- **THEN** it passes

@@ -1088,6 +1088,165 @@ a liability.
 
 ---
 
+## Skills over MCP settings
+
+Which marketplaces the gateway serves over MCP, on their own endpoint and on the
+global one. The surface itself is described in [Skills over MCP](../mcp-skills.md);
+the settings follow GW_FACADE_0039 — *MCP endpoint settings resolution*. The
+settings can be read and written while `skills-gateway.mcp.enabled` is off;
+`enabled` in the answers says whether the gateway serves MCP at all.
+
+Both writes and the estate-wide read are **admin**-only, and **reachable by no
+machine scope**: which marketplaces a second serving surface exposes is an
+administrator's judgement, reserved on the same terms as the vetting chain's
+settings. A marketplace's own read is open to any session, as its Settings page is.
+
+Each setting is reported as a resolution:
+
+| Field | Meaning |
+| --- | --- |
+| `enabled` | Whether the setting is on. |
+| `source` | `marketplace` (its own override), `global` (the global default) or `default` (no setting: off). |
+| `reason`, `updatedBy`, `updatedAt` | From the deciding setting; `null` when `source` is `default`. |
+
+### `GET /mcp/settings`
+
+The settings across the estate.
+
+```json
+{"enabled":true,"globalEndpoint":"https://skills.corp.example/mcp",
+ "defaults":{"endpoint":{"enabled":false,"source":"default","reason":null,"updatedBy":null,"updatedAt":null},
+             "global":{"enabled":true,"source":"global","reason":"estate-wide","updatedBy":"alice@example.com","updatedAt":"2026-12-15T08:00:00Z"}},
+ "marketplaces":[{"name":"acme",
+   "endpoint":{"enabled":true,"source":"marketplace","reason":"pilot","updatedBy":"alice@example.com","updatedAt":"2026-12-15T09:00:00Z"},
+   "global":{"enabled":false,"source":"marketplace","reason":"pilot","updatedBy":"alice@example.com","updatedAt":"2026-12-15T09:00:00Z"},
+   "withheld":[{"skill":"big-skill","reason":"too-large"}]}]}
+```
+
+`globalEndpoint` is `null` while MCP is off. `defaults` is what a marketplace
+with no override resolves to. `withheld` lists the skills of that marketplace
+that [MCP does not serve](../mcp-skills.md#what-is-withheld), and is `null` when
+its served snapshot cannot be read, so one broken repository does not fail the
+page.
+
+| Status | Cause |
+| --- | --- |
+| 200 | The settings. |
+| 403 | Caller does not hold the administrative role. |
+
+### `PUT /mcp/settings`
+
+Sets the **global defaults**. A marketplace with no override resolves from them,
+so one call changes every such marketplace.
+
+```json
+{"endpoint":true,"global":false,"reason":"MCP is opt-in here"}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `endpoint` | one of the two | Whether a marketplace without an override is served on its own endpoint. |
+| `global` | one of the two | Whether a marketplace without an override is listed on `/mcp`. |
+| `reason` | no | A note recorded with the change and on its ledger entry. |
+
+An omitted setting is left as it is. Answers `200` with the settings as `GET`
+gives them. A value the global default already holds, under the same reason or
+none, writes nothing; the same value with a different reason replaces the reason.
+Each change lands on the ledger as `mcp-endpoint-enabled` /
+`mcp-endpoint-disabled` or `mcp-global-included` / `mcp-global-excluded`, and a
+reason replaced on an unchanged value as `mcp-setting-reason-updated`.
+
+| Status | Cause |
+| --- | --- |
+| 200 | The settings after the change. |
+| 403 | Caller does not hold the administrative role. |
+| 422 | Neither setting was given. |
+
+### `GET /marketplaces/{name}/mcp`
+
+One marketplace's settings.
+
+```json
+{"name":"acme","enabled":true,"endpointUrl":"https://skills.corp.example/mcp/acme",
+ "endpoint":{"enabled":true,"source":"marketplace","reason":"pilot","updatedBy":"alice@example.com","updatedAt":"2026-12-15T09:00:00Z"},
+ "global":{"enabled":false,"source":"marketplace","reason":"pilot","updatedBy":"alice@example.com","updatedAt":"2026-12-15T09:00:00Z"},
+ "withheld":[]}
+```
+
+`endpointUrl` is `null` while MCP is off or the marketplace's own `endpoint`
+setting is off, so a client is never offered an endpoint that answers nothing.
+The skill index behind `withheld` does not depend on MCP being on, so withheld
+skills are listed before an administrator turns it on; `withheld` is `null` when
+the served snapshot cannot be read.
+
+| Status | Cause |
+| --- | --- |
+| 200 | The marketplace's settings. |
+| 404 | No such marketplace. |
+
+### `PUT /marketplaces/{name}/mcp`
+
+Sets the marketplace's **own override**, with the body of
+[`PUT /mcp/settings`](#put-mcpsettings). An override that equals the global
+default still pins the marketplace: a later change to the default does not reach
+it. Only [`clear`](#post-mcpsettingsbulk) removes it.
+
+| Status | Cause |
+| --- | --- |
+| 200 | The marketplace's settings after the change. |
+| 403 | Caller does not hold the administrative role. |
+| 404 | No such marketplace. |
+| 422 | Neither setting was given. |
+
+### `POST /mcp/settings/bulk`
+
+One change addressed to several marketplaces as a single audited act, and the
+**only** way to remove an override. Admin-only. It takes the shape of
+[`POST /vetting/chain-settings/bulk`](#post-vettingchain-settingsbulk)
+(GW_FACADE_0040 — *Bulk change of MCP settings*).
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `marketplaces` | yes | The marketplaces the change applies to. |
+| `action` | yes | `set-endpoint`, `set-global` or `clear`. |
+| `value` | for `set-endpoint` and `set-global` | `true` or `false`. |
+| `settings` | no, for `clear` | Any of `endpoint` and `global`: which overrides to remove. Both when omitted. |
+| `reason` | no | A note recorded with every change and on every ledger entry the request causes. |
+
+**Validated whole, applied per marketplace.** An empty selection, an unknown
+action or setting, or a missing value is refused with 422 before anything is
+stored or recorded. Each named marketplace is then attempted independently, and
+one that no longer resolves fails alone. A marketplace already holding the value,
+whatever reason it carries, or with no override to clear, is `unchanged` and
+writes nothing, to the store or to the ledger: a bulk change sets values only,
+and the `reason` is recorded only on the marketplaces whose value it changes.
+
+```json
+{"correlationId":"4c0e7a1b-…","applied":1,"unchanged":0,"failed":1,
+ "results":[{"marketplace":"acme","status":"applied","detail":"global=false"},
+            {"marketplace":"gone","status":"failed","detail":"marketplace 'gone' not found"}]}
+```
+
+`correlationId`, `applied` / `unchanged` / `failed` and `results[]` read as they
+do for the [vetting chain's bulk change](#post-vettingchain-settingsbulk). Each
+affected marketplace receives its **own** ledger entry — `mcp-endpoint-enabled`,
+`mcp-endpoint-disabled`, `mcp-global-included`, `mcp-global-excluded` or
+`mcp-setting-cleared` — carrying ` bulk=<correlationId>`. There is no summary
+entry.
+
+| Status | Cause |
+| --- | --- |
+| 200 | Every named marketplace was applied or already in the requested state. |
+| 207 | At least one named marketplace was refused. Read `results`. |
+| 403 | Caller does not hold the administrative role. |
+| 422 | Unknown action or setting, a missing value, or an empty selection. |
+
+!!! warning "207 is not a success"
+
+    Read `results`; the status code alone says only that something did not happen.
+
+---
+
 ## Vetting waivers
 
 A waiver accepts one finding rule, on one marketplace, within one scope, until
@@ -1191,7 +1350,7 @@ A `rejected` or `revoked` snapshot is refused with `409`.
 | `revoked` | Whether this run revoked and unpublished the snapshot. Always `false` in `warn` mode and for `INCONCLUSIVE`. |
 | `mode` | The re-vetting mode in force. |
 | `uncovered` | The blocking findings no active waiver covers — the reason for a violation. |
-| `affected` | Identities that had already fetched this snapshot's content. |
+| `affected` | Identities that had already received this snapshot's content, over git or MCP. |
 
 | Status | Cause |
 | --- | --- |
@@ -1217,7 +1376,8 @@ and the individual `results`.
 ### `GET /snapshots/{id}/fetchers`
 
 Every authenticated identity this snapshot's content was **sent** to through
-the git facade **from this snapshot's marketplace**, with how often and when it
+the git facade or over MCP (a skill listing or entry, a listing of a skill's root
+directory, a skill load or a file read) **from this snapshot's marketplace**, with how often and when it
 last was — the blast radius of a retroactive violation, read from the fetch
 ledger. The same commit served by another marketplace reached another audience,
 and is not reported here.
@@ -1226,8 +1386,11 @@ and is not reported here.
 [{"principal":"team-payments","fetches":12,"lastFetch":"2026-08-14T22:10:00Z"}]
 ```
 
-Only pack transfers count. A ref advertisement means a client asked, not that it
-received anything, so counting it would name teams that never got the content.
+Over git, only pack transfers count. A ref advertisement means a client asked, not
+that it received anything, so counting it would name teams that never got the
+content. Over MCP, each listing, entry, root directory listing and file read counts
+once, since each hands over a skill's frontmatter or a file; listing any other
+directory does not.
 
 A transfer is counted when it starts, so a client that abandoned the fetch still
 appears. The report over-reports rather than missing a holder, which is the

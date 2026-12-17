@@ -17,6 +17,7 @@ import type {
   MarketplaceView,
   VetterToggle,
 } from "@/api/queries";
+import { marketplaceCount, planChanges, type Change } from "@/lib/bulk-change";
 
 /** One vetter a marketplace overrides, and what it overrode it to. */
 export interface VetterOverride {
@@ -111,12 +112,7 @@ export function overrideSummary(row: MarketplaceOverride): string[] {
   return parts;
 }
 
-/** What a bulk action would do to one marketplace, said as before → after. */
-export interface Change {
-  marketplace: string;
-  before: string;
-  after: string;
-}
+export type { Change };
 
 /**
  * The before/after a confirm step shows, stated in terms of the marketplace's **own** setting —
@@ -131,43 +127,43 @@ export function plannedChanges(
   overrides: MarketplaceOverride[],
   action: BulkAction,
 ): Change[] {
-  const byName = new Map(overrides.filter((row) => row.name).map((row) => [row.name!, row]));
-  return selected.map((marketplace) => {
-    const row = byName.get(marketplace);
-    switch (action.kind) {
-      case "set-mode":
-        return {
-          marketplace,
-          before: row?.mode === undefined ? "no mode override" : `mode: ${row.mode}`,
-          after: `mode: ${action.mode}`,
-        };
-      case "set-order":
-        return {
-          marketplace,
-          before: row?.order === undefined ? "no order override" : `order: ${row.order.join(" → ")}`,
-          after: `order: ${action.vetters.join(" → ")}`,
-        };
-      case "set-vetter": {
-        const current = row?.vetters.find((vetter) => vetter.vetter === action.vetter);
-        return {
-          marketplace,
-          before:
-            current === undefined
-              ? `no override of ${action.vetter}`
-              : `${action.vetter}: ${current.enabled ? "on" : "off"}`,
-          after: `${action.vetter}: ${action.enabled ? "on" : "off"}`,
-        };
+  return planChanges(
+    selected,
+    overrides,
+    (row) => row.name,
+    (_marketplace, row) => {
+      switch (action.kind) {
+        case "set-mode":
+          return {
+            before: row?.mode === undefined ? "no mode override" : `mode: ${row.mode}`,
+            after: `mode: ${action.mode}`,
+          };
+        case "set-order":
+          return {
+            before:
+              row?.order === undefined ? "no order override" : `order: ${row.order.join(" → ")}`,
+            after: `order: ${action.vetters.join(" → ")}`,
+          };
+        case "set-vetter": {
+          const current = row?.vetters.find((vetter) => vetter.vetter === action.vetter);
+          return {
+            before:
+              current === undefined
+                ? `no override of ${action.vetter}`
+                : `${action.vetter}: ${current.enabled ? "on" : "off"}`,
+            after: `${action.vetter}: ${action.enabled ? "on" : "off"}`,
+          };
+        }
+        case "clear": {
+          const summary = row === undefined ? [] : overrideSummary(row);
+          return {
+            before: summary.length === 0 ? "no overrides" : summary.join(", "),
+            after: summary.length === 0 ? "no overrides — nothing to clear" : "no overrides",
+          };
+        }
       }
-      case "clear": {
-        const summary = row === undefined ? [] : overrideSummary(row);
-        return {
-          marketplace,
-          before: summary.length === 0 ? "no overrides" : summary.join(", "),
-          after: summary.length === 0 ? "no overrides — nothing to clear" : "no overrides",
-        };
-      }
-    }
-  });
+    },
+  );
 }
 
 /** The four things bulk edit can do, each carrying exactly what it needs. */
@@ -179,7 +175,7 @@ export type BulkAction =
 
 /** The action as one sentence, for the confirm step's heading and the ledger-facing summary. */
 export function actionSentence(action: BulkAction, count: number): string {
-  const scope = `${count} ${count === 1 ? "marketplace" : "marketplaces"}`;
+  const scope = marketplaceCount(count);
   switch (action.kind) {
     case "set-mode":
       return action.mode === "stop-after-fail"
