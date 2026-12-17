@@ -1583,6 +1583,8 @@
       
         
       
+        
+      
     
     
     
@@ -1921,6 +1923,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#get-apiv1adoptionloads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /api/v1/adoption/loads
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2121,6 +2134,34 @@
     
   
     Git smart-HTTP facade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp-skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills over MCP
   
 
     
@@ -2581,6 +2622,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#get-apiv1adoptionloads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /api/v1/adoption/loads
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2628,7 +2680,9 @@ is deliberately not reconstructed here.</p>
 <p>The <a href="#get-apiv1adoptionpresence">presence report</a> counts per skill, but a
 git fetch transfers a whole snapshot: every skill in one snapshot has that
 snapshot's identity count, by construction. It says who <em>holds</em> a skill,
-never who <em>used</em> it. The gateway does not ingest client usage telemetry
+never who <em>used</em> it. The one usage figure the gateway can give is
+<a href="#get-apiv1adoptionloads">loads over MCP</a>, which it observes itself and which
+covers MCP clients only. The gateway does not ingest client usage telemetry
 (<a href="https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0016-client-invocation-telemetry-is-not-ingested.md">ADR 0016</a>),
 and <strong>adherence</strong> — whether the guidance was followed — is outside what
 the gateway can observe; that belongs to CI and policy gates in the
@@ -2760,6 +2814,67 @@ export carries its own caveat.</p>
 <p>A snapshot's content is resolved once per process and cached; the
 <code>skills_gateway.adoption.presence_cache</code> counter (<code>result=hit|miss</code>) shows how
 often the report reads a commit tree.</p>
+<hr />
+<h2 id="get-apiv1adoptionloads"><code>GET /api/v1/adoption/loads</code><a class="headerlink" href="#get-apiv1adoptionloads" title="Permanent link">&para;</a></h2>
+<p>Skill <strong>loads</strong> over <a href="../../mcp-skills/">MCP</a>: per marketplace and skill, how many
+times its <code>SKILL.md</code> was read through the gateway's MCP endpoints in a window
+(GW_OBSERVABILITY_0010 — <em>Skill loads in adoption reporting</em>). It sits beside
+presence, not in place of it. It is derived from the ledger's <code>mcp-load</code> entries
+alone and selects no identity, so it cannot name or count who read.</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>days</code></td>
+<td>Report window in days. Default <code>30</code>; out-of-range values are clamped to <code>1..365</code>.</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="gp">$ </span>curl<span class="w"> </span><span class="s2">"localhost:8080/api/v1/adoption/loads?days=30"</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">{</span><span class="nt">"measure"</span><span class="p">:</span><span class="s2">"loads"</span><span class="p">,</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w"> </span><span class="nt">"statement"</span><span class="p">:</span><span class="s2">"Skill loads over MCP: how many times a skill's SKILL.md was read ..."</span><span class="p">,</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w"> </span><span class="nt">"caveats"</span><span class="p">:[</span><span class="s2">"A lower bound: ..."</span><span class="p">,</span><span class="s2">"It can over-count: ..."</span><span class="p">,</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">            </span><span class="s2">"It measures retrieval, not adherence: ..."</span><span class="p">,</span><span class="s2">"It does not see git consumers: ..."</span><span class="p">,</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">            </span><span class="s2">"It counts only what the ledger still holds: ..."</span><span class="p">],</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w"> </span><span class="nt">"days"</span><span class="p">:</span><span class="mi">30</span><span class="p">,</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w"> </span><span class="nt">"skills"</span><span class="p">:[{</span><span class="nt">"marketplace"</span><span class="p">:</span><span class="s2">"acme"</span><span class="p">,</span><span class="nt">"skill"</span><span class="p">:</span><span class="s2">"toolkit/code-review"</span><span class="p">,</span><span class="nt">"loads"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">            </span><span class="nt">"lastLoad"</span><span class="p">:</span><span class="s2">"2026-12-15T09:04:11Z"</span><span class="p">}]}</span>
+</code></pre></div>
+<p><strong>200.</strong> <code>skill</code> is <code>&lt;plugin&gt;/&lt;skill&gt;</code> for a plugin skill and <code>&lt;skill&gt;</code> for a plain
+skill directory. Requires <strong>auditor</strong> (or admin) and the <code>adoption:read</code> scope, as
+the rest of this page does.</p>
+<div class="admonition warning">
+<p class="admonition-title">Read the caveats before the number</p>
+<p><code>measure</code> and <code>statement</code> are part of the payload so that an export carries
+its own caveat, and <code>caveats</code> states the five limits:</p>
+<ul>
+<li><strong>A lower bound.</strong> Clients cache what they loaded, so repeated use of a
+  loaded skill is not counted.</li>
+<li><strong>It can over-count.</strong> Some hosts read every skill when they import a
+  server, whether or not it is used.</li>
+<li><strong>Retrieval, not adherence.</strong> A loaded skill may never have been followed.</li>
+<li><strong>MCP clients only.</strong> Skills delivered through the git facade are reported as
+  <a href="#get-apiv1adoptionpresence">presence</a>, which this figure does not replace.</li>
+<li><strong>Only what the ledger still holds.</strong> Loads are counted from ledger entries,
+  which the <a href="../../../guides/snapshot-retention/#7-bound-the-audit-ledger">ledger trim</a>
+  removes once they pass its maximum age. A window longer than that age counts
+  only its recent part.</li>
+</ul>
+</div>
+<p>The window counts ledger entries, and the
+<a href="../../../guides/snapshot-retention/#7-bound-the-audit-ledger">ledger trim</a> removes
+<code>mcp-load</code> entries like the other read entries once they pass its maximum age, so
+a window longer than that age is incomplete. The gateway still ingests no client-reported telemetry
+(<a href="https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0016-client-invocation-telemetry-is-not-ingested.md">ADR 0016</a>);
+a load is the gateway's own action, as
+<a href="https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0026-skills-over-mcp-is-a-second-read-only-surface.md">ADR 0026</a>
+records.</p>
 
 
 

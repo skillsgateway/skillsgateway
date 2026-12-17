@@ -1513,6 +1513,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="4. Point your agent at it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#approving-skills-over-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approving skills over MCP
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1727,6 +1744,8 @@
   
     
     
+      
+        
       
         
       
@@ -2204,6 +2223,34 @@
     
   
     Git smart-HTTP facade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/mcp-skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills over MCP
   
 
     
@@ -2712,6 +2759,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="4. Point your agent at it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#approving-skills-over-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approving skills over MCP
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2964,7 +3028,7 @@ to named marketplaces, create a scoped token through the API.</p>
 the currently approved snapshot of every governed marketplace, with plugin
 names prefixed by their marketplace.</p>
 </div>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:3"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Claude Code</label><label for="__tabbed_3_2">Copilot / Cursor</label><label for="__tabbed_3_3">CI</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:4"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><input id="__tabbed_3_4" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Claude Code</label><label for="__tabbed_3_2">Claude Code over MCP</label><label for="__tabbed_3_3">Copilot / Cursor</label><label for="__tabbed_3_4">CI</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="gp">$ </span>claude<span class="w"> </span>plugin<span class="w"> </span>marketplace<span class="w"> </span>add<span class="w"> </span>https://skills.corp.example/git/acme.git
@@ -2976,17 +3040,49 @@ downloaded as a marketplace file over plain HTTP, with no credential, and
 answered <code>401</code>. The facade serves <code>/git/acme</code> and <code>/git/acme.git</code> alike.</p>
 </div>
 <div class="tabbed-block">
+<p>Where the gateway <a href="../../reference/mcp-skills/">serves skills over MCP</a>, a
+skill can arrive without a git clone. Add the endpoint with a gateway access
+token (the same <code>sgw_</code> token step 1 mints):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="gp">$ </span>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>acme<span class="w"> </span>https://skills.corp.example/mcp/acme<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">    </span>--header<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="si">${</span><span class="nv">SGW_TOKEN</span><span class="si">}</span><span class="s2">"</span>
+</code></pre></div>
+<p>Use <code>/mcp</code> instead of <code>/mcp/acme</code> for one server that lists every skill your
+credential may read. Skills appear as <code>/acme:&lt;skill&gt;</code>, and Claude Code reads a
+skill's files only when the model loads it. Where the deployment accepts
+<a href="#no-credential-at-all-sso-in-the-credential-helper">identity-provider tokens</a>,
+a client that does MCP authorization can discover the identity provider from
+the endpoint and sign in without a token.</p>
+<p>MCP carries <strong>skills only</strong>: plugin hooks, commands, agents and bundled
+servers do not arrive, and skills that depend on them are flagged
+<a href="../../concepts/vetting/#skill-conformance"><code>mcp-degraded</code></a> at review. Claude
+Code needs 2.1.331 or later; see the
+<a href="../../reference/mcp-skills/#client-compatibility">client matrix</a>.</p>
+</div>
+<div class="tabbed-block">
 <p>Point the tool at the same URL as an ordinary skills repository — the
 facade serves plain git, and the open Agent Skills format needs nothing
 more.</p>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="gp">$ </span>git<span class="w"> </span>clone<span class="w"> </span>--depth<span class="w"> </span><span class="m">1</span><span class="w"> </span>https://token:<span class="si">${</span><span class="nv">SGW_TOKEN</span><span class="si">}</span>@skills.corp.example/git/acme
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="gp">$ </span>git<span class="w"> </span>clone<span class="w"> </span>--depth<span class="w"> </span><span class="m">1</span><span class="w"> </span>https://token:<span class="si">${</span><span class="nv">SGW_TOKEN</span><span class="si">}</span>@skills.corp.example/git/acme
 </code></pre></div>
 <p>Issue a dedicated token per pipeline so revocation is surgical.</p>
+<p>Headless and CI consumers stay on git: Claude Code does not offer MCP skills
+in <code>claude -p</code>, GitHub Actions or the Agent SDK.</p>
 </div>
 </div>
 </div>
+<h3 id="approving-skills-over-mcp">Approving skills over MCP<a class="headerlink" href="#approving-skills-over-mcp" title="Permanent link">&para;</a></h3>
+<p>Claude Code asks you to approve a skill the first time it loads, and <strong>again
+whenever the skill's files change</strong>, so every newly approved snapshot prompts
+every user of the skills it changed. An administrator removes the prompt for a
+server by delivering an allow rule in managed settings:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="p">{</span><span class="w"> </span><span class="nt">"permissions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"allow"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Skill(mcp__acme__*)"</span><span class="p">]</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p>The server name is the one given to <code>claude mcp add</code>. Team and Enterprise
+sign-ins also need <code>disableDirectMcpSkills: false</code> in managed settings before
+Claude Code offers MCP skills at all. Without the rule, the approval step is the
+price of the finer delivery; the gateway cannot waive it from its side.</p>
 <h2 id="what-clients-see">What clients see<a class="headerlink" href="#what-clients-see" title="Permanent link">&para;</a></h2>
 <p>Exactly one branch, <code>main</code>, at the approved SHA. Unapproved snapshots do not
 exist on this remote, and pushing here is impossible — receive-pack is disabled

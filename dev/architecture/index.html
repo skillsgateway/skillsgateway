@@ -1581,6 +1581,8 @@
       
         
       
+        
+      
     
     
     
@@ -2037,6 +2039,34 @@
     
   
     Git smart-HTTP facade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/mcp-skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills over MCP
   
 
     
@@ -3075,10 +3105,21 @@ artifacts actually work:</p>
 <td>Skills embed third-party content and code with licenses nobody recorded</td>
 <td>Partially</td>
 </tr>
+<tr>
+<td>T8</td>
+<td>Skills over MCP</td>
+<td>MCP servers can serve skills directly (<a href="https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2640-skills-extension.md">SEP-2640</a>). Any third-party MCP server a client adds becomes a skill source that bypasses quarantine and approval: it brings back T1 (unreviewed prose) and T3 (the server answers differently tomorrow; per-file digests prove integrity, not provenance). T2 shrinks on this channel, because hooks, bundled servers and permission frontmatter are not delivered and clients ignore them</td>
+<td>Partially — clients' MCP server allowlists (<a href="../guides/client-enforcement/#skills-over-mcp">client enforcement</a>) can admit only the gateway's own <a href="../reference/mcp-skills/">MCP endpoint</a>, which serves approved snapshots only</td>
+</tr>
 </tbody>
 </table>
 <p>T1–T4 are the ones no current product addresses; T3+T4 together are the reason
 naive mirroring is insufficient.</p>
+<p>T8 is a new door, not a new kind of payload. The gateway closes it from the
+supply side by serving approved skills over MCP itself, and from the client side
+only where a client's MCP server allowlist admits nothing else. It lowers T2 for
+what arrives that way; <a href="../reference/mcp-skills/#git-facade-or-mcp">what you gain and lose</a>
+compares it with the facade.</p>
 <p>T5 is covered in part. The approval gate refuses a snapshot that introduces a
 plugin name which, after folding case, separators and Unicode lookalikes, matches
 a plugin another marketplace already serves — a question about the <em>approved
@@ -3159,7 +3200,20 @@ catalog rather than being refused.</p>
   (GW_AUTH_0040, ADR 0019) — so a client that speaks generic OAuth can authenticate
   against SSO with no token minted anywhere. Either way the fetch is attributed
   to an identity and the ledger records which kind of credential it was. This is
-  the only surface end users ever talk to.</li>
+  the surface every consumer can use, and the only one that carries a whole
+  marketplace.</li>
+<li><strong>MCP skills surface</strong> (optional, off by default). A second read-only serving
+  surface beside the facade, decided in
+  <a href="https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0026-skills-over-mcp-is-a-second-read-only-surface.md">ADR 0026 — Skills over MCP is a second read-only serving surface, and a load is the gateway's own observation</a>,
+  which amends the one-surface decision of ADR 0008. It serves the skills of the
+  same approved, SHA-pinned snapshots over the Skills extension of the Model
+  Context Protocol, on a global endpoint and one per marketplace, and nothing
+  else: no plugins, hooks or bundled servers, and no write method of any kind. It
+  carries the facade's invariants: only <code>ApprovalService</code> publishes, quarantine is
+  never served, a credential is validated by the gateway itself and filters what it
+  may see, and every read lands on the ledger. The git facade stays the canonical
+  surface, and headless and CI consumers stay on it. See
+  <a href="../reference/mcp-skills/">Skills over MCP</a>.</li>
 <li><strong>Machine API chain.</strong> A stateless sibling of the façade's chain for
   <code>/api/**</code> requests carrying <code>Authorization: Bearer</code>, so infrastructure-as-code
   and CI can configure the gateway with no browser. It authenticates only a
@@ -3240,8 +3294,8 @@ catalog rather than being refused.</p>
 - <strong>Catalog &amp; portal.</strong> Search across gateway <em>and</em> federated
   repository-manager skills; per-skill page with scan history, owner, install count, trust
   signals; "request this upstream skill" button feeding the approval queue.
-- <strong>Audit ledger.</strong> Append-only record of every served fetch (who, what, which SHA,
-  when), every approval (who, what diff, which scan report), every recall.
+- <strong>Audit ledger.</strong> Append-only record of every served fetch and every MCP read
+  (who, what, which SHA, when), every approval (who, what diff, which scan report), every recall.
   Streams to the SIEM.
 - <strong>Read-only forge mirror</strong> (optional, off by default). Pushes a copy of what
   the façade serves for one marketplace to a repository on an external code
@@ -3414,13 +3468,21 @@ not one mechanism.</p>
 </ul>
 <h2 id="9-observability">9. Observability<a class="headerlink" href="#9-observability" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Fetch-level audit:</strong> every façade access logged <code>{identity, marketplace,
-  plugin, SHA, client UA, timestamp}</code> → SIEM. This alone answers T6.</li>
+<li><strong>Fetch-level audit:</strong> every façade fetch and every MCP read logged <code>{identity,
+  marketplace, plugin, SHA, client UA, timestamp}</code> → SIEM. This alone answers T6.</li>
 <li><strong>Install inventory:</strong> derived from fetch logs and the served commit trees —
   who holds a skill, never who invokes it
   (<a href="../reference/api/adoption/#get-apiv1adoptionpresence">presence report</a>).
   Client-reported usage telemetry is not ingested
   (<a href="https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0016-client-invocation-telemetry-is-not-ingested.md">ADR 0016 — Client invocation telemetry is not ingested; the gateway publishes presence instead</a>).</li>
+<li><strong>Loads, beside presence:</strong> over MCP the gateway itself serves each <code>SKILL.md</code>
+  to an authenticated identity, so it can report how often a skill was loaded
+  (<a href="../reference/api/adoption/#get-apiv1adoptionloads">loads report</a>). It is a
+  figure the gateway observes, not one a client reports, so it does not reopen
+  ADR 0016; the metric carries no identity and the report states what the number
+  is not: a lower bound that can over-count, retrieval and not adherence, and blind
+  to git consumers
+  (<a href="https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0026-skills-over-mcp-is-a-second-read-only-surface.md">ADR 0026 — Skills over MCP is a second read-only serving surface, and a load is the gateway's own observation</a>).</li>
 <li><strong>Blast radius as a query:</strong> "all identities that fetched
   <code>skill-x@*</code> in the last 90 days" is one ledger query, feeding recall (§5).</li>
 <li><strong>Drift &amp; threat-intel:</strong> dashboards for upstream-moved-but-held snapshots,

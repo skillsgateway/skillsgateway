@@ -903,6 +903,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Claude Code">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#skills-over-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Skills over MCP
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1704,6 +1721,8 @@
       
         
       
+        
+      
     
     
     
@@ -2180,6 +2199,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/mcp-skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills over MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/compatibility/" class="md-nav__link">
         
   
@@ -2596,6 +2643,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Claude Code">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#skills-over-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Skills over MCP
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2737,6 +2801,57 @@ cannot override. The relevant keys
 <p>Pointing the allowlist at the <a href="../virtual-catalog/">virtual catalog</a> keeps it
 stable: newly approved marketplaces appear inside the catalog without a fleet
 configuration change.</p>
+<h3 id="skills-over-mcp">Skills over MCP<a class="headerlink" href="#skills-over-mcp" title="Permanent link">&para;</a></h3>
+<p>Claude Code also loads skills from MCP servers
+(<a href="../../reference/mcp-skills/">Skills over MCP</a>), so every MCP server a user adds
+is a potential skill source outside the gateway (threat T8 in the
+<a href="../../architecture/#2-why-skills-are-a-real-attack-surface">architecture</a>). The
+marketplace settings above do not cover it. The MCP server allowlist does
+(<a href="https://code.claude.com/docs/en/managed-mcp">managed MCP documentation</a>):</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>allowedMcpServers</code></td>
+<td>Blocks any MCP server that does not match an entry, including plugin servers and claude.ai connectors. Use a <code>serverUrl</code> pattern for the gateway's <code>/mcp</code> endpoints</td>
+</tr>
+<tr>
+<td><code>allowManagedMcpServersOnly</code></td>
+<td>Makes the managed allowlist the only one, so user and project settings cannot widen it</td>
+</tr>
+<tr>
+<td><code>disableDirectMcpSkills</code></td>
+<td>Turns skills from MCP servers off, except claude.ai connectors, which keep theirs. It is <code>true</code> by default for Team and Enterprise sign-ins; set it to <code>false</code> only once the allowlist above is in place</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">This allowlist blocks every MCP server it does not name</p>
+<p>Copied as it stands, the example below cuts every user off from every other
+MCP server on the next settings refresh, including the ones they use for
+tools. Before rolling it out, list every server people rely on today and add
+each to <code>allowedMcpServers</code>.</p>
+</div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">"allowManagedMcpServersOnly"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">"allowedMcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"serverUrl"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://skills.example.corp/mcp"</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"serverUrl"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://skills.example.corp/mcp/*"</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="p">],</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="nt">"disableDirectMcpSkills"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">}</span>
+</code></pre></div>
+<p>An allowlist that also admits other MCP servers for their tools admits their
+skills too. Add only the servers whose skills you would accept unreviewed, or
+leave <code>disableDirectMcpSkills</code> at <code>true</code>. Neither covers claude.ai connectors:
+their skills stay on whatever <code>disableDirectMcpSkills</code> says, and an Owner turns
+them off with the <strong>Skills over MCP</strong> switch in <strong>Organization settings &gt;
+Connectors</strong>.</p>
 <h2 id="cursor">Cursor<a class="headerlink" href="#cursor" title="Permanent link">&para;</a></h2>
 <p>Cursor's enterprise controls offer an equivalent posture
 (<a href="https://cursor.com/docs/plugins">plugins documentation</a>):</p>
@@ -2780,22 +2895,22 @@ take them back.</p>
 <p>So the client asks. <code>POST /status/v1/snapshots</code> takes the marketplace-and-commit
 pairs a machine holds and answers one state each, and it authenticates with the
 same PAT a fetch uses — a client that can clone can ask.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span><span class="s2">"token:</span><span class="nv">$SKILLS_GATEWAY_PAT</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"holdings":[{"marketplace":"platform-skills","sha":"'</span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>-C<span class="w"> </span>~/.claude/marketplaces/platform-skills<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span><span class="s1">'"}]}'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span>https://skills.corp.example/status/v1/snapshots
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-sS<span class="w"> </span>-u<span class="w"> </span><span class="s2">"token:</span><span class="nv">$SKILLS_GATEWAY_PAT</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"holdings":[{"marketplace":"platform-skills","sha":"'</span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>-C<span class="w"> </span>~/.claude/marketplaces/platform-skills<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span><span class="s1">'"}]}'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span>https://skills.corp.example/status/v1/snapshots
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"results"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="p">{</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">      </span><span class="nt">"marketplace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"platform-skills"</span><span class="p">,</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">      </span><span class="nt">"sha"</span><span class="p">:</span><span class="w"> </span><span class="s2">"9f2c1b…"</span><span class="p">,</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">      </span><span class="nt">"state"</span><span class="p">:</span><span class="w"> </span><span class="s2">"revoked"</span><span class="p">,</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">      </span><span class="nt">"revokedAt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-09-19T08:14:02Z"</span><span class="p">,</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">      </span><span class="nt">"approvedOverReversedRevocation"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">  </span><span class="p">]</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">"results"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="nt">"marketplace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"platform-skills"</span><span class="p">,</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">      </span><span class="nt">"sha"</span><span class="p">:</span><span class="w"> </span><span class="s2">"9f2c1b…"</span><span class="p">,</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">      </span><span class="nt">"state"</span><span class="p">:</span><span class="w"> </span><span class="s2">"revoked"</span><span class="p">,</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">      </span><span class="nt">"revokedAt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-09-19T08:14:02Z"</span><span class="p">,</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">      </span><span class="nt">"approvedOverReversedRevocation"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">  </span><span class="p">]</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="p">}</span>
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title"><code>unknown</code> is not a pass — and neither is an error</p>

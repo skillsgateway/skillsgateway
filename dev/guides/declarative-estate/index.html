@@ -766,6 +766,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#skills-over-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Skills over MCP
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2-supply-the-secrets" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1770,6 +1781,8 @@
       
         
       
+        
+      
     
     
     
@@ -2246,6 +2259,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/mcp-skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills over MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/compatibility/" class="md-nav__link">
         
   
@@ -2665,6 +2706,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#skills-over-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Skills over MCP
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2-supply-the-secrets" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2892,13 +2944,54 @@ value quoted with the padding inside it.</p>
 <p>This schema is part of the <a href="../../reference/compatibility/#the-api-contract">compatibility promise</a>:
 a key added later is additive, but renaming or removing one is a breaking
 change like any other.</p>
+<h2 id="skills-over-mcp">Skills over MCP<a class="headerlink" href="#skills-over-mcp" title="Permanent link">&para;</a></h2>
+<p>Which marketplaces the gateway serves over <a href="../../reference/mcp-skills/">MCP</a> is
+API-managed runtime state, so it can be declared (GW_ESTATE_0007 — <em>Declarative
+MCP settings</em>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">skills-gateway</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">mcp</span><span class="p">:</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">            </span><span class="c1"># the deployment switch, not an estate key</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">estate</span><span class="p">:</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="nt">mcp</span><span class="p">:</span><span class="w">                     </span><span class="c1"># the global defaults</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">      </span><span class="nt">global</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span><span class="w">          </span><span class="c1"># opt-in: only marketplaces that say so are on /mcp</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">marketplaces</span><span class="p">:</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">corp-marketplace</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">        </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://github.com/acme/skills-marketplace.git</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">        </span><span class="nt">mcp</span><span class="p">:</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">          </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">     </span><span class="c1"># /mcp/corp-marketplace exists</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">          </span><span class="nt">global</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">       </span><span class="c1"># and /mcp lists it</span>
+</code></pre></div>
+<ul>
+<li><strong><code>estate.mcp.endpoint</code> and <code>estate.mcp.global</code></strong> set the global defaults, which
+  every marketplace without its own setting resolves from. A declared default is
+  stored even when it equals the built-in one, so it does not depend on it.</li>
+<li><strong><code>estate.marketplaces[].mcp.endpoint</code> and <code>.global</code></strong> set that marketplace's
+  own override. A declared value pins the marketplace even when it equals the
+  default, so a later change to the default does not reach it.</li>
+<li><strong>MCP is opt-in unless you declare otherwise.</strong> The built-in default of both
+  settings is off. Declaring <code>estate.mcp.endpoint: true</code> and
+  <code>estate.mcp.global: true</code> serves every marketplace; if you do, declare the
+  overrides of the marketplaces that must stay out, because a marketplace's
+  override is deleted with it and a name registered again would otherwise be
+  served. See <a href="../../reference/mcp-skills/#settings">Settings</a>.</li>
+<li><strong>A key you leave out is not managed.</strong> It is never touched, and there is no way
+  to <em>clear</em> an override by declaring: removing a key leaves the stored setting as
+  it was. Clear it with the <a href="../../reference/api/marketplaces/#post-mcpsettingsbulk">bulk change</a>
+  or <strong>Use the defaults</strong> in the portal.</li>
+<li><strong><code>skills-gateway.mcp.enabled</code> is not an estate key.</strong> It is deployment
+  configuration; the declared settings are stored whether or not MCP is on.</li>
+</ul>
+<p>Changes land on the ledger under the API's own event names
+(<code>mcp-endpoint-enabled</code>, <code>mcp-global-excluded</code> and so on), attributed to
+<code>config-reconciler</code>. The key-by-key contract is in
+<a href="../../reference/configuration/#declarative-estate">Configuration</a>.</p>
 <h2 id="2-supply-the-secrets">2. Supply the secrets<a class="headerlink" href="#2-supply-the-secrets" title="Permanent link">&para;</a></h2>
 <p>The API generates receiver secrets and shows them once. The declarative form
 inverts that: <strong>you</strong> supply the secret, by environment-variable reference
 from your secret store, and the gateway treats it as write-only — it never
 appears in the log, the ledger, the report, or any API response.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gp">$ </span><span class="nb">export</span><span class="w"> </span><span class="nv">SGW_ESTATE_CI_BOT_SECRET</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>openssl<span class="w"> </span>rand<span class="w"> </span>-base64<span class="w"> </span><span class="m">32</span><span class="k">)</span><span class="s2">"</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="gp">$ </span><span class="nb">export</span><span class="w"> </span><span class="nv">SGW_ESTATE_SIEM_SECRET</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>openssl<span class="w"> </span>rand<span class="w"> </span>-base64<span class="w"> </span><span class="m">32</span><span class="k">)</span><span class="s2">"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="gp">$ </span><span class="nb">export</span><span class="w"> </span><span class="nv">SGW_ESTATE_CI_BOT_SECRET</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>openssl<span class="w"> </span>rand<span class="w"> </span>-base64<span class="w"> </span><span class="m">32</span><span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="gp">$ </span><span class="nb">export</span><span class="w"> </span><span class="nv">SGW_ESTATE_SIEM_SECRET</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>openssl<span class="w"> </span>rand<span class="w"> </span>-base64<span class="w"> </span><span class="m">32</span><span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
 <p>Rotation is a config edit: change the referenced value, redeploy (or trigger a
 reconcile). The stored secret converges idempotently — the ledger records
@@ -2914,12 +3007,12 @@ from an unset <code>${VAR:}</code> default) are refused as reconciliation failur
 <p>Reconciliation runs at startup — after schema migration, before the web
 surface serves — so the declaration is in force from the first request. Verify
 it from the report and the ledger:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="gp">$ </span>curl<span class="w"> </span>localhost:8080/api/v1/estate
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="gp">$ </span>curl<span class="w"> </span>localhost:8080/api/v1/audit<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">'.[] | select(.principal == "config-reconciler")'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="gp">$ </span>curl<span class="w"> </span>localhost:8080/api/v1/estate
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="gp">$ </span>curl<span class="w"> </span>localhost:8080/api/v1/audit<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">'.[] | select(.principal == "config-reconciler")'</span>
 </code></pre></div>
 <p>To converge without a restart — after editing the declaration source the
 running process reads, or rotating an environment secret:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="gp">$ </span>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>localhost:8080/api/v1/estate/reconcile
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="gp">$ </span>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>localhost:8080/api/v1/estate/reconcile
 </code></pre></div>
 <p>The report read is auditor-or-admin and the trigger is admin-only; the
 trigger itself is always on the ledger as <code>estate-reconcile-triggered</code>.</p>
@@ -3037,30 +3130,30 @@ the answer.</p>
 <h3 id="provision-one">Provision one<a class="headerlink" href="#provision-one" title="Permanent link">&para;</a></h3>
 <p>An administrator does this once, from a browser session, naming only the scopes
 the pipeline needs and an expiry:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>https://gateway.example.com/api/v1/tokens/machine<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span>--data<span class="w"> </span><span class="s1">'{</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="s1">    "principal": "platform-ci",</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="s1">    "name": "estate-pipeline",</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="s1">    "apiScopes": ["estate:read", "estate:reconcile", "marketplaces:register"],</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="s1">    "expiresAt": "2026-11-26T00:00:00Z"</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="s1">  }'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>https://gateway.example.com/api/v1/tokens/machine<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span>--data<span class="w"> </span><span class="s1">'{</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="s1">    "principal": "platform-ci",</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="s1">    "name": "estate-pipeline",</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="s1">    "apiScopes": ["estate:read", "estate:reconcile", "marketplaces:register"],</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="s1">    "expiresAt": "2026-11-26T00:00:00Z"</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="s1">  }'</span>
 </code></pre></div>
 <p>The response carries the cleartext exactly once. Put it in the pipeline's secret
 store; the gateway keeps only a hash.</p>
 <h3 id="use-it">Use it<a class="headerlink" href="#use-it" title="Permanent link">&para;</a></h3>
-<div class="highlight"><span class="filename">.github/workflows/estate.yml (excerpt)</span><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Reconcile the declared estate</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">env</span><span class="p">:</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="nt">SKILLS_GATEWAY_TOKEN</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.SKILLS_GATEWAY_TOKEN }}</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">    </span><span class="no">curl -sSf -X POST "$GATEWAY/api/v1/estate/reconcile" \</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">      </span><span class="no">-H "Authorization: Bearer $SKILLS_GATEWAY_TOKEN"</span>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Fail the build on unreconciled entries</span>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">  </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="no">curl -sSf "$GATEWAY/api/v1/estate" \</span>
-<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">      </span><span class="no">-H "Authorization: Bearer $SKILLS_GATEWAY_TOKEN" \</span>
-<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">      </span><span class="no">| jq -e '.entries | map(select(.outcome == "failed")) | length == 0'</span>
+<div class="highlight"><span class="filename">.github/workflows/estate.yml (excerpt)</span><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Reconcile the declared estate</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">env</span><span class="p">:</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="nt">SKILLS_GATEWAY_TOKEN</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.SKILLS_GATEWAY_TOKEN }}</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="no">curl -sSf -X POST "$GATEWAY/api/v1/estate/reconcile" \</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">      </span><span class="no">-H "Authorization: Bearer $SKILLS_GATEWAY_TOKEN"</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Fail the build on unreconciled entries</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">    </span><span class="no">curl -sSf "$GATEWAY/api/v1/estate" \</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">      </span><span class="no">-H "Authorization: Bearer $SKILLS_GATEWAY_TOKEN" \</span>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">      </span><span class="no">| jq -e '.entries | map(select(.action == "failed")) | length == 0'</span>
 </code></pre></div>
 <p>A Terraform provider follows the same shape: the credential in the provider
 block, <code>POST /api/v1/marketplaces</code> to register, <code>GET /api/v1/estate</code> to read back.</p>
@@ -3090,7 +3183,7 @@ block, <code>POST /api/v1/marketplaces</code> to register, <code>GET /api/v1/est
 </li>
 </ul>
 <h3 id="rotate-it">Rotate it<a class="headerlink" href="#rotate-it" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"</span><span class="nv">$GATEWAY</span><span class="s2">/api/v1/tokens/machine/</span><span class="nv">$ID</span><span class="s2">/rotate"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"</span><span class="nv">$GATEWAY</span><span class="s2">/api/v1/tokens/machine/</span><span class="nv">$ID</span><span class="s2">/rotate"</span>
 </code></pre></div>
 <p>The same principal, name, expiry deadline and every one of the same scopes, with
 a new secret; the old one is dead before the new one is returned. The expiry is

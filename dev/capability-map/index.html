@@ -1583,6 +1583,8 @@
       
         
       
+        
+      
     
     
     
@@ -2039,6 +2041,34 @@
     
   
     Git smart-HTTP facade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/mcp-skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills over MCP
   
 
     
@@ -2659,6 +2689,13 @@
 <td><a href="../reference/git-facade/">Git smart-HTTP facade</a></td>
 </tr>
 <tr>
+<td>Skills over MCP</td>
+<td>Serves the skills of approved snapshots, and only skills, over the Skills extension of MCP — a second read-only surface beside git, global and per marketplace, settable per marketplace and in bulk, authenticated by the same credentials as the facade, with every read on the ledger and each skill that would arrive degraded flagged at review. Off by default.</td>
+<td>Facade</td>
+<td><code>GW_FACADE</code>, <code>GW_AUTH</code>, <code>GW_AUDIT</code>, <code>GW_ESTATE</code>, <code>GW_VETTING</code></td>
+<td><a href="../reference/mcp-skills/">Skills over MCP</a></td>
+</tr>
+<tr>
 <td>Virtual catalog</td>
 <td>Synthesises one global catalog repository from the approved marketplaces, refreshed on publication changes.</td>
 <td>Facade</td>
@@ -2716,10 +2753,10 @@
 </tr>
 <tr>
 <td>Adoption reporting</td>
-<td>Derives install inventory, staleness against the served tip, and skill-level presence (who holds which served skill, never who used it) from the fetch ledger and the served commit trees.</td>
+<td>Derives install inventory, staleness against the served tip, and skill-level presence (who holds which served skill, never who used it) from the fetch ledger and the served commit trees, and skill loads over MCP (how often the gateway served a skill's <code>SKILL.md</code>, with the caveats stated).</td>
 <td>—</td>
 <td><code>GW_OBSERVABILITY</code></td>
-<td><a href="../reference/api/adoption/">Adoption API</a></td>
+<td><a href="../reference/api/adoption/">Adoption API</a>, <a href="../reference/mcp-skills/#loads">Skills over MCP</a></td>
 </tr>
 <tr>
 <td>Observability</td>
@@ -2751,7 +2788,7 @@
 </tr>
 <tr>
 <td>Admin portal</td>
-<td>The nine pages an operator works in: overview, marketplaces, marketplace detail, snapshot contents, vetting, audit, adoption, tokens, webhooks.</td>
+<td>The ten pages an operator works in: overview, marketplaces, marketplace detail, snapshot contents, vetting, Skills over MCP, audit, adoption, tokens, webhooks.</td>
 <td>Web surface</td>
 <td><code>GW_AUTH</code></td>
 <td><a href="../reference/portal/">Admin portal</a></td>

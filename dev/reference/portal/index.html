@@ -1583,6 +1583,8 @@
       
         
       
+        
+      
     
     
     
@@ -2059,6 +2061,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../mcp-skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills over MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../compatibility/" class="md-nav__link">
         
   
@@ -2353,6 +2383,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#skills-over-mcp-marketplace" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Skills over MCP (marketplace)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#remove-marketplace-administrators" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2429,6 +2470,17 @@
     <span class="md-ellipsis">
       
         Connect a client
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#connect-a-client-over-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connect a client over MCP
       
     </span>
   </a>
@@ -2574,6 +2626,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#skills-over-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Skills over MCP
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#audit-log_1" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2662,6 +2725,17 @@
     <span class="md-ellipsis">
       
         Skill presence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#skill-loads-over-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Skill loads over MCP
       
     </span>
   </a>
@@ -3358,6 +3432,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#skills-over-mcp-marketplace" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Skills over MCP (marketplace)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#remove-marketplace-administrators" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3434,6 +3519,17 @@
     <span class="md-ellipsis">
       
         Connect a client
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#connect-a-client-over-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connect a client over MCP
       
     </span>
   </a>
@@ -3579,6 +3675,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#skills-over-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Skills over MCP
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#audit-log_1" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3667,6 +3774,17 @@
     <span class="md-ellipsis">
       
         Skill presence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#skill-loads-over-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Skill loads over MCP
       
     </span>
   </a>
@@ -3858,6 +3976,11 @@ session cookie is its only credential.</p>
 <td>Configuration</td>
 <td>Vetting chain</td>
 <td><a href="#vetting-chain-governance"><code>/vetting</code></a> — <strong>shown only to administrators</strong></td>
+</tr>
+<tr>
+<td>Configuration</td>
+<td>Skills over MCP</td>
+<td><a href="#skills-over-mcp"><code>/configuration/mcp</code></a> — <strong>shown only to administrators, and only while the gateway serves MCP</strong></td>
 </tr>
 <tr>
 <td>Configuration</td>
@@ -4375,6 +4498,30 @@ are local until <strong>Save order</strong> writes the whole arrangement through
 not one per hop — and <strong>Discard changes</strong> puts it back. While an arrangement is
 unsaved the drawing above shows the proposed order and the list says it is not
 saved yet.</p>
+<h3 id="skills-over-mcp-marketplace">Skills over MCP (marketplace)<a class="headerlink" href="#skills-over-mcp-marketplace" title="Permanent link">&para;</a></h3>
+<p>On <strong>Settings</strong>, beside the vetting chain, and <strong>only while the gateway serves
+MCP</strong>. With <a href="../configuration/#skills-over-mcp"><code>skills-gateway.mcp.enabled</code></a> off,
+the card is not shown. Its heading is <em>Skills over MCP</em>, and it shows:</p>
+<ul>
+<li>the marketplace's <strong>Endpoint</strong> (<code>/mcp/{marketplace}</code>), with a copy button;</li>
+<li>the two settings, <em>Endpoint of its own</em> and <em>Included in the global endpoint</em>,
+  each <strong>On</strong> or <strong>Off</strong> with a line saying where it comes from: <em>From the global
+  default.</em>, <em>From the built-in default.</em> or <em>Own setting.</em> Switching one writes
+  the marketplace's own override through
+  <a href="../api/marketplaces/#put-marketplacesnamemcp"><code>PUT /api/v1/marketplaces/{name}/mcp</code></a>.
+  Beside an own setting, <strong>Use the default</strong> removes that override.
+  <strong>Administrators</strong> change them; any other session sees them as badges;</li>
+<li><strong>Connect a client</strong>, the <code>claude mcp add</code> command for the endpoint, as the
+  <a href="#connect-a-client-over-mcp">wizard</a> composes it;</li>
+<li>the skills <strong>withheld</strong> from MCP and why, from
+  <a href="../api/marketplaces/#get-marketplacesnamemcp"><code>GET /api/v1/marketplaces/{name}/mcp</code></a>.
+  They still work over git. When the marketplace's skills could not be read at
+  all, the card says so rather than reporting that nothing is withheld. While
+  the marketplace's own endpoint is off there is no endpoint to show, and the card
+  says so and keeps the settings so an administrator can turn it back on. Skills that would arrive <em>degraded</em> are the vetting
+  findings called
+  <a href="../../concepts/vetting/#skill-conformance"><code>mcp-degraded</code></a>.</li>
+</ul>
 <h3 id="remove-marketplace-administrators">Remove marketplace (administrators)<a class="headerlink" href="#remove-marketplace-administrators" title="Permanent link">&para;</a></h3>
 <p>On <strong>Settings</strong>, last, and <strong>shown only to a session holding the <code>admin</code>
 role</strong>. <strong>Remove <em>name</em>…</strong> opens a confirmation titled with the marketplace's
@@ -4654,13 +4801,28 @@ and after a token is minted.</p>
 <p>A closing line says the facade serves only the approved snapshot, on <code>main</code>, and
 that each fetch it serves is recorded on the <a href="#audit-log">audit ledger</a>; a
 refused request (<code>401</code> or <code>404</code>) is not.</p>
+<h3 id="connect-a-client-over-mcp">Connect a client over MCP<a class="headerlink" href="#connect-a-client-over-mcp" title="Permanent link">&para;</a></h3>
+<p>Where the gateway serves MCP and the marketplace is on its own endpoint, the
+wizard adds <strong>Or use it over MCP (skills only)</strong> after the git steps. It
+composes, from the address the browser is already on, the command</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="gp">$ </span><span class="nb">printf</span><span class="w"> </span><span class="s1">'Token: '</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">read</span><span class="w"> </span>-rs<span class="w"> </span>SGW_TOKEN<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span>acme<span class="w"> </span>https://skills.corp.example/mcp/acme<span class="w"> </span>--header<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$SGW_TOKEN</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nb">unset</span><span class="w"> </span>SGW_TOKEN
+</code></pre></div>
+<p>which asks for a token that may read the marketplace at a prompt that does not
+echo it, as the git step does, so the token is in neither the command nor the
+shell history. Claude Code keeps it in its own configuration, as git's credential
+store does. The marketplace's MCP card offers the same command. Beneath it, the wizard says what the
+<a href="../../guides/consuming-skills/#4-point-your-agent-at-it">guide</a> says: Claude Code
+asks to approve each skill version unless an administrator allows
+<code>Skill(mcp__&lt;server&gt;__*)</code> in managed settings.</p>
 <h3 id="vetting">Vetting<a class="headerlink" href="#vetting" title="Permanent link">&para;</a></h3>
 <p>The snapshot card's <strong>Vetting</strong> tab — the tab a card opens on — is fed by
 <code>GET /api/v1/snapshots/{id}/vetting</code>.</p>
 <h4 id="the-chain-flow">The chain flow<a class="headerlink" href="#the-chain-flow" title="Permanent link">&para;</a></h4>
 <p>Above the per-vetter list, the chain is drawn as an ordered flow — one node
 per step, left to right:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Ingest → secret-scan → prompt-injection → Outcome → Approval
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>Ingest → secret-scan → prompt-injection → Outcome → Approval
 </code></pre></div>
 <p>The order is the order the vetters ran, taken from the run's own recorded
 positions; for a snapshot the chain has not run against yet, it is the configured
@@ -4671,12 +4833,12 @@ continues past — so the gate is never stranded on a line of its own, away from
 the result it follows.</p>
 <p>Above the nodes, one sentence states the answer and where the chain stopped, so
 it can be read without opening anything:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>Blocked at step 1 · secret-scan found 1 critical finding
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>Blocked at step 2 · license-scan found 18 findings in 3 groups (16 high, 2 medium)
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>Clear · 5 vetters, 21 findings in 9 groups
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>Clear with waivers · 2 findings accepted
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>Stopped at step 1 · secret-scan found 1 critical finding, so 2 later vetters
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>                    did not run — re-vet to see what they say
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>Blocked at step 1 · secret-scan found 1 critical finding
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>Blocked at step 2 · license-scan found 18 findings in 3 groups (16 high, 2 medium)
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>Clear · 5 vetters, 21 findings in 9 groups
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>Clear with waivers · 2 findings accepted
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>Stopped at step 1 · secret-scan found 1 critical finding, so 2 later vetters
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>                    did not run — re-vet to see what they say
 </code></pre></div>
 <p>The last of those is the one a reader must not skim past: a chain that
 <a href="../../concepts/vetting/#stopping-the-chain-after-a-failure">stopped early</a> has a
@@ -4837,7 +4999,7 @@ concluded: <em>re-vetted clear</em>, <em>could not conclude</em>, <em>has a re-v
 it is still published</em> (warn mode), or <em>revoked by a re-vetting violation</em>
 (enforce mode). Why the snapshot was revoked is the card's own <code>violation</code> line.</p>
 <p><strong>Already fetched by</strong> lists every identity that received the snapshot's content
-through the facade, each with a fetch count and a last-fetch time, from
+through the git facade or over MCP, each with a fetch count and a last-fetch time, from
 <code>GET /api/v1/snapshots/{id}/fetchers</code>. It is only requested for a revoked snapshot.
 When nobody fetched it, the panel says so rather than showing an empty list.
 This read is privileged — admin or an approver of this marketplace — so the
@@ -4900,7 +5062,7 @@ sent.</p>
 (see <a href="../../guides/approving-snapshots/">Approving snapshots</a>), and this page is
 addressed so the first reviewer can send the second a link to a <em>file</em> rather
 than directions for finding it. The selected path is in the query string:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>/marketplaces/acme/snapshots/41/files?path=plugins/hello/skills/hello/SKILL.md
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>/marketplaces/acme/snapshots/41/files?path=plugins/hello/skills/hello/SKILL.md
 </code></pre></div>
 <p>Opening that address restores the same file, with the directories above it
 already open. Back and forward walk the files visited. Which directories are
@@ -5100,6 +5262,46 @@ the server's reason — together with the <strong>correlation id</strong> every 
 act wrote carries. A response in which anything was refused renders as a failure,
 with an error toast and an <code>alert</code>; it is never reported as a success.</p>
 <hr />
+<h2 id="skills-over-mcp">Skills over MCP<a class="headerlink" href="#skills-over-mcp" title="Permanent link">&para;</a></h2>
+<p><strong>Route:</strong> <code>/configuration/mcp</code> · <strong>Heading:</strong> Skills over MCP</p>
+<p><strong>Administrator-only, and present only while the gateway serves MCP.</strong> The
+sidebar offers the entry only to a session holding the <code>admin</code> role and only
+while <a href="../api/marketplaces/#get-mcpsettings"><code>GET /api/v1/mcp/settings</code></a> reports
+<code>enabled</code>; with
+<a href="../configuration/#skills-over-mcp"><code>skills-gateway.mcp.enabled</code></a> off there is
+nothing to configure here, and the page is not offered. A session without the
+role sees the stated refusal, as on the <a href="#vetting-chain-governance">vetting chain page</a>.
+The server refuses each read and write independently, which is what protects
+them.</p>
+<p>Where the <a href="#skills-over-mcp-marketplace">marketplace card</a> governs one
+marketplace, this page governs the estate. It is fed by <code>GET /api/v1/mcp/settings</code>
+and writes through the <a href="../api/marketplaces/#skills-over-mcp-settings">settings API</a>.</p>
+<ul>
+<li><strong>The global endpoint</strong>, with a copy button, and how many marketplaces it lists.</li>
+<li><strong>Defaults.</strong> Two switches, <em>Endpoint of its own</em> and <em>Included in the global endpoint</em>,
+  for <strong>a marketplace with no setting of its own</strong>. Changing one reaches every
+  marketplace without an override and none with one. To make MCP opt-in, switch
+  both off here and turn on the few marketplaces that should be served.</li>
+<li><strong>Marketplaces.</strong> One row per marketplace, with both settings <strong>on</strong> or <strong>off</strong>
+  and where each comes from: <em>own setting</em>, <em>global default</em> or <em>built-in
+  default</em>. <strong>Use the defaults</strong> clears the marketplace's overrides, as a bulk
+  <code>clear</code> of that one marketplace. It is disabled where there is nothing to clear.</li>
+<li><strong>Bulk edit.</strong> The same flow as the <a href="#bulk-edit">vetting chain's bulk edit</a>:
+  select marketplaces individually or <strong>All marketplaces</strong>, choose one change
+  (<em>Set the endpoint of its own</em>, <em>Set inclusion in the global endpoint</em> or <em>Use
+  the defaults</em>), review a
+  confirmation that shows <strong>Now</strong> and <strong>After</strong> for every marketplace, apply, and
+  read the result per marketplace with the <strong>correlation id</strong> its ledger entries
+  carry. It calls <a href="../api/marketplaces/#post-mcpsettingsbulk"><code>POST /api/v1/mcp/settings/bulk</code></a>,
+  and a <code>207</code> is rendered as a failure, never as a success.</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Clearing is not setting the default value</p>
+<p>An override that equals the default still pins the marketplace, so the next
+change to the default passes it by. <strong>Use the defaults</strong> removes the override,
+which is the only thing that puts the source back to <code>global</code> or <code>default</code>.</p>
+</div>
+<hr />
 <h2 id="audit-log_1">Audit log<a class="headerlink" href="#audit-log_1" title="Permanent link">&para;</a></h2>
 <p><strong>Route:</strong> <code>/audit</code> · <strong>Heading:</strong> Audit log</p>
 <p>The ledger. Subtitle: "Append-only ledger of every facade fetch and
@@ -5267,6 +5469,15 @@ snapshot.</p>
 table under <strong>Content not resolvable</strong>, each with its holder count.</p>
 <p>Empty state: "No skills delivered yet. Presence appears once content is fetched
 through the facade."</p>
+<h3 id="skill-loads-over-mcp">Skill loads over MCP<a class="headerlink" href="#skill-loads-over-mcp" title="Permanent link">&para;</a></h3>
+<p>The <a href="../api/adoption/#get-apiv1adoptionloads">loads report</a>, driven by the same
+<strong>Report window</strong> as the fetch figures and shown beside presence. The card says
+what a load is before it shows one: the report's own <code>statement</code>, and its four
+caveats — a lower bound, possibly an over-count, retrieval and not adherence, and
+blind to git consumers. One row per skill: its name, its marketplace, <strong>Loads
+(MCP)</strong> in the window and <strong>Last load</strong>. It names no identity, because the report
+holds none.</p>
+<p>Empty state: "No skill was loaded over MCP in the last {n} days."</p>
 <hr />
 <h2 id="webhooks">Webhooks<a class="headerlink" href="#webhooks" title="Permanent link">&para;</a></h2>
 <p><strong>Route:</strong> <code>/integrations/webhooks</code> (<code>/webhooks</code> redirects here) · <strong>Heading:</strong> Webhooks</p>

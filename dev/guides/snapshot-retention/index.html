@@ -1737,6 +1737,8 @@
       
         
       
+        
+      
     
     
     
@@ -2193,6 +2195,34 @@
     
   
     Git smart-HTTP facade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/mcp-skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills over MCP
   
 
     
@@ -2909,18 +2939,26 @@ forever; see <a href="../../reference/observability/">Observability</a>.</p>
 </div>
 <p>Unset, zero or negative switches the trim off rather than making every entry
 instantly eligible: the mis-typed value must not be the one that deletes.</p>
-<p><strong>Administrative entries are never trimmed.</strong> Only the two facade read events
-(<code>info-refs</code>, <code>upload-pack</code>) are eligible; approvals, rejections, revocations,
-registrations, token and sink lifecycle — the compliance-bearing half, and the
+<p><strong>Administrative entries are never trimmed.</strong> Only read events are eligible: the
+two facade reads (<code>info-refs</code>, <code>upload-pack</code>) and the five
+<a href="../../reference/mcp-skills/">MCP reads</a> (<code>mcp-list</code>, <code>mcp-get</code>, <code>mcp-load</code>,
+<code>mcp-read</code>, <code>mcp-directory</code>). Approvals, rejections, revocations,
+registrations, MCP settings changes, token and sink lifecycle — the compliance-bearing half, and the
 low-volume one — survive every pass whatever their age. The admitted set is a
 closed allowlist, so a ledger event added to the gateway later is not trimmable
 until somebody deliberately admits it.</p>
 <p><strong>Each identity's latest pack send is kept.</strong> The
 <a href="../../reference/api/adoption/">staleness and presence reports</a> say what an
 identity holds from its most recent <code>upload-pack</code> of a marketplace, so the trim
-leaves that one entry per identity and marketplace, however old. Everything
-older is still trimmed, and the kept rows grow with the estate, not with
-traffic.</p>
+leaves that one entry per identity and marketplace, however old.</p>
+<p><strong>Each identity's latest MCP delivery of each commit is kept.</strong> An MCP client
+holds no clone that a later fetch replaces: each commit it was served reached
+it. So the trim also leaves, per identity, marketplace and commit, the latest
+<code>mcp-list</code>, <code>mcp-get</code>, <code>mcp-load</code> or <code>mcp-read</code>, and a revocation of that
+commit still names the identity
+(GW_RETENTION_0012 — <em>The ledger trim keeps each identity's latest delivery</em>).
+Everything older is still trimmed, and the kept rows grow with the estate and
+its approvals, not with traffic.</p>
 <p>Each pass is bounded by a fixed work budget and resumes on the next one, so the
 first run against a ledger years deep does not hold the compaction lease until it
 finishes. When a pass removes anything it logs how many and which sink bounded

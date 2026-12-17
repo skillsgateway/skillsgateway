@@ -1583,6 +1583,8 @@
       
         
       
+        
+      
     
     
     
@@ -2259,6 +2261,78 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#skills-over-mcp-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Skills over MCP settings
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Skills over MCP settings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#get-mcpsettings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /mcp/settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-mcpsettings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /mcp/settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-marketplacesnamemcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /marketplaces/{name}/mcp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-marketplacesnamemcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /marketplaces/{name}/mcp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-mcpsettingsbulk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /mcp/settings/bulk
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#vetting-waivers" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2780,6 +2854,34 @@
     
   
     Git smart-HTTP facade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp-skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills over MCP
   
 
     
@@ -3650,6 +3752,78 @@
     <span class="md-ellipsis">
       
         POST /vetting/chain-settings/bulk
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#skills-over-mcp-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Skills over MCP settings
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Skills over MCP settings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#get-mcpsettings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /mcp/settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-mcpsettings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /mcp/settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-marketplacesnamemcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GET /marketplaces/{name}/mcp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-marketplacesnamemcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PUT /marketplaces/{name}/mcp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#post-mcpsettingsbulk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        POST /mcp/settings/bulk
       
     </span>
   </a>
@@ -5420,6 +5594,281 @@ one that reads <code>applied</code> alone would report a partial failure as a su
 Read <code>results</code>.</p>
 </div>
 <hr />
+<h2 id="skills-over-mcp-settings">Skills over MCP settings<a class="headerlink" href="#skills-over-mcp-settings" title="Permanent link">&para;</a></h2>
+<p>Which marketplaces the gateway serves over MCP, on their own endpoint and on the
+global one. The surface itself is described in <a href="../../mcp-skills/">Skills over MCP</a>;
+the settings follow GW_FACADE_0039 — <em>MCP endpoint settings resolution</em>. The
+settings can be read and written while <code>skills-gateway.mcp.enabled</code> is off;
+<code>enabled</code> in the answers says whether the gateway serves MCP at all.</p>
+<p>Both writes and the estate-wide read are <strong>admin</strong>-only, and <strong>reachable by no
+machine scope</strong>: which marketplaces a second serving surface exposes is an
+administrator's judgement, reserved on the same terms as the vetting chain's
+settings. A marketplace's own read is open to any session, as its Settings page is.</p>
+<p>Each setting is reported as a resolution:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td>Whether the setting is on.</td>
+</tr>
+<tr>
+<td><code>source</code></td>
+<td><code>marketplace</code> (its own override), <code>global</code> (the global default) or <code>default</code> (no setting: off).</td>
+</tr>
+<tr>
+<td><code>reason</code>, <code>updatedBy</code>, <code>updatedAt</code></td>
+<td>From the deciding setting; <code>null</code> when <code>source</code> is <code>default</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="get-mcpsettings"><code>GET /mcp/settings</code><a class="headerlink" href="#get-mcpsettings" title="Permanent link">&para;</a></h3>
+<p>The settings across the estate.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="p">{</span><span class="nt">"enabled"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nt">"globalEndpoint"</span><span class="p">:</span><span class="s2">"https://skills.corp.example/mcp"</span><span class="p">,</span>
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="w"> </span><span class="nt">"defaults"</span><span class="p">:{</span><span class="nt">"endpoint"</span><span class="p">:{</span><span class="nt">"enabled"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span><span class="nt">"source"</span><span class="p">:</span><span class="s2">"default"</span><span class="p">,</span><span class="nt">"reason"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"updatedBy"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"updatedAt"</span><span class="p">:</span><span class="kc">null</span><span class="p">},</span>
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="w">             </span><span class="nt">"global"</span><span class="p">:{</span><span class="nt">"enabled"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nt">"source"</span><span class="p">:</span><span class="s2">"global"</span><span class="p">,</span><span class="nt">"reason"</span><span class="p">:</span><span class="s2">"estate-wide"</span><span class="p">,</span><span class="nt">"updatedBy"</span><span class="p">:</span><span class="s2">"alice@example.com"</span><span class="p">,</span><span class="nt">"updatedAt"</span><span class="p">:</span><span class="s2">"2026-12-15T08:00:00Z"</span><span class="p">}},</span>
+<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="w"> </span><span class="nt">"marketplaces"</span><span class="p">:[{</span><span class="nt">"name"</span><span class="p">:</span><span class="s2">"acme"</span><span class="p">,</span>
+<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="w">   </span><span class="nt">"endpoint"</span><span class="p">:{</span><span class="nt">"enabled"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nt">"source"</span><span class="p">:</span><span class="s2">"marketplace"</span><span class="p">,</span><span class="nt">"reason"</span><span class="p">:</span><span class="s2">"pilot"</span><span class="p">,</span><span class="nt">"updatedBy"</span><span class="p">:</span><span class="s2">"alice@example.com"</span><span class="p">,</span><span class="nt">"updatedAt"</span><span class="p">:</span><span class="s2">"2026-12-15T09:00:00Z"</span><span class="p">},</span>
+<a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="w">   </span><span class="nt">"global"</span><span class="p">:{</span><span class="nt">"enabled"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span><span class="nt">"source"</span><span class="p">:</span><span class="s2">"marketplace"</span><span class="p">,</span><span class="nt">"reason"</span><span class="p">:</span><span class="s2">"pilot"</span><span class="p">,</span><span class="nt">"updatedBy"</span><span class="p">:</span><span class="s2">"alice@example.com"</span><span class="p">,</span><span class="nt">"updatedAt"</span><span class="p">:</span><span class="s2">"2026-12-15T09:00:00Z"</span><span class="p">},</span>
+<a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a><span class="w">   </span><span class="nt">"withheld"</span><span class="p">:[{</span><span class="nt">"skill"</span><span class="p">:</span><span class="s2">"big-skill"</span><span class="p">,</span><span class="nt">"reason"</span><span class="p">:</span><span class="s2">"too-large"</span><span class="p">}]}]}</span>
+</code></pre></div>
+<p><code>globalEndpoint</code> is <code>null</code> while MCP is off. <code>defaults</code> is what a marketplace
+with no override resolves to. <code>withheld</code> lists the skills of that marketplace
+that <a href="../../mcp-skills/#what-is-withheld">MCP does not serve</a>, and is <code>null</code> when
+its served snapshot cannot be read, so one broken repository does not fail the
+page.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>200</td>
+<td>The settings.</td>
+</tr>
+<tr>
+<td>403</td>
+<td>Caller does not hold the administrative role.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="put-mcpsettings"><code>PUT /mcp/settings</code><a class="headerlink" href="#put-mcpsettings" title="Permanent link">&para;</a></h3>
+<p>Sets the <strong>global defaults</strong>. A marketplace with no override resolves from them,
+so one call changes every such marketplace.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="p">{</span><span class="nt">"endpoint"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nt">"global"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span><span class="nt">"reason"</span><span class="p">:</span><span class="s2">"MCP is opt-in here"</span><span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Required</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>endpoint</code></td>
+<td>one of the two</td>
+<td>Whether a marketplace without an override is served on its own endpoint.</td>
+</tr>
+<tr>
+<td><code>global</code></td>
+<td>one of the two</td>
+<td>Whether a marketplace without an override is listed on <code>/mcp</code>.</td>
+</tr>
+<tr>
+<td><code>reason</code></td>
+<td>no</td>
+<td>A note recorded with the change and on its ledger entry.</td>
+</tr>
+</tbody>
+</table>
+<p>An omitted setting is left as it is. Answers <code>200</code> with the settings as <code>GET</code>
+gives them. A value the global default already holds, under the same reason or
+none, writes nothing; the same value with a different reason replaces the reason.
+Each change lands on the ledger as <code>mcp-endpoint-enabled</code> /
+<code>mcp-endpoint-disabled</code> or <code>mcp-global-included</code> / <code>mcp-global-excluded</code>, and a
+reason replaced on an unchanged value as <code>mcp-setting-reason-updated</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>200</td>
+<td>The settings after the change.</td>
+</tr>
+<tr>
+<td>403</td>
+<td>Caller does not hold the administrative role.</td>
+</tr>
+<tr>
+<td>422</td>
+<td>Neither setting was given.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="get-marketplacesnamemcp"><code>GET /marketplaces/{name}/mcp</code><a class="headerlink" href="#get-marketplacesnamemcp" title="Permanent link">&para;</a></h3>
+<p>One marketplace's settings.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="s2">"acme"</span><span class="p">,</span><span class="nt">"enabled"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nt">"endpointUrl"</span><span class="p">:</span><span class="s2">"https://skills.corp.example/mcp/acme"</span><span class="p">,</span>
+<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="w"> </span><span class="nt">"endpoint"</span><span class="p">:{</span><span class="nt">"enabled"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nt">"source"</span><span class="p">:</span><span class="s2">"marketplace"</span><span class="p">,</span><span class="nt">"reason"</span><span class="p">:</span><span class="s2">"pilot"</span><span class="p">,</span><span class="nt">"updatedBy"</span><span class="p">:</span><span class="s2">"alice@example.com"</span><span class="p">,</span><span class="nt">"updatedAt"</span><span class="p">:</span><span class="s2">"2026-12-15T09:00:00Z"</span><span class="p">},</span>
+<a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a><span class="w"> </span><span class="nt">"global"</span><span class="p">:{</span><span class="nt">"enabled"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span><span class="nt">"source"</span><span class="p">:</span><span class="s2">"marketplace"</span><span class="p">,</span><span class="nt">"reason"</span><span class="p">:</span><span class="s2">"pilot"</span><span class="p">,</span><span class="nt">"updatedBy"</span><span class="p">:</span><span class="s2">"alice@example.com"</span><span class="p">,</span><span class="nt">"updatedAt"</span><span class="p">:</span><span class="s2">"2026-12-15T09:00:00Z"</span><span class="p">},</span>
+<a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="w"> </span><span class="nt">"withheld"</span><span class="p">:[]}</span>
+</code></pre></div>
+<p><code>endpointUrl</code> is <code>null</code> while MCP is off or the marketplace's own <code>endpoint</code>
+setting is off, so a client is never offered an endpoint that answers nothing.
+The skill index behind <code>withheld</code> does not depend on MCP being on, so withheld
+skills are listed before an administrator turns it on; <code>withheld</code> is <code>null</code> when
+the served snapshot cannot be read.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>200</td>
+<td>The marketplace's settings.</td>
+</tr>
+<tr>
+<td>404</td>
+<td>No such marketplace.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="put-marketplacesnamemcp"><code>PUT /marketplaces/{name}/mcp</code><a class="headerlink" href="#put-marketplacesnamemcp" title="Permanent link">&para;</a></h3>
+<p>Sets the marketplace's <strong>own override</strong>, with the body of
+<a href="#put-mcpsettings"><code>PUT /mcp/settings</code></a>. An override that equals the global
+default still pins the marketplace: a later change to the default does not reach
+it. Only <a href="#post-mcpsettingsbulk"><code>clear</code></a> removes it.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>200</td>
+<td>The marketplace's settings after the change.</td>
+</tr>
+<tr>
+<td>403</td>
+<td>Caller does not hold the administrative role.</td>
+</tr>
+<tr>
+<td>404</td>
+<td>No such marketplace.</td>
+</tr>
+<tr>
+<td>422</td>
+<td>Neither setting was given.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="post-mcpsettingsbulk"><code>POST /mcp/settings/bulk</code><a class="headerlink" href="#post-mcpsettingsbulk" title="Permanent link">&para;</a></h3>
+<p>One change addressed to several marketplaces as a single audited act, and the
+<strong>only</strong> way to remove an override. Admin-only. It takes the shape of
+<a href="#post-vettingchain-settingsbulk"><code>POST /vetting/chain-settings/bulk</code></a>
+(GW_FACADE_0040 — <em>Bulk change of MCP settings</em>).</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Required</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>marketplaces</code></td>
+<td>yes</td>
+<td>The marketplaces the change applies to.</td>
+</tr>
+<tr>
+<td><code>action</code></td>
+<td>yes</td>
+<td><code>set-endpoint</code>, <code>set-global</code> or <code>clear</code>.</td>
+</tr>
+<tr>
+<td><code>value</code></td>
+<td>for <code>set-endpoint</code> and <code>set-global</code></td>
+<td><code>true</code> or <code>false</code>.</td>
+</tr>
+<tr>
+<td><code>settings</code></td>
+<td>no, for <code>clear</code></td>
+<td>Any of <code>endpoint</code> and <code>global</code>: which overrides to remove. Both when omitted.</td>
+</tr>
+<tr>
+<td><code>reason</code></td>
+<td>no</td>
+<td>A note recorded with every change and on every ledger entry the request causes.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Validated whole, applied per marketplace.</strong> An empty selection, an unknown
+action or setting, or a missing value is refused with 422 before anything is
+stored or recorded. Each named marketplace is then attempted independently, and
+one that no longer resolves fails alone. A marketplace already holding the value,
+whatever reason it carries, or with no override to clear, is <code>unchanged</code> and
+writes nothing, to the store or to the ledger: a bulk change sets values only,
+and the <code>reason</code> is recorded only on the marketplaces whose value it changes.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="p">{</span><span class="nt">"correlationId"</span><span class="p">:</span><span class="s2">"4c0e7a1b-…"</span><span class="p">,</span><span class="nt">"applied"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">"unchanged"</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="nt">"failed"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="w"> </span><span class="nt">"results"</span><span class="p">:[{</span><span class="nt">"marketplace"</span><span class="p">:</span><span class="s2">"acme"</span><span class="p">,</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"applied"</span><span class="p">,</span><span class="nt">"detail"</span><span class="p">:</span><span class="s2">"global=false"</span><span class="p">},</span>
+<a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="w">            </span><span class="p">{</span><span class="nt">"marketplace"</span><span class="p">:</span><span class="s2">"gone"</span><span class="p">,</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"failed"</span><span class="p">,</span><span class="nt">"detail"</span><span class="p">:</span><span class="s2">"marketplace 'gone' not found"</span><span class="p">}]}</span>
+</code></pre></div>
+<p><code>correlationId</code>, <code>applied</code> / <code>unchanged</code> / <code>failed</code> and <code>results[]</code> read as they
+do for the <a href="#post-vettingchain-settingsbulk">vetting chain's bulk change</a>. Each
+affected marketplace receives its <strong>own</strong> ledger entry — <code>mcp-endpoint-enabled</code>,
+<code>mcp-endpoint-disabled</code>, <code>mcp-global-included</code>, <code>mcp-global-excluded</code> or
+<code>mcp-setting-cleared</code> — carrying <code>bulk=&lt;correlationId&gt;</code>. There is no summary
+entry.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>200</td>
+<td>Every named marketplace was applied or already in the requested state.</td>
+</tr>
+<tr>
+<td>207</td>
+<td>At least one named marketplace was refused. Read <code>results</code>.</td>
+</tr>
+<tr>
+<td>403</td>
+<td>Caller does not hold the administrative role.</td>
+</tr>
+<tr>
+<td>422</td>
+<td>Unknown action or setting, a missing value, or an empty selection.</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">207 is not a success</p>
+<p>Read <code>results</code>; the status code alone says only that something did not happen.</p>
+</div>
+<hr />
 <h2 id="vetting-waivers">Vetting waivers<a class="headerlink" href="#vetting-waivers" title="Permanent link">&para;</a></h2>
 <p>A waiver accepts one finding rule, on one marketplace, within one scope, until
 one expiry. See
@@ -5427,9 +5876,9 @@ one expiry. See
 <a href="../../../concepts/vetting/#waivers-accepted-risks-with-a-scope-and-an-expiry">the concept page</a>
 for the matching rules.</p>
 <h3 id="post-snapshotsidwaivers"><code>POST /snapshots/{id}/waivers</code><a class="headerlink" href="#post-snapshotsidwaivers" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="p">{</span><span class="nt">"ruleId"</span><span class="p">:</span><span class="s2">"aws-access-key-id"</span><span class="p">,</span><span class="nt">"scope"</span><span class="p">:</span><span class="s2">"SNAPSHOT"</span><span class="p">,</span>
-<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="w"> </span><span class="nt">"justification"</span><span class="p">:</span><span class="s2">"documented dummy key in the fixtures directory"</span><span class="p">,</span>
-<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="w"> </span><span class="nt">"expiresAt"</span><span class="p">:</span><span class="s2">"2026-09-30T23:59:59Z"</span><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="p">{</span><span class="nt">"ruleId"</span><span class="p">:</span><span class="s2">"aws-access-key-id"</span><span class="p">,</span><span class="nt">"scope"</span><span class="p">:</span><span class="s2">"SNAPSHOT"</span><span class="p">,</span>
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="w"> </span><span class="nt">"justification"</span><span class="p">:</span><span class="s2">"documented dummy key in the fixtures directory"</span><span class="p">,</span>
+<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="w"> </span><span class="nt">"expiresAt"</span><span class="p">:</span><span class="s2">"2026-09-30T23:59:59Z"</span><span class="p">}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -5568,13 +6017,13 @@ things:</p>
   actionable — the next approval reads the new run.</li>
 </ul>
 <p>A <code>rejected</code> or <code>revoked</code> snapshot is refused with <code>409</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="p">{</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">12</span><span class="p">,</span><span class="nt">"marketplace"</span><span class="p">:</span><span class="s2">"corp-marketplace"</span><span class="p">,</span><span class="nt">"sha"</span><span class="p">:</span><span class="s2">"3f9c2ab…"</span><span class="p">,</span><span class="nt">"runId"</span><span class="p">:</span><span class="mi">31</span><span class="p">,</span>
-<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="w"> </span><span class="nt">"classification"</span><span class="p">:</span><span class="s2">"VIOLATION"</span><span class="p">,</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"BLOCKED"</span><span class="p">,</span><span class="nt">"revoked"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nt">"mode"</span><span class="p">:</span><span class="s2">"ENFORCE"</span><span class="p">,</span>
-<a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a><span class="w"> </span><span class="nt">"uncovered"</span><span class="p">:[{</span><span class="nt">"vetter"</span><span class="p">:</span><span class="s2">"secret-scan"</span><span class="p">,</span><span class="nt">"ruleId"</span><span class="p">:</span><span class="s2">"aws-access-key-id"</span><span class="p">,</span>
-<a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a><span class="w">               </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">"plugins/hello/DEPLOY.md:5"</span><span class="p">,</span><span class="nt">"severity"</span><span class="p">:</span><span class="s2">"CRITICAL"</span><span class="p">,</span>
-<a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a><span class="w">               </span><span class="nt">"message"</span><span class="p">:</span><span class="s2">"an AWS access key id is committed in this file"</span><span class="p">}],</span>
-<a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a><span class="w"> </span><span class="nt">"affected"</span><span class="p">:[{</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"team-payments"</span><span class="p">,</span><span class="nt">"fetches"</span><span class="p">:</span><span class="mi">12</span><span class="p">,</span>
-<a id="__codelineno-27-7" name="__codelineno-27-7" href="#__codelineno-27-7"></a><span class="w">              </span><span class="nt">"lastFetch"</span><span class="p">:</span><span class="s2">"2026-08-14T22:10:00Z"</span><span class="p">}]}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="p">{</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">12</span><span class="p">,</span><span class="nt">"marketplace"</span><span class="p">:</span><span class="s2">"corp-marketplace"</span><span class="p">,</span><span class="nt">"sha"</span><span class="p">:</span><span class="s2">"3f9c2ab…"</span><span class="p">,</span><span class="nt">"runId"</span><span class="p">:</span><span class="mi">31</span><span class="p">,</span>
+<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="w"> </span><span class="nt">"classification"</span><span class="p">:</span><span class="s2">"VIOLATION"</span><span class="p">,</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"BLOCKED"</span><span class="p">,</span><span class="nt">"revoked"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nt">"mode"</span><span class="p">:</span><span class="s2">"ENFORCE"</span><span class="p">,</span>
+<a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="w"> </span><span class="nt">"uncovered"</span><span class="p">:[{</span><span class="nt">"vetter"</span><span class="p">:</span><span class="s2">"secret-scan"</span><span class="p">,</span><span class="nt">"ruleId"</span><span class="p">:</span><span class="s2">"aws-access-key-id"</span><span class="p">,</span>
+<a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="w">               </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">"plugins/hello/DEPLOY.md:5"</span><span class="p">,</span><span class="nt">"severity"</span><span class="p">:</span><span class="s2">"CRITICAL"</span><span class="p">,</span>
+<a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a><span class="w">               </span><span class="nt">"message"</span><span class="p">:</span><span class="s2">"an AWS access key id is committed in this file"</span><span class="p">}],</span>
+<a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a><span class="w"> </span><span class="nt">"affected"</span><span class="p">:[{</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"team-payments"</span><span class="p">,</span><span class="nt">"fetches"</span><span class="p">:</span><span class="mi">12</span><span class="p">,</span>
+<a id="__codelineno-31-7" name="__codelineno-31-7" href="#__codelineno-31-7"></a><span class="w">              </span><span class="nt">"lastFetch"</span><span class="p">:</span><span class="s2">"2026-08-14T22:10:00Z"</span><span class="p">}]}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -5606,7 +6055,7 @@ things:</p>
 </tr>
 <tr>
 <td><code>affected</code></td>
-<td>Identities that had already fetched this snapshot's content.</td>
+<td>Identities that had already received this snapshot's content, over git or MCP.</td>
 </tr>
 </tbody>
 </table>
@@ -5659,14 +6108,18 @@ and the individual <code>results</code>.</p>
 </table>
 <h3 id="get-snapshotsidfetchers"><code>GET /snapshots/{id}/fetchers</code><a class="headerlink" href="#get-snapshotsidfetchers" title="Permanent link">&para;</a></h3>
 <p>Every authenticated identity this snapshot's content was <strong>sent</strong> to through
-the git facade <strong>from this snapshot's marketplace</strong>, with how often and when it
+the git facade or over MCP (a skill listing or entry, a listing of a skill's root
+directory, a skill load or a file read) <strong>from this snapshot's marketplace</strong>, with how often and when it
 last was — the blast radius of a retroactive violation, read from the fetch
 ledger. The same commit served by another marketplace reached another audience,
 and is not reported here.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="p">[{</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"team-payments"</span><span class="p">,</span><span class="nt">"fetches"</span><span class="p">:</span><span class="mi">12</span><span class="p">,</span><span class="nt">"lastFetch"</span><span class="p">:</span><span class="s2">"2026-08-14T22:10:00Z"</span><span class="p">}]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="p">[{</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"team-payments"</span><span class="p">,</span><span class="nt">"fetches"</span><span class="p">:</span><span class="mi">12</span><span class="p">,</span><span class="nt">"lastFetch"</span><span class="p">:</span><span class="s2">"2026-08-14T22:10:00Z"</span><span class="p">}]</span>
 </code></pre></div>
-<p>Only pack transfers count. A ref advertisement means a client asked, not that it
-received anything, so counting it would name teams that never got the content.</p>
+<p>Over git, only pack transfers count. A ref advertisement means a client asked, not
+that it received anything, so counting it would name teams that never got the
+content. Over MCP, each listing, entry, root directory listing and file read counts
+once, since each hands over a skill's frontmatter or a file; listing any other
+directory does not.</p>
 <p>A transfer is counted when it starts, so a client that abandoned the fetch still
 appears. The report over-reports rather than missing a holder, which is the
 direction a recall wants — but it is not a record of receipt.</p>
@@ -5702,15 +6155,15 @@ published repository and force-updates <code>refs/heads/main</code> to that SHA.
 <p><strong>The request body is optional.</strong> A snapshot whose effective vetting outcome is
 blocked is refused, and the problem document carries both <code>blockingVetters</code>
 and <code>uncoveredFindings</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Vetting chain blocked this snapshot"</span><span class="p">,</span>
-<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="w"> </span><span class="nt">"detail"</span><span class="p">:</span><span class="s2">"snapshot 12 cannot be approved: …"</span><span class="p">,</span>
-<a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="w"> </span><span class="nt">"blockingVetters"</span><span class="p">:[</span><span class="s2">"secret-scan"</span><span class="p">],</span>
-<a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="w"> </span><span class="nt">"uncoveredFindings"</span><span class="p">:[{</span><span class="nt">"vetter"</span><span class="p">:</span><span class="s2">"secret-scan"</span><span class="p">,</span><span class="nt">"ruleId"</span><span class="p">:</span><span class="s2">"aws-access-key-id"</span><span class="p">,</span>
-<a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a><span class="w">                       </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">"plugins/hello/DEPLOY.md:5"</span><span class="p">,</span>
-<a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a><span class="w">                       </span><span class="nt">"locations"</span><span class="p">:[</span><span class="s2">"plugins/hello/DEPLOY.md:5"</span><span class="p">],</span>
-<a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a><span class="w">                       </span><span class="nt">"content"</span><span class="p">:</span><span class="s2">"3b18e512dba79e4c8300dd08aeb37f8e728b8dad"</span><span class="p">,</span><span class="nt">"line"</span><span class="p">:</span><span class="mi">5</span><span class="p">,</span>
-<a id="__codelineno-29-8" name="__codelineno-29-8" href="#__codelineno-29-8"></a><span class="w">                       </span><span class="nt">"severity"</span><span class="p">:</span><span class="s2">"CRITICAL"</span><span class="p">,</span>
-<a id="__codelineno-29-9" name="__codelineno-29-9" href="#__codelineno-29-9"></a><span class="w">                       </span><span class="nt">"message"</span><span class="p">:</span><span class="s2">"an AWS access key id is committed in this file"</span><span class="p">}]}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Vetting chain blocked this snapshot"</span><span class="p">,</span>
+<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a><span class="w"> </span><span class="nt">"detail"</span><span class="p">:</span><span class="s2">"snapshot 12 cannot be approved: …"</span><span class="p">,</span>
+<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a><span class="w"> </span><span class="nt">"blockingVetters"</span><span class="p">:[</span><span class="s2">"secret-scan"</span><span class="p">],</span>
+<a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a><span class="w"> </span><span class="nt">"uncoveredFindings"</span><span class="p">:[{</span><span class="nt">"vetter"</span><span class="p">:</span><span class="s2">"secret-scan"</span><span class="p">,</span><span class="nt">"ruleId"</span><span class="p">:</span><span class="s2">"aws-access-key-id"</span><span class="p">,</span>
+<a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a><span class="w">                       </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">"plugins/hello/DEPLOY.md:5"</span><span class="p">,</span>
+<a id="__codelineno-33-6" name="__codelineno-33-6" href="#__codelineno-33-6"></a><span class="w">                       </span><span class="nt">"locations"</span><span class="p">:[</span><span class="s2">"plugins/hello/DEPLOY.md:5"</span><span class="p">],</span>
+<a id="__codelineno-33-7" name="__codelineno-33-7" href="#__codelineno-33-7"></a><span class="w">                       </span><span class="nt">"content"</span><span class="p">:</span><span class="s2">"3b18e512dba79e4c8300dd08aeb37f8e728b8dad"</span><span class="p">,</span><span class="nt">"line"</span><span class="p">:</span><span class="mi">5</span><span class="p">,</span>
+<a id="__codelineno-33-8" name="__codelineno-33-8" href="#__codelineno-33-8"></a><span class="w">                       </span><span class="nt">"severity"</span><span class="p">:</span><span class="s2">"CRITICAL"</span><span class="p">,</span>
+<a id="__codelineno-33-9" name="__codelineno-33-9" href="#__codelineno-33-9"></a><span class="w">                       </span><span class="nt">"message"</span><span class="p">:</span><span class="s2">"an AWS access key id is committed in this file"</span><span class="p">}]}</span>
 </code></pre></div>
 <p><code>uncoveredFindings</code> is the complete worklist, one entry per finding group (one
 rule on one line of identical content, with every <code>path:line</code> it occurs at).
@@ -5722,26 +6175,26 @@ ledger as <code>waiver-applied</code>.</p>
 <a href="../../configuration/#minimum-release-age">minimum release age</a> is refused by the
 same status with a different problem document — one nothing in the API can
 unblock, because it clears itself:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Snapshot has not reached the minimum release age"</span><span class="p">,</span>
-<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="w"> </span><span class="nt">"detail"</span><span class="p">:</span><span class="s2">"snapshot 12 cannot be approved yet: …"</span><span class="p">,</span>
-<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="w"> </span><span class="nt">"configKey"</span><span class="p">:</span><span class="s2">"skills-gateway.vetting.minimum-release-age"</span><span class="p">,</span>
-<a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="w"> </span><span class="nt">"minimumReleaseAge"</span><span class="p">:</span><span class="s2">"PT72H"</span><span class="p">,</span>
-<a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a><span class="w"> </span><span class="nt">"eligibility"</span><span class="p">:{</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">12</span><span class="p">,</span><span class="nt">"eligible"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span>
-<a id="__codelineno-30-6" name="__codelineno-30-6" href="#__codelineno-30-6"></a><span class="w">                </span><span class="nt">"firstIngestedAt"</span><span class="p">:</span><span class="s2">"2026-08-16T09:00:00Z"</span><span class="p">,</span>
-<a id="__codelineno-30-7" name="__codelineno-30-7" href="#__codelineno-30-7"></a><span class="w">                </span><span class="nt">"eligibleAt"</span><span class="p">:</span><span class="s2">"2026-08-19T09:00:00Z"</span><span class="p">,</span>
-<a id="__codelineno-30-8" name="__codelineno-30-8" href="#__codelineno-30-8"></a><span class="w">                </span><span class="nt">"ageSeconds"</span><span class="p">:</span><span class="mi">57600</span><span class="p">,</span><span class="nt">"remainingSeconds"</span><span class="p">:</span><span class="mi">187200</span><span class="p">,</span>
-<a id="__codelineno-30-9" name="__codelineno-30-9" href="#__codelineno-30-9"></a><span class="w">                </span><span class="nt">"minimumReleaseAgeSeconds"</span><span class="p">:</span><span class="mi">259200</span><span class="p">}}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Snapshot has not reached the minimum release age"</span><span class="p">,</span>
+<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a><span class="w"> </span><span class="nt">"detail"</span><span class="p">:</span><span class="s2">"snapshot 12 cannot be approved yet: …"</span><span class="p">,</span>
+<a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a><span class="w"> </span><span class="nt">"configKey"</span><span class="p">:</span><span class="s2">"skills-gateway.vetting.minimum-release-age"</span><span class="p">,</span>
+<a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a><span class="w"> </span><span class="nt">"minimumReleaseAge"</span><span class="p">:</span><span class="s2">"PT72H"</span><span class="p">,</span>
+<a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a><span class="w"> </span><span class="nt">"eligibility"</span><span class="p">:{</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">12</span><span class="p">,</span><span class="nt">"eligible"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span>
+<a id="__codelineno-34-6" name="__codelineno-34-6" href="#__codelineno-34-6"></a><span class="w">                </span><span class="nt">"firstIngestedAt"</span><span class="p">:</span><span class="s2">"2026-08-16T09:00:00Z"</span><span class="p">,</span>
+<a id="__codelineno-34-7" name="__codelineno-34-7" href="#__codelineno-34-7"></a><span class="w">                </span><span class="nt">"eligibleAt"</span><span class="p">:</span><span class="s2">"2026-08-19T09:00:00Z"</span><span class="p">,</span>
+<a id="__codelineno-34-8" name="__codelineno-34-8" href="#__codelineno-34-8"></a><span class="w">                </span><span class="nt">"ageSeconds"</span><span class="p">:</span><span class="mi">57600</span><span class="p">,</span><span class="nt">"remainingSeconds"</span><span class="p">:</span><span class="mi">187200</span><span class="p">,</span>
+<a id="__codelineno-34-9" name="__codelineno-34-9" href="#__codelineno-34-9"></a><span class="w">                </span><span class="nt">"minimumReleaseAgeSeconds"</span><span class="p">:</span><span class="mi">259200</span><span class="p">}}</span>
 </code></pre></div>
 <p>Under an enforcing
 <a href="../../../guides/approving-snapshots/#separation-of-duties">four-eyes rule</a> an
 approval by an identity on the snapshot's supply side is refused by the same
 status, with the conflicting acts named:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Four-eyes rule refused this approval"</span><span class="p">,</span>
-<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="w"> </span><span class="nt">"detail"</span><span class="p">:</span><span class="s2">"four-eyes rule refused approval of snapshot 12: …"</span><span class="p">,</span>
-<a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="w"> </span><span class="nt">"configKey"</span><span class="p">:</span><span class="s2">"skills-gateway.approval.four-eyes.mode"</span><span class="p">,</span>
-<a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="w"> </span><span class="nt">"conflicts"</span><span class="p">:[{</span><span class="nt">"role"</span><span class="p">:</span><span class="s2">"registered-by"</span><span class="p">,</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"dana"</span><span class="p">,</span><span class="nt">"waiverId"</span><span class="p">:</span><span class="kc">null</span><span class="p">},</span>
-<a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a><span class="w">              </span><span class="p">{</span><span class="nt">"role"</span><span class="p">:</span><span class="s2">"ingested-by"</span><span class="p">,</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"dana"</span><span class="p">,</span><span class="nt">"waiverId"</span><span class="p">:</span><span class="kc">null</span><span class="p">},</span>
-<a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a><span class="w">              </span><span class="p">{</span><span class="nt">"role"</span><span class="p">:</span><span class="s2">"waiver-author"</span><span class="p">,</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"dana"</span><span class="p">,</span><span class="nt">"waiverId"</span><span class="p">:</span><span class="mi">7</span><span class="p">}]}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Four-eyes rule refused this approval"</span><span class="p">,</span>
+<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a><span class="w"> </span><span class="nt">"detail"</span><span class="p">:</span><span class="s2">"four-eyes rule refused approval of snapshot 12: …"</span><span class="p">,</span>
+<a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a><span class="w"> </span><span class="nt">"configKey"</span><span class="p">:</span><span class="s2">"skills-gateway.approval.four-eyes.mode"</span><span class="p">,</span>
+<a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a><span class="w"> </span><span class="nt">"conflicts"</span><span class="p">:[{</span><span class="nt">"role"</span><span class="p">:</span><span class="s2">"registered-by"</span><span class="p">,</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"dana"</span><span class="p">,</span><span class="nt">"waiverId"</span><span class="p">:</span><span class="kc">null</span><span class="p">},</span>
+<a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a><span class="w">              </span><span class="p">{</span><span class="nt">"role"</span><span class="p">:</span><span class="s2">"ingested-by"</span><span class="p">,</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"dana"</span><span class="p">,</span><span class="nt">"waiverId"</span><span class="p">:</span><span class="kc">null</span><span class="p">},</span>
+<a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a><span class="w">              </span><span class="p">{</span><span class="nt">"role"</span><span class="p">:</span><span class="s2">"waiver-author"</span><span class="p">,</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"dana"</span><span class="p">,</span><span class="nt">"waiverId"</span><span class="p">:</span><span class="mi">7</span><span class="p">}]}</span>
 </code></pre></div>
 <p>Nothing in the API unblocks this one either: a different identity has to
 approve. Under the default <code>warn</code> mode the same conflicts are detected, the
@@ -5752,15 +6205,15 @@ already serves is refused by the same status, until a
 <a href="../../../guides/waiving-findings/#plugin-name-collisions">waiver</a> on rule
 <code>plugin-name-collision</code> covers it. Each colliding name is listed with the
 manifest line that declares it and every approved snapshot it collides with:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"A plugin name collides with the approved estate"</span><span class="p">,</span>
-<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a><span class="w"> </span><span class="nt">"detail"</span><span class="p">:</span><span class="s2">"snapshot 12 cannot be approved: plugin 'c0de-review' at .claude-plugin/marketplace.json:6 collides with …"</span><span class="p">,</span>
-<a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="w"> </span><span class="nt">"ruleId"</span><span class="p">:</span><span class="s2">"plugin-name-collision"</span><span class="p">,</span>
-<a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="w"> </span><span class="nt">"collisions"</span><span class="p">:[{</span><span class="nt">"pluginName"</span><span class="p">:</span><span class="s2">"c0de-review"</span><span class="p">,</span>
-<a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a><span class="w">                </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">".claude-plugin/marketplace.json:6"</span><span class="p">,</span>
-<a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a><span class="w">                </span><span class="nt">"incumbents"</span><span class="p">:[{</span><span class="nt">"marketplace"</span><span class="p">:</span><span class="s2">"acme-tools"</span><span class="p">,</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">4</span><span class="p">,</span><span class="nt">"pluginName"</span><span class="p">:</span><span class="s2">"code-review"</span><span class="p">}],</span>
-<a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a><span class="w">                </span><span class="nt">"finding"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"plugin-name-collision"</span><span class="p">,</span><span class="nt">"severity"</span><span class="p">:</span><span class="s2">"HIGH"</span><span class="p">,</span>
-<a id="__codelineno-32-8" name="__codelineno-32-8" href="#__codelineno-32-8"></a><span class="w">                           </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">".claude-plugin/marketplace.json:6"</span><span class="p">,</span><span class="nt">"message"</span><span class="p">:</span><span class="s2">"…"</span><span class="p">},</span>
-<a id="__codelineno-32-9" name="__codelineno-32-9" href="#__codelineno-32-9"></a><span class="w">                </span><span class="nt">"waiver"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"covered"</span><span class="p">:</span><span class="kc">false</span><span class="p">}]}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"A plugin name collides with the approved estate"</span><span class="p">,</span>
+<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="w"> </span><span class="nt">"detail"</span><span class="p">:</span><span class="s2">"snapshot 12 cannot be approved: plugin 'c0de-review' at .claude-plugin/marketplace.json:6 collides with …"</span><span class="p">,</span>
+<a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a><span class="w"> </span><span class="nt">"ruleId"</span><span class="p">:</span><span class="s2">"plugin-name-collision"</span><span class="p">,</span>
+<a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a><span class="w"> </span><span class="nt">"collisions"</span><span class="p">:[{</span><span class="nt">"pluginName"</span><span class="p">:</span><span class="s2">"c0de-review"</span><span class="p">,</span>
+<a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a><span class="w">                </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">".claude-plugin/marketplace.json:6"</span><span class="p">,</span>
+<a id="__codelineno-36-6" name="__codelineno-36-6" href="#__codelineno-36-6"></a><span class="w">                </span><span class="nt">"incumbents"</span><span class="p">:[{</span><span class="nt">"marketplace"</span><span class="p">:</span><span class="s2">"acme-tools"</span><span class="p">,</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">4</span><span class="p">,</span><span class="nt">"pluginName"</span><span class="p">:</span><span class="s2">"code-review"</span><span class="p">}],</span>
+<a id="__codelineno-36-7" name="__codelineno-36-7" href="#__codelineno-36-7"></a><span class="w">                </span><span class="nt">"finding"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"plugin-name-collision"</span><span class="p">,</span><span class="nt">"severity"</span><span class="p">:</span><span class="s2">"HIGH"</span><span class="p">,</span>
+<a id="__codelineno-36-8" name="__codelineno-36-8" href="#__codelineno-36-8"></a><span class="w">                           </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">".claude-plugin/marketplace.json:6"</span><span class="p">,</span><span class="nt">"message"</span><span class="p">:</span><span class="s2">"…"</span><span class="p">},</span>
+<a id="__codelineno-36-9" name="__codelineno-36-9" href="#__codelineno-36-9"></a><span class="w">                </span><span class="nt">"waiver"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"covered"</span><span class="p">:</span><span class="kc">false</span><span class="p">}]}</span>
 </code></pre></div>
 <p>The administrative override of a blocked vetting outcome does not lift it. A
 snapshot whose plugin names cannot be read from its pinned manifest is refused
@@ -5771,9 +6224,9 @@ the audit ledger as <code>snapshot-approval-refused</code>, the first with the d
 <p>Ahead of every gate above, a snapshot whose recorded
 <a href="../../../concepts/snapshots-and-ledger/#the-closure-record">closure</a> does not
 describe the commit it pins is refused, and every discrepancy is named:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Snapshot closure is incomplete"</span><span class="p">,</span>
-<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a><span class="w"> </span><span class="nt">"detail"</span><span class="p">:</span><span class="s2">"snapshot 12 cannot be approved: its recorded closure does not describe the commit it pins — …"</span><span class="p">,</span>
-<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a><span class="w"> </span><span class="nt">"discrepancies"</span><span class="p">:[</span><span class="s2">"the served manifest declares plugin 'tools' at _plugins/tools, which the recorded closure does not contain"</span><span class="p">]}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="mi">409</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Snapshot closure is incomplete"</span><span class="p">,</span>
+<a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="w"> </span><span class="nt">"detail"</span><span class="p">:</span><span class="s2">"snapshot 12 cannot be approved: its recorded closure does not describe the commit it pins — …"</span><span class="p">,</span>
+<a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a><span class="w"> </span><span class="nt">"discrepancies"</span><span class="p">:[</span><span class="s2">"the served manifest declares plugin 'tools' at _plugins/tools, which the recorded closure does not contain"</span><span class="p">]}</span>
 </code></pre></div>
 <p>Nothing the gateway does produces this state, so there is no override for it:
 it means something other than the gateway has altered the snapshot's rows or
@@ -5813,7 +6266,7 @@ revocation marks.</p>
 <p>The airline-cockpit escape hatch: an <strong>administrator — and only an
 administrator</strong> — may approve a snapshot whose effective outcome is blocked by
 sending a body:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="p">{</span><span class="nt">"overrideVetting"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">"vendor-signed key, accepted risk in TICKET-42"</span><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="p">{</span><span class="nt">"overrideVetting"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">"vendor-signed key, accepted risk in TICKET-42"</span><span class="p">}</span>
 </code></pre></div>
 <p>The override <strong>lifts only the vetting gate</strong> — the policy, minimum-release-age
 and four-eyes gates still run. A <code>reason</code> is required (a reasonless override is
@@ -5837,7 +6290,7 @@ silent bypass.</p>
 <a href="#post-snapshotsidrevoke">withdrew</a> cannot be approved by an ordinary approval:
 the request is refused <code>409</code> with a body naming <code>revokedBy</code>, <code>revokedAt</code> and
 <code>reason</code>. Lifting it takes a <strong>different administrator</strong>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="p">{</span><span class="nt">"reverseRevocation"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">"upstream published a fix; re-reviewed"</span><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="p">{</span><span class="nt">"reverseRevocation"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">"upstream published a fix; re-reviewed"</span><span class="p">}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -5885,13 +6338,13 @@ is never indistinguishable from content nobody withdrew.</p>
 by a machine credential — the reason is the whole of the accountability for an
 act that takes one identity, and a credential in a pipeline cannot supply one
 that means anything.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="gp">$ </span>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>localhost:8080/api/v1/snapshots/42/revoke<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="w">    </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a><span class="w">    </span>-d<span class="w"> </span><span class="s1">'{"reason": "CVE-2026-0001 in a vendored dependency", "serveAfter": "PREVIOUS_APPROVED"}'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a><span class="gp">$ </span>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>localhost:8080/api/v1/snapshots/42/revoke<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a><span class="w">    </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-40-3" name="__codelineno-40-3" href="#__codelineno-40-3"></a><span class="w">    </span>-d<span class="w"> </span><span class="s1">'{"reason": "CVE-2026-0001 in a vendored dependency", "serveAfter": "PREVIOUS_APPROVED"}'</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="p">{</span><span class="nt">"snapshot"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"revoked"</span><span class="p">,</span><span class="nt">"revokedBy"</span><span class="p">:</span><span class="s2">"bob"</span><span class="p">,</span><span class="nt">"revokedKind"</span><span class="p">:</span><span class="s2">"administrative"</span><span class="p">,</span>
-<a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="w">             </span><span class="nt">"violation"</span><span class="p">:</span><span class="s2">"CVE-2026-0001 in a vendored dependency"</span><span class="p">},</span>
-<a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a><span class="w"> </span><span class="nt">"nowServing"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="mi">41</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"approved"</span><span class="p">,</span><span class="nt">"sha"</span><span class="p">:</span><span class="s2">"a1b2c3…"</span><span class="p">}}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a><span class="p">{</span><span class="nt">"snapshot"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"revoked"</span><span class="p">,</span><span class="nt">"revokedBy"</span><span class="p">:</span><span class="s2">"bob"</span><span class="p">,</span><span class="nt">"revokedKind"</span><span class="p">:</span><span class="s2">"administrative"</span><span class="p">,</span>
+<a id="__codelineno-41-2" name="__codelineno-41-2" href="#__codelineno-41-2"></a><span class="w">             </span><span class="nt">"violation"</span><span class="p">:</span><span class="s2">"CVE-2026-0001 in a vendored dependency"</span><span class="p">},</span>
+<a id="__codelineno-41-3" name="__codelineno-41-3" href="#__codelineno-41-3"></a><span class="w"> </span><span class="nt">"nowServing"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="mi">41</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"approved"</span><span class="p">,</span><span class="nt">"sha"</span><span class="p">:</span><span class="s2">"a1b2c3…"</span><span class="p">}}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -5970,10 +6423,10 @@ your estate runs.</p>
 <h2 id="post-auto-approvalwithdraw"><code>POST /auto-approval/withdraw</code><a class="headerlink" href="#post-auto-approvalwithdraw" title="Permanent link">&para;</a></h2>
 <p>Withdraw every snapshot approved automatically at or after a time, in one act.
 Administrator-only. Snapshots a person approved are untouched.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="gp">$ </span>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>localhost:8080/api/v1/auto-approval/withdraw<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a><span class="w">    </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a><span class="w">    </span>-d<span class="w"> </span><span class="err">'</span><span class="o">{</span><span class="s2">"since"</span>:<span class="s2">"2026-11-14T00:00:00Z"</span>,<span class="s2">"reason"</span>:<span class="s2">"internal repository compromised"</span>,
-<a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a><span class="go">         "serveAfter":"PREVIOUS_APPROVED"}'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a><span class="gp">$ </span>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>localhost:8080/api/v1/auto-approval/withdraw<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a><span class="w">    </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-42-3" name="__codelineno-42-3" href="#__codelineno-42-3"></a><span class="w">    </span>-d<span class="w"> </span><span class="err">'</span><span class="o">{</span><span class="s2">"since"</span>:<span class="s2">"2026-11-14T00:00:00Z"</span>,<span class="s2">"reason"</span>:<span class="s2">"internal repository compromised"</span>,
+<a id="__codelineno-42-4" name="__codelineno-42-4" href="#__codelineno-42-4"></a><span class="go">         "serveAfter":"PREVIOUS_APPROVED"}'</span>
 </code></pre></div>
 <table>
 <thead>
@@ -6006,9 +6459,9 @@ decision first, ledgered and announced as one. Under <code>PREVIOUS_APPROVED</co
 marketplace returns to its newest approved snapshot that this request does
 not also withdraw. If a marketplace whose served snapshot is withdrawn has no
 such snapshot, the whole request is refused before anything is withdrawn.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="p">{</span><span class="nt">"withdrawn"</span><span class="p">:[{</span><span class="nt">"snapshot"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"revoked"</span><span class="p">},</span>
-<a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a><span class="w">               </span><span class="nt">"nowServing"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="mi">31</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"approved"</span><span class="p">}}],</span>
-<a id="__codelineno-39-3" name="__codelineno-39-3" href="#__codelineno-39-3"></a><span class="w"> </span><span class="nt">"turnedOff"</span><span class="p">:[</span><span class="s2">"vendor"</span><span class="p">]}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a><span class="p">{</span><span class="nt">"withdrawn"</span><span class="p">:[{</span><span class="nt">"snapshot"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"revoked"</span><span class="p">},</span>
+<a id="__codelineno-43-2" name="__codelineno-43-2" href="#__codelineno-43-2"></a><span class="w">               </span><span class="nt">"nowServing"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="mi">31</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"approved"</span><span class="p">}}],</span>
+<a id="__codelineno-43-3" name="__codelineno-43-3" href="#__codelineno-43-3"></a><span class="w"> </span><span class="nt">"turnedOff"</span><span class="p">:[</span><span class="s2">"vendor"</span><span class="p">]}</span>
 </code></pre></div>
 <p><code>nowServing</code> is what the marketplace serves after the request, or <code>null</code> when
 it serves nothing. <code>turnedOff</code> names each marketplace whose automatic approval
@@ -6047,9 +6500,9 @@ revoked. Turn it on again once the cause is fixed.</p>
 <p>What an automatic approval attempt would decide for this snapshot now. The
 same evaluation the attempt makes, in every mode, so under <code>off</code> and <code>dry-run</code>
 it measures what <code>on</code> would do. It writes nothing.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a><span class="p">{</span><span class="nt">"mode"</span><span class="p">:</span><span class="s2">"dry-run"</span><span class="p">,</span><span class="nt">"allowedBy"</span><span class="p">:</span><span class="s2">"internal-source"</span><span class="p">,</span><span class="nt">"eligible"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span>
-<a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a><span class="w"> </span><span class="nt">"refusal"</span><span class="p">:</span><span class="s2">"surface-changed: hooks/hooks.json declares a new hook"</span><span class="p">,</span>
-<a id="__codelineno-40-3" name="__codelineno-40-3" href="#__codelineno-40-3"></a><span class="w"> </span><span class="nt">"baselineSha"</span><span class="p">:</span><span class="s2">"9f3c…"</span><span class="p">,</span><span class="nt">"worstSeverity"</span><span class="p">:</span><span class="s2">"LOW"</span><span class="p">,</span><span class="nt">"waiverIds"</span><span class="p">:[],</span><span class="nt">"disabledVetters"</span><span class="p">:[]}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a><span class="p">{</span><span class="nt">"mode"</span><span class="p">:</span><span class="s2">"dry-run"</span><span class="p">,</span><span class="nt">"allowedBy"</span><span class="p">:</span><span class="s2">"internal-source"</span><span class="p">,</span><span class="nt">"eligible"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span>
+<a id="__codelineno-44-2" name="__codelineno-44-2" href="#__codelineno-44-2"></a><span class="w"> </span><span class="nt">"refusal"</span><span class="p">:</span><span class="s2">"surface-changed: hooks/hooks.json declares a new hook"</span><span class="p">,</span>
+<a id="__codelineno-44-3" name="__codelineno-44-3" href="#__codelineno-44-3"></a><span class="w"> </span><span class="nt">"baselineSha"</span><span class="p">:</span><span class="s2">"9f3c…"</span><span class="p">,</span><span class="nt">"worstSeverity"</span><span class="p">:</span><span class="s2">"LOW"</span><span class="p">,</span><span class="nt">"waiverIds"</span><span class="p">:[],</span><span class="nt">"disabledVetters"</span><span class="p">:[]}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -6184,9 +6637,9 @@ publication or a dependency failed; the gateway logs the error), and
 <a href="../../configuration/#minimum-release-age">minimum release age</a>, and when it will
 if it has not. This is the same computation the approve endpoint gates on, so
 the two can never disagree.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a><span class="p">{</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">12</span><span class="p">,</span><span class="nt">"eligible"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span>
-<a id="__codelineno-41-2" name="__codelineno-41-2" href="#__codelineno-41-2"></a><span class="w"> </span><span class="nt">"firstIngestedAt"</span><span class="p">:</span><span class="s2">"2026-08-16T09:00:00Z"</span><span class="p">,</span><span class="nt">"eligibleAt"</span><span class="p">:</span><span class="s2">"2026-08-19T09:00:00Z"</span><span class="p">,</span>
-<a id="__codelineno-41-3" name="__codelineno-41-3" href="#__codelineno-41-3"></a><span class="w"> </span><span class="nt">"ageSeconds"</span><span class="p">:</span><span class="mi">57600</span><span class="p">,</span><span class="nt">"remainingSeconds"</span><span class="p">:</span><span class="mi">187200</span><span class="p">,</span><span class="nt">"minimumReleaseAgeSeconds"</span><span class="p">:</span><span class="mi">259200</span><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-45-1" name="__codelineno-45-1" href="#__codelineno-45-1"></a><span class="p">{</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">12</span><span class="p">,</span><span class="nt">"eligible"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span>
+<a id="__codelineno-45-2" name="__codelineno-45-2" href="#__codelineno-45-2"></a><span class="w"> </span><span class="nt">"firstIngestedAt"</span><span class="p">:</span><span class="s2">"2026-08-16T09:00:00Z"</span><span class="p">,</span><span class="nt">"eligibleAt"</span><span class="p">:</span><span class="s2">"2026-08-19T09:00:00Z"</span><span class="p">,</span>
+<a id="__codelineno-45-3" name="__codelineno-45-3" href="#__codelineno-45-3"></a><span class="w"> </span><span class="nt">"ageSeconds"</span><span class="p">:</span><span class="mi">57600</span><span class="p">,</span><span class="nt">"remainingSeconds"</span><span class="p">:</span><span class="mi">187200</span><span class="p">,</span><span class="nt">"minimumReleaseAgeSeconds"</span><span class="p">:</span><span class="mi">259200</span><span class="p">}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -6247,9 +6700,9 @@ the two can never disagree.</p>
 object to <strong>the calling identity</strong> approving this snapshot, and what the
 configured mode would do about it. Decides nothing; the approve endpoint
 enforces the rule independently.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a><span class="p">{</span><span class="nt">"mode"</span><span class="p">:</span><span class="s2">"ENFORCE"</span><span class="p">,</span><span class="nt">"refused"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a><span class="w"> </span><span class="nt">"conflicts"</span><span class="p">:[{</span><span class="nt">"role"</span><span class="p">:</span><span class="s2">"registered-by"</span><span class="p">,</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"dana"</span><span class="p">,</span><span class="nt">"waiverId"</span><span class="p">:</span><span class="kc">null</span><span class="p">},</span>
-<a id="__codelineno-42-3" name="__codelineno-42-3" href="#__codelineno-42-3"></a><span class="w">              </span><span class="p">{</span><span class="nt">"role"</span><span class="p">:</span><span class="s2">"ingested-by"</span><span class="p">,</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"dana"</span><span class="p">,</span><span class="nt">"waiverId"</span><span class="p">:</span><span class="kc">null</span><span class="p">}]}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a><span class="p">{</span><span class="nt">"mode"</span><span class="p">:</span><span class="s2">"ENFORCE"</span><span class="p">,</span><span class="nt">"refused"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-46-2" name="__codelineno-46-2" href="#__codelineno-46-2"></a><span class="w"> </span><span class="nt">"conflicts"</span><span class="p">:[{</span><span class="nt">"role"</span><span class="p">:</span><span class="s2">"registered-by"</span><span class="p">,</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"dana"</span><span class="p">,</span><span class="nt">"waiverId"</span><span class="p">:</span><span class="kc">null</span><span class="p">},</span>
+<a id="__codelineno-46-3" name="__codelineno-46-3" href="#__codelineno-46-3"></a><span class="w">              </span><span class="p">{</span><span class="nt">"role"</span><span class="p">:</span><span class="s2">"ingested-by"</span><span class="p">,</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"dana"</span><span class="p">,</span><span class="nt">"waiverId"</span><span class="p">:</span><span class="kc">null</span><span class="p">}]}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -6299,13 +6752,13 @@ which is why this is answered by the server rather than derived by a client.</p>
 plugin of an approved snapshot of <strong>another</strong> marketplace, and whether each is
 covered by a waiver. Decides nothing; the approve endpoint runs the same
 evaluation and refuses while any collision is uncovered.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a><span class="p">{</span><span class="nt">"enabled"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nt">"inventoryAvailable"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nt">"refused"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-43-2" name="__codelineno-43-2" href="#__codelineno-43-2"></a><span class="w"> </span><span class="nt">"collisions"</span><span class="p">:[{</span><span class="nt">"pluginName"</span><span class="p">:</span><span class="s2">"c0de-review"</span><span class="p">,</span>
-<a id="__codelineno-43-3" name="__codelineno-43-3" href="#__codelineno-43-3"></a><span class="w">                </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">".claude-plugin/marketplace.json:6"</span><span class="p">,</span>
-<a id="__codelineno-43-4" name="__codelineno-43-4" href="#__codelineno-43-4"></a><span class="w">                </span><span class="nt">"incumbents"</span><span class="p">:[{</span><span class="nt">"marketplace"</span><span class="p">:</span><span class="s2">"acme-tools"</span><span class="p">,</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">4</span><span class="p">,</span><span class="nt">"pluginName"</span><span class="p">:</span><span class="s2">"code-review"</span><span class="p">}],</span>
-<a id="__codelineno-43-5" name="__codelineno-43-5" href="#__codelineno-43-5"></a><span class="w">                </span><span class="nt">"finding"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"plugin-name-collision"</span><span class="p">,</span><span class="nt">"severity"</span><span class="p">:</span><span class="s2">"HIGH"</span><span class="p">,</span>
-<a id="__codelineno-43-6" name="__codelineno-43-6" href="#__codelineno-43-6"></a><span class="w">                           </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">".claude-plugin/marketplace.json:6"</span><span class="p">,</span><span class="nt">"message"</span><span class="p">:</span><span class="s2">"…"</span><span class="p">},</span>
-<a id="__codelineno-43-7" name="__codelineno-43-7" href="#__codelineno-43-7"></a><span class="w">                </span><span class="nt">"waiver"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"covered"</span><span class="p">:</span><span class="kc">false</span><span class="p">}]}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a><span class="p">{</span><span class="nt">"enabled"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nt">"inventoryAvailable"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span><span class="nt">"refused"</span><span class="p">:</span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-47-2" name="__codelineno-47-2" href="#__codelineno-47-2"></a><span class="w"> </span><span class="nt">"collisions"</span><span class="p">:[{</span><span class="nt">"pluginName"</span><span class="p">:</span><span class="s2">"c0de-review"</span><span class="p">,</span>
+<a id="__codelineno-47-3" name="__codelineno-47-3" href="#__codelineno-47-3"></a><span class="w">                </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">".claude-plugin/marketplace.json:6"</span><span class="p">,</span>
+<a id="__codelineno-47-4" name="__codelineno-47-4" href="#__codelineno-47-4"></a><span class="w">                </span><span class="nt">"incumbents"</span><span class="p">:[{</span><span class="nt">"marketplace"</span><span class="p">:</span><span class="s2">"acme-tools"</span><span class="p">,</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">4</span><span class="p">,</span><span class="nt">"pluginName"</span><span class="p">:</span><span class="s2">"code-review"</span><span class="p">}],</span>
+<a id="__codelineno-47-5" name="__codelineno-47-5" href="#__codelineno-47-5"></a><span class="w">                </span><span class="nt">"finding"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"plugin-name-collision"</span><span class="p">,</span><span class="nt">"severity"</span><span class="p">:</span><span class="s2">"HIGH"</span><span class="p">,</span>
+<a id="__codelineno-47-6" name="__codelineno-47-6" href="#__codelineno-47-6"></a><span class="w">                           </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">".claude-plugin/marketplace.json:6"</span><span class="p">,</span><span class="nt">"message"</span><span class="p">:</span><span class="s2">"…"</span><span class="p">},</span>
+<a id="__codelineno-47-7" name="__codelineno-47-7" href="#__codelineno-47-7"></a><span class="w">                </span><span class="nt">"waiver"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"covered"</span><span class="p">:</span><span class="kc">false</span><span class="p">}]}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -6370,18 +6823,18 @@ the gateway makes, not a caller.</p>
 <hr />
 <h2 id="get-snapshotsidprovenance"><code>GET /snapshots/{id}/provenance</code><a class="headerlink" href="#get-snapshotsidprovenance" title="Permanent link">&para;</a></h2>
 <p>Where the snapshot came from and who decided on it.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a><span class="p">{</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"marketplace"</span><span class="p">:</span><span class="s2">"acme"</span><span class="p">,</span><span class="nt">"origin"</span><span class="p">:</span><span class="s2">"upstream"</span><span class="p">,</span>
-<a id="__codelineno-44-2" name="__codelineno-44-2" href="#__codelineno-44-2"></a><span class="w"> </span><span class="nt">"upstreamUrl"</span><span class="p">:</span><span class="s2">"https://github.com/acme/skills.git"</span><span class="p">,</span>
-<a id="__codelineno-44-3" name="__codelineno-44-3" href="#__codelineno-44-3"></a><span class="w"> </span><span class="nt">"upstreamSha"</span><span class="p">:</span><span class="s2">"3f9c2ab..."</span><span class="p">,</span><span class="nt">"sha"</span><span class="p">:</span><span class="s2">"9e1d77c..."</span><span class="p">,</span>
-<a id="__codelineno-44-4" name="__codelineno-44-4" href="#__codelineno-44-4"></a><span class="w"> </span><span class="nt">"closure"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="mi">7</span><span class="p">,</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"digest"</span><span class="p">:</span><span class="s2">"4c2a…"</span><span class="p">,</span><span class="nt">"upstreamSha"</span><span class="p">:</span><span class="s2">"3f9c2ab..."</span><span class="p">,</span>
-<a id="__codelineno-44-5" name="__codelineno-44-5" href="#__codelineno-44-5"></a><span class="w">            </span><span class="nt">"transformerVersion"</span><span class="p">:</span><span class="s2">"1"</span><span class="p">,</span><span class="nt">"createdAt"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span>
-<a id="__codelineno-44-6" name="__codelineno-44-6" href="#__codelineno-44-6"></a><span class="w">            </span><span class="nt">"members"</span><span class="p">:[{</span><span class="nt">"pluginName"</span><span class="p">:</span><span class="s2">"tools"</span><span class="p">,</span><span class="nt">"sourceType"</span><span class="p">:</span><span class="s2">"github"</span><span class="p">,</span>
-<a id="__codelineno-44-7" name="__codelineno-44-7" href="#__codelineno-44-7"></a><span class="w">                        </span><span class="nt">"declaredSource"</span><span class="p">:</span><span class="s2">"acme/tools"</span><span class="p">,</span><span class="nt">"declaredRef"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"declaredSha"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span>
-<a id="__codelineno-44-8" name="__codelineno-44-8" href="#__codelineno-44-8"></a><span class="w">                        </span><span class="nt">"cloneUrl"</span><span class="p">:</span><span class="s2">"https://github.com/acme/tools"</span><span class="p">,</span>
-<a id="__codelineno-44-9" name="__codelineno-44-9" href="#__codelineno-44-9"></a><span class="w">                        </span><span class="nt">"resolvedSha"</span><span class="p">:</span><span class="s2">"b7e0c1d..."</span><span class="p">,</span><span class="nt">"treeSha"</span><span class="p">:</span><span class="s2">"d41a9f2..."</span><span class="p">,</span>
-<a id="__codelineno-44-10" name="__codelineno-44-10" href="#__codelineno-44-10"></a><span class="w">                        </span><span class="nt">"graftPath"</span><span class="p">:</span><span class="s2">"_plugins/tools"</span><span class="p">,</span><span class="nt">"objectCount"</span><span class="p">:</span><span class="mi">12</span><span class="p">,</span><span class="nt">"inflatedBytes"</span><span class="p">:</span><span class="mi">4096</span><span class="p">}]},</span>
-<a id="__codelineno-44-11" name="__codelineno-44-11" href="#__codelineno-44-11"></a><span class="w"> </span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"approved"</span><span class="p">,</span><span class="nt">"violation"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"ingestedAt"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span>
-<a id="__codelineno-44-12" name="__codelineno-44-12" href="#__codelineno-44-12"></a><span class="w"> </span><span class="nt">"decidedBy"</span><span class="p">:</span><span class="s2">"alice@example.com"</span><span class="p">,</span><span class="nt">"decidedAt"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a><span class="p">{</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"marketplace"</span><span class="p">:</span><span class="s2">"acme"</span><span class="p">,</span><span class="nt">"origin"</span><span class="p">:</span><span class="s2">"upstream"</span><span class="p">,</span>
+<a id="__codelineno-48-2" name="__codelineno-48-2" href="#__codelineno-48-2"></a><span class="w"> </span><span class="nt">"upstreamUrl"</span><span class="p">:</span><span class="s2">"https://github.com/acme/skills.git"</span><span class="p">,</span>
+<a id="__codelineno-48-3" name="__codelineno-48-3" href="#__codelineno-48-3"></a><span class="w"> </span><span class="nt">"upstreamSha"</span><span class="p">:</span><span class="s2">"3f9c2ab..."</span><span class="p">,</span><span class="nt">"sha"</span><span class="p">:</span><span class="s2">"9e1d77c..."</span><span class="p">,</span>
+<a id="__codelineno-48-4" name="__codelineno-48-4" href="#__codelineno-48-4"></a><span class="w"> </span><span class="nt">"closure"</span><span class="p">:{</span><span class="nt">"id"</span><span class="p">:</span><span class="mi">7</span><span class="p">,</span><span class="nt">"snapshotId"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"digest"</span><span class="p">:</span><span class="s2">"4c2a…"</span><span class="p">,</span><span class="nt">"upstreamSha"</span><span class="p">:</span><span class="s2">"3f9c2ab..."</span><span class="p">,</span>
+<a id="__codelineno-48-5" name="__codelineno-48-5" href="#__codelineno-48-5"></a><span class="w">            </span><span class="nt">"transformerVersion"</span><span class="p">:</span><span class="s2">"1"</span><span class="p">,</span><span class="nt">"createdAt"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span>
+<a id="__codelineno-48-6" name="__codelineno-48-6" href="#__codelineno-48-6"></a><span class="w">            </span><span class="nt">"members"</span><span class="p">:[{</span><span class="nt">"pluginName"</span><span class="p">:</span><span class="s2">"tools"</span><span class="p">,</span><span class="nt">"sourceType"</span><span class="p">:</span><span class="s2">"github"</span><span class="p">,</span>
+<a id="__codelineno-48-7" name="__codelineno-48-7" href="#__codelineno-48-7"></a><span class="w">                        </span><span class="nt">"declaredSource"</span><span class="p">:</span><span class="s2">"acme/tools"</span><span class="p">,</span><span class="nt">"declaredRef"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"declaredSha"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span>
+<a id="__codelineno-48-8" name="__codelineno-48-8" href="#__codelineno-48-8"></a><span class="w">                        </span><span class="nt">"cloneUrl"</span><span class="p">:</span><span class="s2">"https://github.com/acme/tools"</span><span class="p">,</span>
+<a id="__codelineno-48-9" name="__codelineno-48-9" href="#__codelineno-48-9"></a><span class="w">                        </span><span class="nt">"resolvedSha"</span><span class="p">:</span><span class="s2">"b7e0c1d..."</span><span class="p">,</span><span class="nt">"treeSha"</span><span class="p">:</span><span class="s2">"d41a9f2..."</span><span class="p">,</span>
+<a id="__codelineno-48-10" name="__codelineno-48-10" href="#__codelineno-48-10"></a><span class="w">                        </span><span class="nt">"graftPath"</span><span class="p">:</span><span class="s2">"_plugins/tools"</span><span class="p">,</span><span class="nt">"objectCount"</span><span class="p">:</span><span class="mi">12</span><span class="p">,</span><span class="nt">"inflatedBytes"</span><span class="p">:</span><span class="mi">4096</span><span class="p">}]},</span>
+<a id="__codelineno-48-11" name="__codelineno-48-11" href="#__codelineno-48-11"></a><span class="w"> </span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"approved"</span><span class="p">,</span><span class="nt">"violation"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"ingestedAt"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">,</span>
+<a id="__codelineno-48-12" name="__codelineno-48-12" href="#__codelineno-48-12"></a><span class="w"> </span><span class="nt">"decidedBy"</span><span class="p">:</span><span class="s2">"alice@example.com"</span><span class="p">,</span><span class="nt">"decidedAt"</span><span class="p">:</span><span class="s2">"..."</span><span class="p">}</span>
 </code></pre></div>
 <p><code>upstreamSha</code> is the commit ingested from upstream and <code>sha</code> the commit served;
 they differ only for a composite snapshot. <code>closure</code> is the
@@ -6398,11 +6851,11 @@ feature that are still in the gateway's data store: the upgrade that removed hos
 deleted the database's record of those marketplaces and left their repositories, each the
 only copy of a publisher's source. The list is read from storage on every request, so it is
 empty when there is nothing and ends when the folders do. It never writes or deletes.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-45-1" name="__codelineno-45-1" href="#__codelineno-45-1"></a><span class="gp">$ </span>curl<span class="w"> </span>localhost:8080/api/v1/storage/former-hosted-repositories
+<div class="highlight"><pre><span></span><code><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a><span class="gp">$ </span>curl<span class="w"> </span>localhost:8080/api/v1/storage/former-hosted-repositories
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a><span class="p">[{</span><span class="nt">"name"</span><span class="p">:</span><span class="s2">"platform-skills"</span><span class="p">,</span>
-<a id="__codelineno-46-2" name="__codelineno-46-2" href="#__codelineno-46-2"></a><span class="w">  </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">"/var/lib/skills-gateway/hosted/platform-skills.git"</span><span class="p">,</span>
-<a id="__codelineno-46-3" name="__codelineno-46-3" href="#__codelineno-46-3"></a><span class="w">  </span><span class="nt">"lastCommitAt"</span><span class="p">:</span><span class="s2">"2026-10-01T09:30:00Z"</span><span class="p">,</span><span class="nt">"headSha"</span><span class="p">:</span><span class="s2">"3f9c2ab"</span><span class="p">}]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a><span class="p">[{</span><span class="nt">"name"</span><span class="p">:</span><span class="s2">"platform-skills"</span><span class="p">,</span>
+<a id="__codelineno-50-2" name="__codelineno-50-2" href="#__codelineno-50-2"></a><span class="w">  </span><span class="nt">"location"</span><span class="p">:</span><span class="s2">"/var/lib/skills-gateway/hosted/platform-skills.git"</span><span class="p">,</span>
+<a id="__codelineno-50-3" name="__codelineno-50-3" href="#__codelineno-50-3"></a><span class="w">  </span><span class="nt">"lastCommitAt"</span><span class="p">:</span><span class="s2">"2026-10-01T09:30:00Z"</span><span class="p">,</span><span class="nt">"headSha"</span><span class="p">:</span><span class="s2">"3f9c2ab"</span><span class="p">}]</span>
 </code></pre></div>
 <p>On the filesystem backend only the direct children of <code>{data-dir}/hosted</code> that are
 directories, not symbolic links, and are named <code>&lt;marketplace-name&gt;.git</code> are listed; a stray
