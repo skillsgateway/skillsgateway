@@ -2,9 +2,9 @@
 
 Implements issue #1061 under ADR 0026, in one PR.
 
-**Commit under test:** `07349664`, the last commit that changes code. It acts
-on CodeRabbit's review of the serving surface (see "CodeRabbit review"). Before
-it, `80a4e7c0` and `12ab0fc4` act on an external review (built-in default off, the read budget's
+**Commit under test:** `e9aff8e9`, the last commit that changes code. It and
+`07349664` act on CodeRabbit's reviews of the review-only PRs (see "CodeRabbit
+review"). Before them, `80a4e7c0` and `12ab0fc4` act on an external review (built-in default off, the read budget's
 share map, docs, ADR 0026's acceptance note; see "External review"), and
 `ef5306bb` merges `main` (Renovate dependency updates; the lockfile is main's
 with the conformance suite added back). Those follow the second full review's
@@ -16,10 +16,10 @@ Later commits change only this file.
 
 | Gate | Result |
 | --- | --- |
-| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1480, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 372 tests pass. Jar `skills-gateway-server-0.11.0-82-SNAPSHOT.jar` packaged |
+| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1483, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 372 tests pass. Jar `skills-gateway-server-0.11.0-84-SNAPSHOT.jar` packaged |
 | `pnpm test:stories` | 32 files, 170 tests pass |
 | `pnpm test:visual` | 32 files, 170 tests pass. No baseline changed |
-| `pnpm e2e` | 35 passed (2.5m), including `an_admin_puts_a_marketplace_in_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
+| `pnpm e2e` | 35 passed (2.8m), including `an_admin_puts_a_marketplace_in_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
 | `reqstool status local -p docs/reqstool` (reqstool 1.0.1, after the runs above) | `435/435 complete · 0 incomplete · PASS`; exit 0 |
 | `openspec validate --all --strict` | 30 passed, 0 failed |
 | `mkdocs build --strict` | exit 0 |
@@ -183,6 +183,8 @@ surface, the settings and the tests were opened as review-only PRs #1072,
 #1072 (the serving surface): eight fixed in `07349664`, four declined. Every
 thread was answered on #1072.
 
+### #1072, the serving surface
+
 **RED was not observed for these tests.** They were written with their fixes;
 the gate run above is the evidence that they pass.
 
@@ -203,6 +205,30 @@ back inside the lease would hold budget during a slow ledger); and three
 requests to put `@SVCs` on unit tests of internals (`McpFrontServletTests`,
 `McpReadBudgetTests`, `McpIndexTests`), which the repository reserves for
 tests that verify a verification case end to end.
+
+### #1073, the settings and server side
+
+Six findings, all acted on in `e9aff8e9`, two of them with the owner's
+decisions of 2026-12-17 (keep each identity's latest MCP delivery per commit;
+state the loads window's limit as a caveat). GW_RETENTION_0012 — *The ledger
+trim keeps each identity's latest delivery* is revised to cover MCP and
+SVC_GW_RETENTION_0014 is added; the owner approved that direction when choosing
+it. Each behaviour test was run against the code before the fix (the fix's
+`src/main` stashed) and observed failing:
+
+| Finding | Change | Test, and the failure before the fix |
+| --- | --- | --- |
+| The trim could remove an MCP-only client's last record, so a revocation no longer named it | The trim keeps each identity's latest `mcp-list`, `mcp-get`, `mcp-load` or `mcp-read` per marketplace and commit; `V4` adds the partial index its test uses | `LedgerTrimTests.each_identitys_latest_mcp_delivery_of_each_commit_survives_and_still_names_it_on_revocation`: `Expecting value to be true but was false` |
+| An estate default could widen before a marketplace's declared exclusion, and a refused URL correction stopped the exclusion | An existing marketplace's MCP settings are applied first | `EstateReconciliationTests.a_declared_exclusion_holds_when_the_same_entry_is_refused_and_the_default_is_widened`: `Expecting value to be false but was true` |
+| One skill's frontmatter hooks degraded its plugin's other skills | Only hooks the plugin declares, and hook modules, count | `SkillConformanceVetterTests.hooksOneSkillDeclaresDegradeThatSkillAloneNotItsPluginsOthers`: `Expected size: 1 but was: 2` |
+| The loads report did not say a window can be longer than the ledger holds | A fifth caveat in the response and the docs | `LoadsTests.the_loads_report_counts_the_window_states_its_caveats_and_names_no_identity`: `Expected size: 5 but was: 4` |
+| The MCP trim test's settings rows sat above the watermark, so it could not catch a settings event admitted to the allowlist | The watermark is the last settings row | Test-only. Proven by a mutant admitting `mcp-setting-cleared` to `TRIMMABLE_EVENTS`: `[MCP settings entry 10] Expecting value to be true but was false`; restored and checked with `git diff` |
+| The declarative-estate guide's CI check filtered on `.outcome`, which the report does not have | It filters on `.action`; the estate reference lists every entry kind | Docs |
+
+The loads caveat changes the operation's description, so `openapi.json` and
+`types.gen.ts` were regenerated from the served document. The portal renders
+the caveats the API sends, and the stories' fixtures are unchanged, so no
+visual baseline moved.
 
 
 ## Section 3 — trust boundary evidence
