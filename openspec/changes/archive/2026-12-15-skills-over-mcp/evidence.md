@@ -2,33 +2,28 @@
 
 Implements issue #1061 under ADR 0026, in one PR.
 
-**Commit under test:** `b8b71739`, the last commit that changes code. It
-formats `6ce340a2`, which fixes the second full review of PR #1062; see
-"Review follow-up: PR #1062 second review". Those follow the first review's
-follow-ups, the CodeQL fixes ending at `8ae684e2`, and the rebase onto `main` at
-`f40f1121`. Later commits change only this file.
+**Commit under test:** `80a4e7c0`, the last commit that changes code. Before it:
+`12ab0fc4` acts on an external review (built-in default off, the read budget's
+share map, docs, ADR 0026's acceptance note; see "External review"), and
+`ef5306bb` merges `main` (Renovate dependency updates; the lockfile is main's
+with the conformance suite added back). Those follow the second full review's
+fixes (`6ce340a2`, formatted in `b8b71739`), the first review's follow-ups, the
+CodeQL fixes ending at `8ae684e2`, and the rebase onto `main` at `f40f1121`.
+Later commits change only this file.
 
 ## Gates, one fresh run after the last code edit
 
 | Gate | Result |
 | --- | --- |
-| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1474, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 372 tests pass. Jar `skills-gateway-server-0.11.0-68-SNAPSHOT.jar` packaged |
+| `./mvnw clean verify` | BUILD SUCCESS. Java: `Tests run: 1475, Failures: 0, Errors: 0, Skipped: 9`. 0 Checkstyle violations. Frontend unit: 48 files, 372 tests pass. Jar `skills-gateway-server-0.11.0-80-SNAPSHOT.jar` packaged |
 | `pnpm test:stories` | 32 files, 170 tests pass |
-| `pnpm test:visual` | 32 files, 170 tests pass. No baseline changed: the MCP setting toggle extracted in the second review renders as before |
-| `pnpm e2e` | 35 passed (2.5m), including `an_admin_takes_a_marketplace_out_of_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
+| `pnpm test:visual` | 32 files, 170 tests pass. No baseline changed |
+| `pnpm e2e` | 35 passed (2.6m), including `an_admin_puts_a_marketplace_in_the_global_mcp_endpoint_and_returns_it_to_the_default` against a gateway with `skills-gateway.mcp.enabled=true` |
 | `reqstool status local -p docs/reqstool` (reqstool 1.0.1, after the runs above) | `435/435 complete · 0 incomplete · PASS`; exit 0 |
 | `openspec validate --all --strict` | 30 passed, 0 failed |
-| `mkdocs build --strict` | exit 0; the only notice is MkDocs' own announcement of version 2.0, not a warning about these docs |
+| `mkdocs build --strict` | exit 0 |
 
-**Two earlier `clean verify` runs of this pass failed before the one recorded
-above.** The first, at `6ce340a2`, ran every test green (1474 run, 0
-failures, 0 errors) and then failed `spotless:check` on the layout of four
-test files and three main files; `b8b71739` applies the formatter and changes
-nothing else. The second, at `b8b71739`, had 2 errors in
-`ForgeMirrorSweepTests`, a class this PR does not touch: its context could not
-start a PostgreSQL container because the local Podman API stopped answering
-(`localhost:2375 failed to respond`). The other 1472 tests passed. The third
-run, recorded above, passed whole, and the remaining gates ran after it.
+Every gate passed on its first run in this pass. The containers ran on Podman.
 
 **The first `clean verify` failed one existing test.**
 `HostedRemovalMigrationTests.a_fresh_database_and_an_upgraded_one_have_the_same_schema`,
@@ -153,6 +148,32 @@ the MCP endpoints. CodeQL alert #23 was dismissed as a false positive.
 
 The mutation patches under `mutation/` are frozen evidence of the first round
 and were not rerun here; several no longer apply to this code.
+
+## External review
+
+An external review of the trust boundary at `85cf106c` (the auth chain,
+`McpAccess`, the reader, the index cache, the read budget, the migration and
+ADR 0026), on 2026-12-16, found nothing blocking. Acted on in `12ab0fc4` and
+`80a4e7c0`, with the owner's decisions:
+
+| Point | Outcome |
+| --- | --- |
+| Enabling the flag exposed every marketplace | The built-in default of both settings is off; GW_FACADE_0039 — *MCP endpoint settings resolution* says so. A declared global default is now stored even when it equals the built-in one, so it does not rest on it. `McpSettingsTests` and `EstateReconciliationTests` test the built-in default; the test base turns the global defaults on before each test so the serving suites read as before |
+| Identity-provider tokens read every marketplace | Documented on the reference page and in ADR 0026's consequences; scoping by claim is #1069 |
+| ADR 0026 accepted in the implementing PR | No second reader is available. ADR 0026 states that it was accepted by the owner without an independent human review |
+| The per-identity share map never shrank | An identity's entry is removed when its last read is done; `McpReadBudgetTests.an_identity_is_held_only_while_it_has_a_read_waiting_or_in_flight` |
+| Metadata URLs come from the request | Documented: they need the forwarded-header strategy behind a proxy, as the portal's sign-in redirect does |
+| Ledger rows per listing | Documented, with a rough volume and what a stalled sink does to trimming |
+| Pre-release protocol dependencies | #1068 tracks replacing `SkillsFeature` and `SkillResourcesFeature`; both link it |
+| The client allowlist blocks other servers | The warning now precedes the example |
+
+**Two portal stories still show the built-in default as on.** The Defaults and
+Nothing Withheld stories keep their previous data, because new visual baselines
+cannot be written with the local container runtime (Podman): every new
+baseline fails with "Couldn't write file to fs", including one recreated for an
+unchanged story, and CI refuses to write baselines by design. The server's
+default is off; the stories' fixtures are illustrations, not a contract.
+
 
 ## Section 3 — trust boundary evidence
 
@@ -330,8 +351,8 @@ Fresh runs at `f8998df9`, after the last code edit:
 - The read budget weights a read at three times its file and holds its share
   while the bytes are read and encoded; the SDK's serialization of the response
   happens after the share is returned, so the heap bound is the budget plus the
-  responses in flight. The per-identity map of shares is never pruned: one
-  small semaphore per identity that has read.
+  responses in flight. An identity's share is removed when its last read
+  is done.
 - A failed index build is remembered for a minute, so a transient storage
   failure keeps a marketplace unreadable over MCP for up to that long.
 - A frontmatter timestamp is served as an ISO-8601 string; a host's YAML parser
