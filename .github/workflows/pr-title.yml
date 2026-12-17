@@ -20,4 +20,4 @@ permissions:
 
 jobs:
   semantic-pr:
-    uses: skillsgateway/.github/.github/workflows/common-check-semantic-pr.yml@653160457c863cb22fbee3db47efd838de344548 # main
+    uses: skillsgateway/.github/.github/workflows/common-check-semantic-pr.yml@31c33dd89b64da7a1de1e7d02fc03c6ae2a87f82 # main
