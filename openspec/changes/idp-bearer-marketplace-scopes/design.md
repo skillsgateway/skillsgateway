@@ -112,8 +112,9 @@ of scope marketplace takes the same path as one that does not exist
 ### D4. One claim reader for roles and reach
 
 The value extraction in `ClaimRoleMapper` (dotted path walk, list or lone
-string, no trim, no split) moves to a package-visible `ClaimValues` in `roles`,
-taking a claims `Map`. `ClaimRoleMapper` keeps reading an `OidcUser`'s claims;
+string, no trim, no split) moves to a public final `ClaimValues` in `roles`
+with one static method, `ClaimValues.of(Map<String, Object> claims, String claim)`,
+so `MarketplaceReach` in `auth` calls the same code `ClaimRoleMapper` does. `ClaimRoleMapper` keeps reading an `OidcUser`'s claims;
 `MarketplaceReach` passes the `Jwt`'s. The behavior of role mapping does not
 change; its existing SVCs are the regression net. Two readers would be two
 answers to "is ` admins` the same as `admins`?", which GW_AUTH_0061 settles once.
@@ -132,9 +133,11 @@ does, naming the entry `skills-gateway.facade.idp-bearer.marketplaces[i]`:
 
 The table is built only from configuration and is immutable for the process.
 `MarketplaceReach` is always registered, not conditional on `idp-bearer.enabled`,
-because the facade and MCP need it for access tokens; with identity-provider
-tokens disabled its identity-provider branch is unreachable and a configured
-table is ignored with a WARN, so an operator learns it does nothing.
+because the facade and MCP need it for access tokens. The table is validated
+whether or not identity-provider tokens are enabled, so a malformed entry
+refuses startup either way and enabling the capability later cannot be the
+moment a typo surfaces. A well-formed table with identity-provider tokens
+disabled is inert and logged at WARN, so an operator learns it does nothing.
 
 ### D6. Discovery stays silent
 
@@ -197,7 +200,25 @@ catalog name refused in validation.
   the startup INFO line lists the table's marketplace names so a typo is
   visible.
 
+- **A catalog-only grant and the revocation check.** A token mapped only to the
+  virtual catalog clones the catalog, but the revocation check is asked per
+  constituent marketplace and answers those pairs as unknown. → This is the
+  behavior a catalog-scoped access token has today; the shared rule keeps the
+  two credential kinds identical rather than fixing one. Answering catalog
+  holders for their constituents is a separate change for both kinds, filed as
+  a follow-up issue.
+
 ## Migration Plan
 
-None. No schema change, no API change, and a deployment without a table behaves
-exactly as before. Rollback is removing the table.
+No schema change and no API change, and a deployment without a table behaves
+exactly as before.
+
+- **Rollout.** The table is per process. Scoping holds only once every serving
+  instance runs this version *and* carries the table; an older or table-less
+  instance still reads every marketplace. The configuration reference says so,
+  and says to verify on each instance (the startup INFO line names the
+  table's marketplaces) before relying on it.
+- **Rollback.** Removing the table, or rolling back the version, restores
+  unscoped reach. A deployment that must not fall back sets
+  `idp-bearer.enabled: false` in the same rollback, leaving scoped access
+  tokens as the only credential.

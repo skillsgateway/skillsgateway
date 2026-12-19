@@ -45,7 +45,8 @@ access tokens*).
   answers are built to hide.
 - **Startup validation.** An entry with a blank or padded claim value, or a
   marketplace that is not a valid marketplace name, refuses startup and names
-  the entry. A named marketplace need not be registered yet, as for role
+  the entry, whether or not identity-provider tokens are enabled. A named
+  marketplace need not be registered yet, as for role
   mapping.
 - **Docs and decisions.** ADR 0027 records the decision and amends ADR 0019
   ("authorization at the facade does not change") and ADR 0026's consequence.
