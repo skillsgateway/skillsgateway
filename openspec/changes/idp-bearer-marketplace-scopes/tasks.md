@@ -68,9 +68,9 @@ makes it pass.
 
 ## 5. Gates and evidence
 
-- [ ] 5.1 One fresh run of every gate in AGENTS.md after the last code edit;
+- [x] 5.1 One fresh run of every gate in AGENTS.md after the last code edit;
       `evidence.md` with the commands, result tails and the commit SHA
-- [ ] 5.2 PR body carries an Evidence section and `Closes #1069`
+- [x] 5.2 PR body carries an Evidence section and `Closes #1069`
 
 ## Workflow follow-up
 
