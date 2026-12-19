@@ -837,7 +837,7 @@ public record SkillsGatewayProperties(
 
         public Facade {
             if (idpBearer == null) {
-                idpBearer = new IdpBearer(null, null);
+                idpBearer = new IdpBearer(null, null, null);
             }
         }
     }
@@ -856,9 +856,13 @@ public record SkillsGatewayProperties(
      * @param audience what {@code aud} must contain. Null means the OAuth2 client id, which is what
      *     an identity token carries by construction; a provider whose access tokens name a separate
      *     resource identifier sets this, and there is no other leaf that names one.
+     * @param marketplaces which marketplaces an identity-provider token may read, by the values of
+     *     the claim role mapping reads (GW_AUTH_0094). Empty — the default — keeps every marketplace
+     *     readable, as before the table existed; one entry makes a token whose claim matches no
+     *     entry read nothing. Validated by {@code MarketplaceReach}.
      */
-    @Requirements({"GW_AUTH_0040"})
-    public record IdpBearer(Boolean enabled, String audience) {
+    @Requirements({"GW_AUTH_0040", "GW_AUTH_0094"})
+    public record IdpBearer(Boolean enabled, String audience, List<MarketplaceMapping> marketplaces) {
 
         public IdpBearer {
             if (enabled == null) {
@@ -867,8 +871,16 @@ public record SkillsGatewayProperties(
             if (audience != null && audience.isBlank()) {
                 audience = null;
             }
+            marketplaces = marketplaces == null ? List.of() : List.copyOf(marketplaces);
         }
     }
+
+    /**
+     * One identity-provider claim value letting a bearer token read one marketplace, or the virtual
+     * catalog by its name (GW_AUTH_0094). The value is the provider's own and is matched exactly, as
+     * a role mapping's is; the marketplace need not be registered yet.
+     */
+    public record MarketplaceMapping(String claimValue, String marketplace) {}
 
     /**
      * Access-token policy (GW_AUTH_0007).

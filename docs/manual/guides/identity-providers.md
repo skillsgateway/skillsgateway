@@ -139,12 +139,52 @@ this application — not on the gateway's.
 
 ### What claims never do
 
-Claims are read only from a browser session established through the identity
+Roles are derived only from a browser session established through the identity
 provider. A [personal access token](../reference/api/tokens.md) on the git
 facade, the `dev-insecure-auth` principal, and the anonymous inbound webhook
-carry no claims and derive no role, whatever authorities they hold. The
-facade's authorization remains token scopes; that is a different credential for
-a different surface.
+carry no claims and derive no role, whatever authorities they hold. An
+identity-provider bearer token on the facade or MCP derives no role either; its
+claim is read for one thing only, the marketplace table below.
+
+## Scoping SSO tokens to marketplaces
+
+Where [identity-provider bearer tokens](../reference/git-facade.md#identity-provider-bearer-tokens)
+are enabled, a token reads every marketplace until you write a table mapping the
+same claim to marketplaces:
+
+```yaml
+skills-gateway:
+  roles:
+    claim: groups
+  facade:
+    idp-bearer:
+      enabled: true
+      marketplaces:
+        - claim-value: 3f2c9a7e-platform-engineering
+          marketplace: platform-skills
+```
+
+The full rules are in the
+[configuration reference](../reference/configuration.md#scoping-identity-provider-tokens-to-marketplaces).
+What usually goes wrong is the provider, not the table:
+
+- **The claim must be in the token the client presents.** The facade and MCP
+  accept an access token or an ID token, and clients differ in which one they
+  send; some providers put groups in one and not the other. Decode the token
+  your client actually sends. In Microsoft Entra ID set `groupMembershipClaims`
+  and check the token for `groups`; in Keycloak add a group membership mapper
+  with *Add to access token* and *Add to ID token* on; in Okta add a groups
+  claim to the authorization server's tokens.
+- **App roles live in another claim.** Entra app roles arrive in `roles`, not
+  `groups`. To scope by them, set `skills-gateway.roles.claim: roles`; role
+  mapping reads the same claim, so its `mappings` must then name app-role values
+  too.
+- **Overage reads nothing.** A user in more groups than a token carries gets the
+  truncation marker instead of the claim, and once a table exists such a token
+  reads no marketplace. App roles, or a claim filtered to the groups assigned to
+  the application, avoid it.
+- **Check the values before relying on them.** The claim and its values must be
+  exactly what the table names.
 
 ## Microsoft Entra ID
 

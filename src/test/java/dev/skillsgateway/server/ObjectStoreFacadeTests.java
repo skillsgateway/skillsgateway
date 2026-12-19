@@ -2,6 +2,7 @@ package dev.skillsgateway.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.skillsgateway.server.auth.MarketplaceReach;
 import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.facade.FetchAuditHook;
 import dev.skillsgateway.server.facade.GitFacadeConfiguration;
@@ -57,8 +58,13 @@ class ObjectStoreFacadeTests extends AbstractGatewayTest {
     void startFacade() throws Exception {
         objectStore = ObjectStoreTestSupport.storage(
                 ObjectStoreTestSupport.client(), ObjectStoreTestSupport.isolatedPrefix("object-store-facade"));
+        // This servlet runs outside the security filter chain, so no credential reaches it: reach is
+        // granted outright here, and what is under test is the storage behind the facade.
+        MarketplaceReach reach = org.mockito.Mockito.mock(MarketplaceReach.class);
+        org.mockito.Mockito.when(reach.permits(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(true);
         GitFacadeConfiguration facade =
-                new GitFacadeConfiguration(objectStore, auditHook, marketplaceRepository, properties);
+                new GitFacadeConfiguration(objectStore, auditHook, marketplaceRepository, properties, reach);
 
         tomcat = new Tomcat();
         tomcat.setBaseDir(Files.createTempDirectory("object-store-facade").toString());

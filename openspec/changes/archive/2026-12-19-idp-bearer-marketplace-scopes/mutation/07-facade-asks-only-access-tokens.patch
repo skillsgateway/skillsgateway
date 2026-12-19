@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/facade/GitFacadeConfiguration.java b/src/main/java/dev/skillsgateway/server/facade/GitFacadeConfiguration.java
+index cb69194..10ac459 100644
+--- a/src/main/java/dev/skillsgateway/server/facade/GitFacadeConfiguration.java
++++ b/src/main/java/dev/skillsgateway/server/facade/GitFacadeConfiguration.java
+@@ -115,7 +115,7 @@ public class GitFacadeConfiguration {
+         // Reach (GW_AUTH_0006, GW_AUTH_0094), before the storage lookup: an out-of-reach request gets
+         // the same not-found a nonexistent marketplace gets, so a scoped credential cannot probe what
+         // else the gateway governs. The rule is the one MCP and the revocation check ask.
+-        if (!reach.permits(auditHook.currentAuthentication(), marketplace)) {
++        if (auditHook.currentToken() != null && !reach.permits(auditHook.currentAuthentication(), marketplace)) {
+             throw new RepositoryNotFoundException(name);
+         }
+         // Only a registered, live marketplace is served (GW_INGEST_0034), whatever its storage still

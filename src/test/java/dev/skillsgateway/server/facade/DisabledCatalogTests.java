@@ -2,9 +2,11 @@ package dev.skillsgateway.server.facade;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import dev.skillsgateway.server.auth.MarketplaceReach;
 import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.storage.GitStorage;
@@ -25,8 +27,11 @@ class DisabledCatalogTests {
         when(storage.publishedIfServing("catalog")).thenReturn(Optional.of(catalog));
         SkillsGatewayProperties properties = mock(SkillsGatewayProperties.class);
         when(properties.catalog()).thenReturn(new SkillsGatewayProperties.Catalog(enabled, "catalog"));
+        // Reach is not what this suite is about: every credential may read, so only the catalog switch decides.
+        MarketplaceReach reach = mock(MarketplaceReach.class);
+        when(reach.permits(any(), any())).thenReturn(true);
         return new GitFacadeConfiguration(
-                storage, mock(FetchAuditHook.class), mock(MarketplaceRepository.class), properties);
+                storage, mock(FetchAuditHook.class), mock(MarketplaceRepository.class), properties, reach);
     }
 
     @Test

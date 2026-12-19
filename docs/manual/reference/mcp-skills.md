@@ -113,20 +113,21 @@ lists nothing of marketplace B and cannot get or read it. The answer is a
 `-32602` invalid-params error identical to the one for a skill that does not
 exist, so scope cannot be probed. The same answer covers a marketplace whose
 endpoint setting is off, one that is not served, and a skill that is withheld. An
-identity-provider token carries no marketplace scopes and reads every marketplace
-the settings allow.
+identity-provider token is held to the same rule as on the facade: every
+marketplace the settings allow while
+[`skills-gateway.facade.idp-bearer.marketplaces`](configuration.md#scoping-identity-provider-tokens-to-marketplaces)
+is empty, and only the marketplaces its group claim maps to once it is not.
 
-!!! warning "Identity-provider tokens reach every opted-in marketplace"
-    With `skills-gateway.facade.idp-bearer.enabled` set, anyone who can get a
-    token from the identity provider can list and read every marketplace that is
-    opted in to MCP. That matches the git facade, but MCP makes it easier to
-    reach: a client discovers the identity provider from the metadata below and
-    signs the user in, with no token an administrator minted. If some
-    marketplaces must stay with some users, opt only those marketplaces in that
-    everyone the identity provider admits may read, or leave identity-provider
-    tokens off and hand out scoped access tokens. Scoping them by an
-    identity-provider claim is tracked in
-    [#1069](https://github.com/skillsgateway/skillsgateway/issues/1069).
+!!! warning "Scope identity-provider tokens before relying on MCP sign-in"
+    With `skills-gateway.facade.idp-bearer.enabled` set and no marketplace table,
+    anyone who can get a token from the identity provider can list and read every
+    marketplace that is opted in to MCP. MCP makes that easy to reach: a client
+    discovers the identity provider from the metadata below and signs the user
+    in, with no token an administrator minted. If some marketplaces must stay
+    with some users, write a
+    [marketplace table](configuration.md#scoping-identity-provider-tokens-to-marketplaces)
+    mapping your directory's groups to the marketplaces each may read. One entry
+    is enough to make a token with no matching group read nothing.
 
 Behind an MCP gateway the end user's token must still reach this one, and the
 gateway records that identity. A header an intermediary asserts is never an

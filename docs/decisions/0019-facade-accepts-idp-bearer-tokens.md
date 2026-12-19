@@ -4,7 +4,9 @@
 [ADR 0002](0002-toolchain-and-product-decisions.md); the rest of that ADR
 stands. Decides option 2 of
 [#392](https://github.com/skillsgateway/skillsgateway/issues/392) and records
-the rejection of options 1 and 3.*
+the rejection of options 1 and 3. Its "authorization at the facade does not
+change" is amended by [ADR 0027](0027-identity-provider-tokens-are-scoped-by-a-claim-table.md):
+a deployment may scope identity-provider tokens to marketplaces by a claim table.*
 
 ## Context
 
