@@ -5339,7 +5339,7 @@ cases:
     description: |
       GIVEN marketplaces A and B served and opted in to MCP, and a table mapping one group to A
       WHEN an identity-provider token carrying that group lists on the global endpoint, lists on B's endpoint and gets a skill of B on both endpoints, a token carrying no mapped group lists on the global endpoint, and the protected resource metadata is read
-      THEN the first token's global listing holds only A's skills and every request about B answers exactly as the same request about a marketplace that does not exist, the second token's listing is empty, and the metadata names neither A nor B
+      THEN the first token's global listing holds only A's skills and every request about B answers exactly as the same request about a marketplace that does not exist, the second token's listing is empty, and the metadata, apart from the resource it describes, names neither A nor B nor any table entry
     revision: "0.6.0"
 
   - id: SVC_GW_AUTH_0119

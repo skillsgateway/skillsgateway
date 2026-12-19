@@ -130,9 +130,13 @@ class ContextBudgetTests {
                         .append(' '));
 
         SortedMap<String, String> report = new TreeMap<>();
-        classesByConfiguration.forEach((configuration, classes) -> report.put(
-                render(configuration),
-                render(configuration) + "\n      " + classes.toString().trim()));
+        // Keyed by the rendering and the classes together: two cache keys that differ only in what the
+        // rendering leaves out (a @DynamicPropertySource) render alike, and must still count twice.
+        classesByConfiguration.forEach((configuration, classes) -> {
+            String entry =
+                    render(configuration) + "\n      " + classes.toString().trim();
+            report.put(entry, entry);
+        });
         return report;
     }
 

@@ -1763,8 +1763,9 @@ skills-gateway:
   only where every serving instance runs a version with the table **and** carries
   it. Removing the table, or rolling back, restores unscoped reach; a deployment
   that must not fall back sets `enabled: false` in the same change.
-- The protected resource metadata MCP clients discover names no marketplace and
-  no entry.
+- The protected resource metadata MCP clients discover lists no marketplace and
+  no entry. A marketplace endpoint's metadata names that endpoint as its
+  resource, which it does for any name asked, registered or not.
 
 !!! note "Revocation belongs to the identity provider"
 

@@ -168,18 +168,23 @@ The full rules are in the
 [configuration reference](../reference/configuration.md#scoping-identity-provider-tokens-to-marketplaces).
 What usually goes wrong is the provider, not the table:
 
-- **The claim must be in the token the client presents.** A git client or an MCP
-  client sends an access token, and some providers put groups only in the ID
-  token the portal reads. In Microsoft Entra ID set `groupMembershipClaims` and
-  check the access token for `groups` (or assign app roles, which arrive in
-  `roles`); in Keycloak add a group membership mapper with *Add to access token*
-  on; in Okta add a groups claim to the authorization server's access token.
+- **The claim must be in the token the client presents.** The facade and MCP
+  accept an access token or an ID token, and clients differ in which one they
+  send; some providers put groups in one and not the other. Decode the token
+  your client actually sends. In Microsoft Entra ID set `groupMembershipClaims`
+  and check the token for `groups`; in Keycloak add a group membership mapper
+  with *Add to access token* and *Add to ID token* on; in Okta add a groups
+  claim to the authorization server's tokens.
+- **App roles live in another claim.** Entra app roles arrive in `roles`, not
+  `groups`. To scope by them, set `skills-gateway.roles.claim: roles`; role
+  mapping reads the same claim, so its `mappings` must then name app-role values
+  too.
 - **Overage reads nothing.** A user in more groups than a token carries gets the
   truncation marker instead of the claim, and once a table exists such a token
   reads no marketplace. App roles, or a claim filtered to the groups assigned to
   the application, avoid it.
-- **Decode one token first.** Check that the claim and its values are what the
-  table names, exactly, before relying on it.
+- **Check the values before relying on them.** The claim and its values must be
+  exactly what the table names.
 
 ## Microsoft Entra ID
 
