@@ -1,0 +1,104 @@
+# Design: catalog-holder-revocation-check
+
+## Context
+
+- `HeldContentController.status` (`POST /status/v1/snapshots`) asks
+  `MarketplaceReach.permits(authentication, marketplace)` per pair before a
+  single `SnapshotRepository.heldContent` query; pairs not in reach are never
+  queried and answer `unknown` (GW_FACADE_0032).
+- `MarketplaceReach` (#1086) treats the catalog's name as one more marketplace
+  name: a catalog-scoped access token or an identity-provider token mapped to the
+  catalog reaches the catalog and nothing else.
+- `CatalogService.rebuild` vendors the `refs/heads/main` tip of every
+  marketplace that is serving, and writes one `<marketplace> <sha>` line per
+  constituent into the parentless catalog commit. `CatalogService.served()`
+  parses those lines back from the revision the facade serves now. The catalog
+  is enabled by default.
+- A catalog clone therefore holds, and names, exactly the constituent pairs of
+  the revision it cloned. A clone made earlier names pairs that may since have
+  been superseded.
+
+## Goals / Non-Goals
+
+**Goals:**
+- A catalog holder gets the same answer for a constituent marketplace's commits
+  as a holder scoped to that marketplace, for both credential kinds.
+- No answer about a marketplace the served catalog does not vendor.
+
+**Non-Goals:**
+- Direct fetch or MCP access to constituents with a catalog credential.
+- Catalog revision history.
+
+## Decisions
+
+### D1. Reach for the check = direct reach, or catalog reach plus current constituent
+
+A pair `(m, sha)` is askable when `reach.permits(auth, m)`, or when the catalog
+is enabled, `reach.permits(auth, catalogName)`, and `m` is a constituent of
+`CatalogService.served()`. Granularity is the marketplace, as for a scoped
+token: any commit of a constituent is answered, so a clone from last week whose
+constituent commit has since been superseded still answers `approved`, and one
+since revoked answers `revoked` while its marketplace still serves something.
+
+### D2. The extension lives in the revocation check, not in `MarketplaceReach`
+
+`MarketplaceReach` is asked by the facade and MCP too, where a catalog
+credential must not reach constituents. Widening the shared rule would give a
+catalog token direct clone access. The check composes the rule with the
+constituent set instead, and `MarketplaceReach` stays the single rule for "may
+read".
+
+### D3. Order and cost
+
+The constituent set is read once per request, and only when some pair is not in
+direct reach and the credential reaches the catalog. It comes from the served
+catalog commit, not from any snapshot lookup, and is computed the same way
+whatever the pairs name, so an outside pair still costs the same as a
+nonexistent marketplace before the single snapshot query (GW_FACADE_0032). A
+missing or unreadable catalog revision means no extension (fail closed), never
+an error to the client.
+
+### D4. No new answer state
+
+Constituent pairs go through the same `answer()` mapping. No field says "answered
+via the catalog", which would tell a caller which marketplaces are constituents
+beyond what the clone states.
+
+## Alternatives
+
+- **Every marketplace while the catalog is enabled.** Would answer `revoked` for
+  a marketplace that has since dropped out of the catalog, but also answers
+  about marketplaces the holder can no longer fetch and never could while the
+  catalog was disabled. Rejected as wider than GW_FACADE_0032 allows.
+- **Exact pairs ever vendored.** Most precise, but needs catalog revision
+  provenance (a migration and a repository), parked in `virtual-catalogs`.
+- **Widen `MarketplaceReach`.** Rejected by D2.
+
+## Risks / Trade-offs
+
+- **Fully withdrawn marketplace answers `unknown`, not `revoked`.** Fails safe;
+  documented on the git facade page.
+- **Stale catalog.** If a rebuild failed, `served()` still reports what the
+  facade serves, which is what the holder could fetch, so the answer matches the
+  fetchable content.
+- **Requirement id collision** with a parallel PR minting GW_FACADE_0043; the
+  second to merge renumbers.
+
+## Testing
+
+In `HeldContentStatusTests` (base context, catalog enabled; no new context):
+
+- SVC_GW_FACADE_0049: a catalog-scoped access token and an identity-provider
+  token mapped only to the catalog each ask about a constituent's current
+  commit (`approved`), its superseded commit (`approved`) and a revoked commit
+  of a still-serving constituent (`revoked`, no reason), and get the same
+  answers as a token scoped to that marketplace.
+- SVC_GW_FACADE_0050: with the same credentials, a registered marketplace that
+  serves nothing, a fully revoked one, a nonexistent one and the catalog's own
+  name and commit all answer identically to a nonexistent marketplace; with the
+  catalog disabled (`MarketplaceReach`/`CatalogService` unit level, no new
+  Spring context) no constituent is answered.
+
+Mutation patches: treat catalog reach as direct reach for every marketplace;
+skip the constituent check; consult constituents for a credential that does not
+reach the catalog; ignore `enabled()`.
