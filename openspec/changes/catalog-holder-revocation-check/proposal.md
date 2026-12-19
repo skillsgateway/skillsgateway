@@ -63,8 +63,8 @@ Minted per ADR 0018, written into `docs/reqstool/` by task 1:
 | Id | Title |
 | --- | --- |
 | GW_FACADE_0043 | The revocation check answers a catalog holder for the catalog's constituents |
-| SVC_GW_FACADE_0049 | A catalog holder gets the same answers for a constituent's commits as a holder scoped to that marketplace |
-| SVC_GW_FACADE_0050 | A catalog holder learns nothing about marketplaces outside the served catalog revision |
+| SVC_GW_FACADE_0050 | A catalog holder gets the same answers for a constituent's commits as a holder scoped to that marketplace |
+| SVC_GW_FACADE_0051 | A catalog holder learns nothing about marketplaces outside the served catalog revision |
 
 ## Capabilities
 

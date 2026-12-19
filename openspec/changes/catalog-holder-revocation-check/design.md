@@ -40,6 +40,19 @@ token: any commit of a constituent is answered, so a clone from last week whose
 constituent commit has since been superseded still answers `approved`, and one
 since revoked answers `revoked` while its marketplace still serves something.
 
+**Why marketplace granularity is within GW_FACADE_0032.** The requirement scopes
+by marketplace ("a marketplace outside a scoped token's list"), and a token
+scoped to one marketplace is already answered for every commit of it, including
+ones approved before the token existed or superseded since. The catalog matches
+that closely: it is rebuilt on every approval and revocation (GW_FACADE_0004),
+so every commit of a constituent that was ever approved was vendored into a
+catalog revision, unless the catalog was disabled or a rebuild failed at that
+moment. Never-ingested, never-approved and no-longer-recorded commits still
+collapse into `unknown`, so no ingestion or retention history is exposed. The
+residual gap (commits approved only while the catalog was off or a rebuild
+failed) needs catalog revision provenance to close, which is the parked
+`virtual-catalogs` work; see Alternatives.
+
 ### D2. The extension lives in the revocation check, not in `MarketplaceReach`
 
 `MarketplaceReach` is asked by the facade and MCP too, where a catalog
@@ -86,14 +99,17 @@ beyond what the clone states.
 
 ## Testing
 
-In `HeldContentStatusTests` (base context, catalog enabled; no new context):
+Access-token cases in `HeldContentStatusTests` (base context, catalog enabled);
+identity-provider cases in `IdpBearerMarketplaceScopeTests`, whose context
+already enables identity-provider tokens and maps a claim value to the catalog
+(the base context has them disabled). No new context:
 
-- SVC_GW_FACADE_0049: a catalog-scoped access token and an identity-provider
+- SVC_GW_FACADE_0050: a catalog-scoped access token and an identity-provider
   token mapped only to the catalog each ask about a constituent's current
   commit (`approved`), its superseded commit (`approved`) and a revoked commit
   of a still-serving constituent (`revoked`, no reason), and get the same
   answers as a token scoped to that marketplace.
-- SVC_GW_FACADE_0050: with the same credentials, a registered marketplace that
+- SVC_GW_FACADE_0051: with the same credentials, a registered marketplace that
   serves nothing, a fully revoked one, a nonexistent one and the catalog's own
   name and commit all answer identically to a nonexistent marketplace; with the
   catalog disabled (`MarketplaceReach`/`CatalogService` unit level, no new
