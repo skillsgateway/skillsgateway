@@ -3,7 +3,7 @@
 # Fails closed: a patch that does not apply, or a build that cannot compile, is reported, never counted as a kill.
 cd /home/user/skillsgateway
 export JAVA_HOME=~/jdk/jdk25 PATH=~/jdk/jdk25/bin:$PATH
-M=openspec/changes/idp-bearer-marketplace-scopes/mutation
+M=openspec/changes/archive/2026-12-19-idp-bearer-marketplace-scopes/mutation
 TESTS='MarketplaceReachTests,IdpBearerMarketplaceScopeTests,IdpBearerUnscopedReachTests'
 for p in $M/*.patch; do
   n=$(basename $p .patch)
