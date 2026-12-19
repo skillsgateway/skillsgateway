@@ -77,7 +77,11 @@ class ContextBudgetTests {
     // 28 since marketplace-auto-approval. AutoApprovalTests needs automatic approval on and the
     // re-vetting sweep enabled, which the shared context turns off so no sweep reaches other suites'
     // fixtures; its long sweep interval keeps the background tick from running during the suite.
-    private static final int BUDGET = 28;
+    // 29 since idp-bearer-marketplace-scopes (#1069). Whether identity-provider tokens are scoped by a
+    // claim table is a deployment decision with no per-request form, and the one identity-provider
+    // context is the "no table" state every other identity-provider suite relies on; a table there
+    // would leave their tokens reading nothing. IdpBearerMarketplaceScopeTests is the "table" state.
+    private static final int BUDGET = 29;
 
     /** Where the measured breakdown is written, so a run's numbers survive for a PR body. */
     private static final Path REPORT = Path.of("target", "context-budget.txt");

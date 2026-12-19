@@ -1,7 +1,7 @@
 package dev.skillsgateway.server.facade;
 
+import dev.skillsgateway.server.auth.MarketplaceReach;
 import dev.skillsgateway.server.observability.GatewayMetrics;
-import dev.skillsgateway.server.persistence.AccessToken;
 import dev.skillsgateway.server.persistence.MarketplaceName;
 import dev.skillsgateway.server.persistence.SnapshotRepository;
 import io.github.reqstool.annotations.Requirements;
@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import org.eclipse.jgit.lib.ObjectId;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -59,8 +60,11 @@ public class HeldContentController {
     private final SnapshotRepository snapshots;
     private final FetchAuditHook auditHook;
     private final GatewayMetrics metrics;
+    private final MarketplaceReach reach;
 
-    public HeldContentController(SnapshotRepository snapshots, FetchAuditHook auditHook, GatewayMetrics metrics) {
+    public HeldContentController(
+            SnapshotRepository snapshots, FetchAuditHook auditHook, GatewayMetrics metrics, MarketplaceReach reach) {
+        this.reach = reach;
         this.snapshots = snapshots;
         this.auditHook = auditHook;
         this.metrics = metrics;
@@ -89,17 +93,17 @@ public class HeldContentController {
     @ApiResponse(responseCode = "200", description = "One state per requested pair, in the order asked")
     @ApiResponse(responseCode = "400", description = "Malformed request, or more pairs than one request may carry")
     @ApiResponse(responseCode = "401", description = "Unauthenticated")
-    @Requirements({"GW_FACADE_0031", "GW_FACADE_0032"})
+    @Requirements({"GW_FACADE_0031", "GW_FACADE_0032", "GW_AUTH_0094"})
     public HeldContentReport status(@RequestBody HeldContentRequest request) {
         List<Holding> holdings = validated(request);
-        AccessToken token = auditHook.currentToken();
+        Authentication authentication = auditHook.currentAuthentication();
 
         // Scope first, before anything is looked up: the order resolvePublished establishes
         // (GW_AUTH_0006), so an out-of-scope pair never reaches a query whose timing could set it
         // apart from a marketplace that does not exist.
         List<SnapshotRepository.MarketplaceSha> askable = new ArrayList<>();
         for (Holding holding : holdings) {
-            if (token == null || token.permitsMarketplace(holding.marketplace())) {
+            if (reach.permits(authentication, holding.marketplace())) {
                 askable.add(new SnapshotRepository.MarketplaceSha(holding.marketplace(), holding.sha()));
             }
         }

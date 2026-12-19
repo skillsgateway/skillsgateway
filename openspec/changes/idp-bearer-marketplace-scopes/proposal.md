@@ -24,7 +24,8 @@ access tokens*).
   a list of `{claim-value, marketplace}` entries. The claim is the one role
   mapping already reads (`skills-gateway.roles.claim`, default `groups`, dotted
   path allowed), and values are matched exactly as role mapping matches them
-  (GW_AUTH_0061 — untrimmed, a list or a lone string, never split). A
+  (GW_AUTH_0061 — *Claim values are matched as the identity provider delivers
+  them*: untrimmed, a list or a lone string, never split). A
   marketplace entry may be the virtual catalog's name, as a token scope may.
 - **Scoped once configured.** With at least one entry, an identity-provider
   token reads exactly the marketplaces mapped from values its claim carries. A

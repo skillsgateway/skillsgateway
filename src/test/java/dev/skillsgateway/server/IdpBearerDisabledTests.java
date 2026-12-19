@@ -86,7 +86,7 @@ class IdpBearerDisabledTests extends AbstractGatewayTest {
                 null,
                 null,
                 new SkillsGatewayProperties.Oidc(null),
-                new SkillsGatewayProperties.Facade(new SkillsGatewayProperties.IdpBearer(true, null)),
+                new SkillsGatewayProperties.Facade(new SkillsGatewayProperties.IdpBearer(true, null, null)),
                 null,
                 null,
                 null,

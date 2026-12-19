@@ -5322,6 +5322,46 @@ cases:
       THEN the challenge is a bearer challenge naming the metadata's location, the metadata names the gateway's MCP endpoint as the resource, and it names the configured issuer as authorization server only when identity-provider bearer tokens are enabled
     revision: "0.6.0"
 
+  - id: SVC_GW_AUTH_0117
+    requirement_ids: ["GW_AUTH_0094"]
+    title: A mapped identity-provider token reads only its marketplaces on the facade and the revocation check
+    verification: automated-test
+    description: |
+      GIVEN marketplaces A and B served, the virtual catalog enabled, and a table mapping one group to A and another to the catalog
+      WHEN identity-provider tokens carrying the first group, the second group, no claim, the first group with a trailing space, and both groups as one delimited string clone A, B and the catalog and ask the revocation check about a served snapshot of each marketplace
+      THEN the first token clones A only and the second the catalog only, every other clone answers exactly, status and body, as a clone of a marketplace that does not exist, and the revocation check answers a pair only for a marketplace the token may read and every other pair exactly as an unknown one
+    revision: "0.6.0"
+
+  - id: SVC_GW_AUTH_0118
+    requirement_ids: ["GW_AUTH_0094"]
+    title: A mapped identity-provider token sees only its marketplaces over MCP, and the metadata names none
+    verification: automated-test
+    description: |
+      GIVEN marketplaces A and B served and opted in to MCP, and a table mapping one group to A
+      WHEN an identity-provider token carrying that group lists on the global endpoint, lists on B's endpoint and gets a skill of B on both endpoints, a token carrying no mapped group lists on the global endpoint, and the protected resource metadata is read
+      THEN the first token's global listing holds only A's skills and every request about B answers exactly as the same request about a marketplace that does not exist, the second token's listing is empty, and the metadata names neither A nor B
+    revision: "0.6.0"
+
+  - id: SVC_GW_AUTH_0119
+    requirement_ids: ["GW_AUTH_0094"]
+    title: With no mapping, an identity-provider token still reads every marketplace
+    verification: automated-test
+    description: |
+      GIVEN identity-provider bearer tokens enabled, no marketplace table, and marketplaces A and B served
+      WHEN an identity-provider token carrying no group clones A and B and asks the revocation check about both
+      THEN both clones succeed and both pairs are answered
+    revision: "0.6.0"
+
+  - id: SVC_GW_AUTH_0120
+    requirement_ids: ["GW_AUTH_0094"]
+    title: The shared rule decides every credential kind, matches claim values exactly, and refuses a malformed table at startup
+    verification: automated-test
+    description: |
+      GIVEN the shared reach rule with an empty table and with a table read from a dotted claim path
+      WHEN it is asked about scoped, unscoped and machine access tokens, identity-provider tokens whose claim matches, does not match, is absent, is a lone string, is padded, is a delimited string or is of another type, a browser session, an anonymous authentication and none at all, and when it is built from entries with a blank or padded claim value or a blank or invalid marketplace name
+      THEN access tokens are decided by their scopes as before, an identity-provider token reads every marketplace under the empty table and exactly its mapped marketplaces under the other, every other authentication reads nothing, and each malformed entry refuses construction naming its index
+    revision: "0.6.0"
+
   - id: SVC_GW_AUDIT_0011
     requirement_ids: ["GW_AUDIT_0011"]
     title: Every MCP read is on the ledger, attributed, with loads distinguished

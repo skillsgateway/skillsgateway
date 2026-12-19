@@ -13,7 +13,7 @@ See proposal.md for why. The state this change starts from:
 - **Claims are already read once, for roles.** `ClaimRoleMapper` reads
   `skills-gateway.roles.claim` (default `groups`, dotted path), takes a list or a
   lone string, never trims or splits (GW_AUTH_0061 — *Claim values are matched as
-  delivered*), and validates its table at construction. It reads only from an
+  the identity provider delivers them*), and validates its table at construction. It reads only from an
   `OidcUser`; a bearer token's claims are in the validated `Jwt` that
   `IdpBearerAuthentication.token()` already keeps.
 - **ADR 0019 said the facade's authorization does not change** for an
@@ -190,7 +190,7 @@ catalog name refused in validation.
   group mapper on the access token) and the INFO log at startup states the claim
   read.
 - **Group overage** (a user in more groups than a token carries) reads nothing.
-  → Fails closed, as role mapping does (GW_AUTH_0016); documented, with app
+  → Fails closed, as role mapping does (GW_AUTH_0016 — *Truncated group claim made visible*); documented, with app
   roles as the provider-side fix.
 - **The person's PAT may reach more than their SSO token.** ADR 0019 rejected
   that when the facade had no reason to scope; it now has one, and the

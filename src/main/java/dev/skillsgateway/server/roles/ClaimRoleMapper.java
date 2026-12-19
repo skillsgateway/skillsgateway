@@ -6,7 +6,6 @@ import dev.skillsgateway.server.config.SkillsGatewayProperties.Roles;
 import dev.skillsgateway.server.roles.RoleService.EffectiveRole;
 import io.github.reqstool.annotations.Requirements;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -142,36 +141,15 @@ public class ClaimRoleMapper {
         return Boolean.TRUE.equals(all.get("has" + claimPath.getLast()));
     }
 
-    /**
-     * Claim values as delivered, never trimmed (GW_AUTH_0061), from a list or a lone string; a
-     * delimited string is never split, and any other type carries no value.
-     */
-    @Requirements({"GW_AUTH_0061"})
+    /** Claim values as delivered (GW_AUTH_0061), read by the one reader marketplace reach shares. */
     private Set<String> claimValues(Authentication authentication) {
-        Object value = claimsOf(authentication).map(this::resolve).orElse(null);
-        Set<String> values = new LinkedHashSet<>();
-        if (value instanceof Collection<?> collection) {
-            for (Object element : collection) {
-                if (element instanceof String text) {
-                    values.add(text);
-                }
-            }
-        } else if (value instanceof String text) {
-            values.add(text);
-        }
-        return values;
+        return claimsOf(authentication)
+                .map(claims -> ClaimValues.of(claims, claim))
+                .orElse(Set.of());
     }
 
-    /** Walks the dotted claim path, so a provider that nests membership needs no adapter. */
     private Object resolve(Map<String, Object> claims) {
-        Object current = claims;
-        for (String segment : claimPath) {
-            if (!(current instanceof Map<?, ?> map)) {
-                return null;
-            }
-            current = map.get(segment);
-        }
-        return current;
+        return ClaimValues.resolve(claims, claimPath);
     }
 
     /** Claims exist only for a browser session established through the identity provider. */

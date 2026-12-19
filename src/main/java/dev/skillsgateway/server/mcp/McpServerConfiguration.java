@@ -1,5 +1,6 @@
 package dev.skillsgateway.server.mcp;
 
+import dev.skillsgateway.server.auth.MarketplaceReach;
 import dev.skillsgateway.server.facade.FetchAuditHook;
 import dev.skillsgateway.server.observability.GatewayMetrics;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
@@ -36,11 +37,12 @@ public class McpServerConfiguration {
             McpSkillIndexes indexes,
             FetchAuditHook ledger,
             GatewayMetrics metrics,
+            MarketplaceReach reach,
             ObjectProvider<BuildProperties> build) {
         // A mapper of its own: the wire format is the protocol's, not whatever the REST API configures.
         McpJsonMapper json = new JacksonMcpJsonMapper(JsonMapper.builder().build());
         McpSkillReader reader = new McpSkillReader(
-                new McpAccess(marketplaces, settings, indexes), indexes, ledger, metrics, new McpReadBudget());
+                new McpAccess(marketplaces, settings, indexes, reach), indexes, ledger, metrics, new McpReadBudget());
         BuildProperties properties = build.getIfAvailable();
         McpServer server = McpServer.builder()
                 .serverInfo(McpSchema.Implementation.builder(

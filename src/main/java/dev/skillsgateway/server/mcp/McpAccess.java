@@ -1,7 +1,6 @@
 package dev.skillsgateway.server.mcp;
 
-import dev.skillsgateway.server.auth.IdpBearerAuthentication;
-import dev.skillsgateway.server.persistence.AccessToken;
+import dev.skillsgateway.server.auth.MarketplaceReach;
 import dev.skillsgateway.server.persistence.Marketplace;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import io.github.reqstool.annotations.Requirements;
@@ -26,8 +25,14 @@ class McpAccess {
     private final MarketplaceRepository marketplaces;
     private final McpSettingsService settings;
     private final McpSkillIndexes indexes;
+    private final MarketplaceReach reach;
 
-    McpAccess(MarketplaceRepository marketplaces, McpSettingsService settings, McpSkillIndexes indexes) {
+    McpAccess(
+            MarketplaceRepository marketplaces,
+            McpSettingsService settings,
+            McpSkillIndexes indexes,
+            MarketplaceReach reach) {
+        this.reach = reach;
         this.marketplaces = marketplaces;
         this.settings = settings;
         this.indexes = indexes;
@@ -85,18 +90,12 @@ class McpAccess {
     }
 
     /**
-     * Whether the credential may read the marketplace: a gateway token by its scopes, as the facade
-     * decides (GW_AUTH_0006); an identity-provider token always, as it carries no scopes. Any other
-     * authentication reads nothing.
+     * Whether the credential may read the marketplace, by the rule the facade and the revocation check
+     * ask (GW_AUTH_0006, GW_AUTH_0094): an access token by its scopes, an identity-provider token by the
+     * claim table, anything else not at all.
      */
-    @Requirements({"GW_AUTH_0092"})
-    static boolean permits(Authentication authentication, String marketplace) {
-        if (authentication == null) {
-            return false;
-        }
-        if (authentication.getDetails() instanceof AccessToken token) {
-            return token.permitsMarketplace(marketplace);
-        }
-        return authentication instanceof IdpBearerAuthentication;
+    @Requirements({"GW_AUTH_0092", "GW_AUTH_0094"})
+    private boolean permits(Authentication authentication, String marketplace) {
+        return reach.permits(authentication, marketplace);
     }
 }
