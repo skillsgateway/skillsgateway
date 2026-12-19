@@ -74,7 +74,11 @@ class ConfigSurfaceBudgetTests {
     // capability map cannot simply absorb this".
     // 115 since skills-over-mcp (#1061, ADR 0026): `mcp.enabled`, and the estate's two global defaults
     // `estate.mcp.endpoint` and `estate.mcp.global`. Per-marketplace estate keys sit in the list element.
-    private static final int BUDGET = 115;
+    // 116 since idp-bearer-marketplace-scopes (#1069, ADR 0027): `facade.idp-bearer.marketplaces`, the one
+    // table that names marketplaces for a credential with no database row. Its claim is `roles.claim`
+    // and its presence is its switch, so it costs one leaf, not three. The argument is in that change's
+    // proposal, under "Stop rule".
+    private static final int BUDGET = 116;
 
     /** Where the measured breakdown is written, so a run's numbers survive for a PR body. */
     private static final Path REPORT = Path.of("target", "config-surface.txt");

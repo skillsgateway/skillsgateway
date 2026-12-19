@@ -105,9 +105,20 @@ person fetching with an SSO token and with a portal-minted PAT therefore writes
 the same `principal` on the ledger, and the
 [adoption report](api/adoption.md) cannot tell them apart.
 
-**Authorization is unchanged.** A bearer token carries no marketplace scope list,
-so it permits every marketplace the gateway serves — exactly what an unscoped PAT
-permits. Roles are not consulted here for any credential kind.
+**Authorization is by a claim table, or none.** A bearer token carries no
+marketplace scope list. While
+[`skills-gateway.facade.idp-bearer.marketplaces`](configuration.md#identity-provider-bearer-tokens-on-the-facade)
+is empty, the default, it permits every marketplace the gateway serves, exactly
+what an unscoped PAT permits. Once the table has an entry, a token reads only the
+marketplaces mapped from the values of its group claim
+(`skills-gateway.roles.claim`), matched exactly as
+[role mapping](../guides/identity-providers.md#groups-instead-of-grants) matches
+them, and every other marketplace answers `404` exactly as one that does not
+exist. A token whose claim matches no entry, or carries no claim, reads nothing.
+The [revocation check](#checking-content-you-already-hold) and the
+[MCP endpoints](mcp-skills.md) apply the same rule. Roles themselves are not
+consulted here for any credential kind
+([ADR 0027](https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0027-identity-provider-tokens-are-scoped-by-a-claim-table.md)).
 
 **The challenge is still `Basic`.** An unauthenticated request, and a request
 whose bearer token is refused for any reason, both get the ordinary 401 with

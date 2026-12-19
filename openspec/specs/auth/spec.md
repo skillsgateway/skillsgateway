@@ -6,7 +6,9 @@ Authentication for both client types: OIDC (OAuth2) browser sessions for the
 web/admin surface — including which claim names the principal, which scopes the
 login requests, and the expected identity-token issuer — and personal access
 tokens for git clients, including the token lifecycle.
+
 ## Requirements
+
 ### Requirement: GW_AUTH_0002
 The system SHALL implement GW_AUTH_0002.
 
@@ -87,7 +89,6 @@ The system SHALL implement GW_AUTH_0030.
 #### Scenario: SVC_GW_AUTH_0030
 - **WHEN** SVC_GW_AUTH_0030 is run
 - **THEN** it passes
-
 
 ### Requirement: GW_AUTH_0040
 The system SHALL implement GW_AUTH_0040.
@@ -176,4 +177,23 @@ The system SHALL implement GW_AUTH_0059.
 
 #### Scenario: SVC_GW_AUTH_0062
 - **WHEN** SVC_GW_AUTH_0062 is run
+- **THEN** it passes
+
+### Requirement: GW_AUTH_0094
+The system SHALL implement GW_AUTH_0094.
+
+#### Scenario: SVC_GW_AUTH_0117
+- **WHEN** SVC_GW_AUTH_0117 is run
+- **THEN** it passes
+
+#### Scenario: SVC_GW_AUTH_0118
+- **WHEN** SVC_GW_AUTH_0118 is run
+- **THEN** it passes
+
+#### Scenario: SVC_GW_AUTH_0119
+- **WHEN** SVC_GW_AUTH_0119 is run
+- **THEN** it passes
+
+#### Scenario: SVC_GW_AUTH_0120
+- **WHEN** SVC_GW_AUTH_0120 is run
 - **THEN** it passes

@@ -123,6 +123,11 @@ public class FetchAuditHook {
         return authentication == null ? null : authentication.getName();
     }
 
+    /** What authenticated this request, or {@code null} when nothing did or it was anonymous. */
+    public Authentication currentAuthentication() {
+        return current();
+    }
+
     /** The access token that authenticated this request, or {@code null} when none did. */
     public AccessToken currentToken() {
         return tokenOf(current());

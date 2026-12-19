@@ -135,7 +135,8 @@ methods registered as a feature of our own until the SDK ships one.
   token an administrator minted, so the reach is easier to use. A deployment
   that needs per-user marketplace scoping keeps them off and hands out scoped
   access tokens; mapping identity-provider claims to marketplaces is tracked in
-  [#1069](https://github.com/skillsgateway/skillsgateway/issues/1069).
+  [#1069](https://github.com/skillsgateway/skillsgateway/issues/1069), and decided by
+  [ADR 0027](0027-identity-provider-tokens-are-scoped-by-a-claim-table.md).
 - **Architecture invariant 3 now reads "every fetch and every read".**
   [architecture.md](../manual/architecture.md) and the
   [capability map](../manual/capability-map.md) are updated with this ADR.

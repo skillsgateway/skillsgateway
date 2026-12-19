@@ -1,5 +1,6 @@
 package dev.skillsgateway.server.facade;
 
+import dev.skillsgateway.server.auth.MarketplaceReach;
 import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.persistence.MarketplaceName;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
@@ -67,16 +68,19 @@ public class GitFacadeConfiguration {
     private final FetchAuditHook auditHook;
     private final MarketplaceRepository marketplaceRepository;
     private final SkillsGatewayProperties properties;
+    private final MarketplaceReach reach;
 
     public GitFacadeConfiguration(
             GitStorage storage,
             FetchAuditHook auditHook,
             MarketplaceRepository marketplaceRepository,
-            SkillsGatewayProperties properties) {
+            SkillsGatewayProperties properties,
+            MarketplaceReach reach) {
         this.storage = storage;
         this.auditHook = auditHook;
         this.marketplaceRepository = marketplaceRepository;
         this.properties = properties;
+        this.reach = reach;
     }
 
     /** Read-only by construction: receive-pack is disabled, so pushes are impossible. */
@@ -94,18 +98,24 @@ public class GitFacadeConfiguration {
     }
 
     /** The facade only ever opens published repositories; quarantine is unreachable from here. */
-    @Requirements({"GW_FACADE_0002", "GW_AUTH_0006", "GW_INGEST_0034", "GW_INGEST_0063", "GW_FACADE_0036"})
+    @Requirements({
+        "GW_FACADE_0002",
+        "GW_AUTH_0006",
+        "GW_AUTH_0094",
+        "GW_INGEST_0034",
+        "GW_INGEST_0063",
+        "GW_FACADE_0036"
+    })
     Repository resolvePublished(HttpServletRequest request, String name)
             throws RepositoryNotFoundException, ServiceMayNotContinueException {
         String marketplace = name.endsWith(".git") ? name.substring(0, name.length() - 4) : name;
         if (!MarketplaceName.isValid(marketplace)) {
             throw new RepositoryNotFoundException(name);
         }
-        // Scope enforcement (GW_AUTH_0006), before the storage lookup: an out-of-scope request gets
-        // the same not-found a nonexistent marketplace gets, so a scoped token cannot probe what
-        // else the gateway governs. An unscoped token permits everything.
-        var token = auditHook.currentToken();
-        if (token != null && !token.permitsMarketplace(marketplace)) {
+        // Reach (GW_AUTH_0006, GW_AUTH_0094), before the storage lookup: an out-of-reach request gets
+        // the same not-found a nonexistent marketplace gets, so a scoped credential cannot probe what
+        // else the gateway governs. The rule is the one MCP and the revocation check ask.
+        if (!reach.permits(auditHook.currentAuthentication(), marketplace)) {
             throw new RepositoryNotFoundException(name);
         }
         // Only a registered, live marketplace is served (GW_INGEST_0034), whatever its storage still

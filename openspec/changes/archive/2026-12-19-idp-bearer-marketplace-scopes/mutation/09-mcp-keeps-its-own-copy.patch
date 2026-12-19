@@ -1,0 +1,12 @@
+diff --git a/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java b/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
+index c5e1e33..45fbbfc 100644
+--- a/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
++++ b/src/main/java/dev/skillsgateway/server/mcp/McpAccess.java
+@@ -96,6 +96,6 @@ class McpAccess {
+      */
+     @Requirements({"GW_AUTH_0092", "GW_AUTH_0094"})
+     private boolean permits(Authentication authentication, String marketplace) {
+-        return reach.permits(authentication, marketplace);
++        return authentication instanceof dev.skillsgateway.server.auth.IdpBearerAuthentication || reach.permits(authentication, marketplace);
+     }
+ }
