@@ -771,6 +771,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#scoping-sso-tokens-to-marketplaces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scoping SSO tokens to marketplaces
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#microsoft-entra-id" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2784,6 +2795,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#scoping-sso-tokens-to-marketplaces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scoping SSO tokens to marketplaces
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#microsoft-entra-id" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3063,12 +3085,48 @@ simply has no memberships. The fix is on the provider's side — emit applicatio
 roles instead of raw groups, or restrict the claim to the groups assigned to
 this application — not on the gateway's.</p>
 <h3 id="what-claims-never-do">What claims never do<a class="headerlink" href="#what-claims-never-do" title="Permanent link">&para;</a></h3>
-<p>Claims are read only from a browser session established through the identity
+<p>Roles are derived only from a browser session established through the identity
 provider. A <a href="../../reference/api/tokens/">personal access token</a> on the git
 facade, the <code>dev-insecure-auth</code> principal, and the anonymous inbound webhook
-carry no claims and derive no role, whatever authorities they hold. The
-facade's authorization remains token scopes; that is a different credential for
-a different surface.</p>
+carry no claims and derive no role, whatever authorities they hold. An
+identity-provider bearer token on the facade or MCP derives no role either; its
+claim is read for one thing only, the marketplace table below.</p>
+<h2 id="scoping-sso-tokens-to-marketplaces">Scoping SSO tokens to marketplaces<a class="headerlink" href="#scoping-sso-tokens-to-marketplaces" title="Permanent link">&para;</a></h2>
+<p>Where <a href="../../reference/git-facade/#identity-provider-bearer-tokens">identity-provider bearer tokens</a>
+are enabled, a token reads every marketplace until you write a table mapping the
+same claim to marketplaces:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">skills-gateway</span><span class="p">:</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">roles</span><span class="p">:</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">claim</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">groups</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">facade</span><span class="p">:</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="nt">idp-bearer</span><span class="p">:</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">      </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">      </span><span class="nt">marketplaces</span><span class="p">:</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">claim-value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3f2c9a7e-platform-engineering</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">          </span><span class="nt">marketplace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform-skills</span>
+</code></pre></div>
+<p>The full rules are in the
+<a href="../../reference/configuration/#scoping-identity-provider-tokens-to-marketplaces">configuration reference</a>.
+What usually goes wrong is the provider, not the table:</p>
+<ul>
+<li><strong>The claim must be in the token the client presents.</strong> The facade and MCP
+  accept an access token or an ID token, and clients differ in which one they
+  send; some providers put groups in one and not the other. Decode the token
+  your client actually sends. In Microsoft Entra ID set <code>groupMembershipClaims</code>
+  and check the token for <code>groups</code>; in Keycloak add a group membership mapper
+  with <em>Add to access token</em> and <em>Add to ID token</em> on; in Okta add a groups
+  claim to the authorization server's tokens.</li>
+<li><strong>App roles live in another claim.</strong> Entra app roles arrive in <code>roles</code>, not
+  <code>groups</code>. To scope by them, set <code>skills-gateway.roles.claim: roles</code>; role
+  mapping reads the same claim, so its <code>mappings</code> must then name app-role values
+  too.</li>
+<li><strong>Overage reads nothing.</strong> A user in more groups than a token carries gets the
+  truncation marker instead of the claim, and once a table exists such a token
+  reads no marketplace. App roles, or a claim filtered to the groups assigned to
+  the application, avoid it.</li>
+<li><strong>Check the values before relying on them.</strong> The claim and its values must be
+  exactly what the table names.</li>
+</ul>
 <h2 id="microsoft-entra-id">Microsoft Entra ID<a class="headerlink" href="#microsoft-entra-id" title="Permanent link">&para;</a></h2>
 <p>A worked example. Substitute your tenant id for <code>&lt;tenant&gt;</code>.</p>
 <h3 id="1-the-app-registration">1. The app registration<a class="headerlink" href="#1-the-app-registration" title="Permanent link">&para;</a></h3>
@@ -3085,14 +3143,14 @@ you are adding to it, not creating one:</p>
    problem below.</li>
 </ol>
 <h3 id="2-endpoints">2. Endpoints<a class="headerlink" href="#2-endpoints" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">SGW_OIDC_CLIENT_ID</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;application (client) id&gt;</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">SGW_OIDC_CLIENT_SECRET</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;from your secret store&gt;</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">SGW_OIDC_AUTHORIZATION_URI</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://login.microsoftonline.com/&lt;tenant&gt;/oauth2/v2.0/authorize</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="nt">SGW_OIDC_TOKEN_URI</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://login.microsoftonline.com/&lt;tenant&gt;/oauth2/v2.0/token</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="nt">SGW_OIDC_JWK_SET_URI</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://login.microsoftonline.com/&lt;tenant&gt;/discovery/v2.0/keys</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="nt">SGW_OIDC_USER_NAME_ATTRIBUTE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">preferred_username</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="nt">SGW_OIDC_SCOPE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openid,profile,email</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="nt">SKILLSGATEWAY_OIDC_ISSUER</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://login.microsoftonline.com/&lt;tenant&gt;/v2.0</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">SGW_OIDC_CLIENT_ID</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;application (client) id&gt;</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nt">SGW_OIDC_CLIENT_SECRET</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;from your secret store&gt;</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="nt">SGW_OIDC_AUTHORIZATION_URI</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://login.microsoftonline.com/&lt;tenant&gt;/oauth2/v2.0/authorize</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="nt">SGW_OIDC_TOKEN_URI</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://login.microsoftonline.com/&lt;tenant&gt;/oauth2/v2.0/token</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="nt">SGW_OIDC_JWK_SET_URI</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://login.microsoftonline.com/&lt;tenant&gt;/discovery/v2.0/keys</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="nt">SGW_OIDC_USER_NAME_ATTRIBUTE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">preferred_username</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="nt">SGW_OIDC_SCOPE</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">openid,profile,email</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="nt">SKILLSGATEWAY_OIDC_ISSUER</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://login.microsoftonline.com/&lt;tenant&gt;/v2.0</span>
 </code></pre></div>
 <p>The issuer is the tenant boundary here: the multi-tenant endpoints sign with
 keys from a shared JWKS, so without it a token from another tenant verifies.</p>
@@ -3113,12 +3171,12 @@ unreadable; pick which cost you would rather pay, and be consistent.</p>
 <li><strong>App roles</strong> (recommended) arrive in the <code>roles</code> claim, carry the values you
   defined, and have no overage problem:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">skills-gateway</span><span class="p">:</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">roles</span><span class="p">:</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nt">claim</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">roles</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nt">mappings</span><span class="p">:</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">claim-value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SkillsGateway.Admin</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">        </span><span class="nt">role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">admin</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">skills-gateway</span><span class="p">:</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">roles</span><span class="p">:</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="nt">claim</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">roles</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="nt">mappings</span><span class="p">:</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">claim-value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SkillsGateway.Admin</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">        </span><span class="nt">role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">admin</span>
 </code></pre></div>
 <ul>
 <li><strong>Groups</strong> arrive in the <code>groups</code> claim as <strong>object ids</strong>, not display names —
@@ -3129,12 +3187,12 @@ unreadable; pick which cost you would rather pay, and be consistent.</p>
   roles avoid it entirely.</li>
 </ul>
 <h3 id="5-verify">5. Verify<a class="headerlink" href="#5-verify" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="gp">$ </span>curl<span class="w"> </span>-s<span class="w"> </span>-b<span class="w"> </span>session.txt<span class="w"> </span>https://&lt;gateway-host&gt;/api/v1/me<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="go">{</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="go">  "username": "alice@example.com",</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="go">  "roles": [{"role": "admin", "marketplace": null, "source": "claim"}],</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="go">  "claimsTruncated": false</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="go">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="gp">$ </span>curl<span class="w"> </span>-s<span class="w"> </span>-b<span class="w"> </span>session.txt<span class="w"> </span>https://&lt;gateway-host&gt;/api/v1/me<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="go">{</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="go">  "username": "alice@example.com",</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="go">  "roles": [{"role": "admin", "marketplace": null, "source": "claim"}],</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="go">  "claimsTruncated": false</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="go">}</span>
 </code></pre></div>
 <p><code>source: claim</code> is the confirmation that the mapping — not a grant row — is
 what made this session an admin.</p>
@@ -3143,7 +3201,7 @@ what made this session an admin.</p>
 OAuth2 error code and links back to the start of the sign-in
 (GW_AUTH_0054 — A failed browser sign-in is logged and names its reason). Every
 failure is also logged at <code>WARN</code> with the registration and the code:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>WARN … SignInFailureHandler : browser sign-in failed: registration=idp error=access_denied description=…
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>WARN … SignInFailureHandler : browser sign-in failed: registration=idp error=access_denied description=…
 </code></pre></div>
 <table>
 <thead>

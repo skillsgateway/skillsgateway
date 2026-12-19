@@ -3198,7 +3198,9 @@ catalog rather than being refused.</p>
   standard git credential-helper flow and, where a deployment enables it, an
   identity-provider bearer token from the same provider the portal trusts
   (GW_AUTH_0040, ADR 0019) — so a client that speaks generic OAuth can authenticate
-  against SSO with no token minted anywhere. Either way the fetch is attributed
+  against SSO with no token minted anywhere. A deployment may scope such tokens
+  to marketplaces by a group-claim table (GW_AUTH_0094, ADR 0027), by the one rule
+  the MCP surface and the revocation check also ask. Either way the fetch is attributed
   to an identity and the ledger records which kind of credential it was. This is
   the surface every consumer can use, and the only one that carries a whole
   marketplace.</li>

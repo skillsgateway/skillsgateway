@@ -2950,9 +2950,20 @@ default) — the same claim a browser session's identity comes from. The same
 person fetching with an SSO token and with a portal-minted PAT therefore writes
 the same <code>principal</code> on the ledger, and the
 <a href="../api/adoption/">adoption report</a> cannot tell them apart.</p>
-<p><strong>Authorization is unchanged.</strong> A bearer token carries no marketplace scope list,
-so it permits every marketplace the gateway serves — exactly what an unscoped PAT
-permits. Roles are not consulted here for any credential kind.</p>
+<p><strong>Authorization is by a claim table, or none.</strong> A bearer token carries no
+marketplace scope list. While
+<a href="../configuration/#identity-provider-bearer-tokens-on-the-facade"><code>skills-gateway.facade.idp-bearer.marketplaces</code></a>
+is empty, the default, it permits every marketplace the gateway serves, exactly
+what an unscoped PAT permits. Once the table has an entry, a token reads only the
+marketplaces mapped from the values of its group claim
+(<code>skills-gateway.roles.claim</code>), matched exactly as
+<a href="../../guides/identity-providers/#groups-instead-of-grants">role mapping</a> matches
+them, and every other marketplace answers <code>404</code> exactly as one that does not
+exist. A token whose claim matches no entry, or carries no claim, reads nothing.
+The <a href="#checking-content-you-already-hold">revocation check</a> and the
+<a href="../mcp-skills/">MCP endpoints</a> apply the same rule. Roles themselves are not
+consulted here for any credential kind
+(<a href="https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0027-identity-provider-tokens-are-scoped-by-a-claim-table.md">ADR 0027</a>).</p>
 <p><strong>The challenge is still <code>Basic</code>.</strong> An unauthenticated request, and a request
 whose bearer token is refused for any reason, both get the ordinary 401 with
 <code>WWW-Authenticate: Basic</code> — so a client holding an expired SSO token falls back
