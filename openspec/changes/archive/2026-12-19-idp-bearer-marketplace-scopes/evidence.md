@@ -95,3 +95,40 @@ listed complete). CI ran both on the same commit `b5557fc9`:
 - [Portal e2e](https://github.com/skillsgateway/skillsgateway/actions/runs/50510503318/job/155853510521): success
 - [Traceability & spec gates](https://github.com/skillsgateway/skillsgateway/actions/runs/50510503318/job/155857084846):
   `436/436 complete · 0 incomplete · PASS`
+
+## After review, on commit `65691924`
+
+Automated review of the implementation found four real issues, fixed in `6569192`:
+`ContextBudgetTests` keyed its report by a rendering that omits
+`@DynamicPropertySource`, so the scoped and unscoped identity-provider contexts
+collapsed and the suite measured 28 for 29 contexts (it now measures 29); the
+identity-provider guide assumed clients send an access token and did not say how to
+scope by app roles; and GW_AUTH_0094 forbade any marketplace name in the metadata,
+although a marketplace endpoint's metadata names that endpoint as its resource.
+SVC_GW_AUTH_0118's wording follows the requirement; its test already excluded the
+resource. No production code changed.
+
+Fresh run on `65691924`:
+
+```
+$ ./mvnw clean verify
+[ERROR] Tests run: 1495, Failures: 1, Errors: 0, Skipped: 9
+[ERROR]   FormerHostedRepositoriesTests.an_administrator_is_told_each_repository_its_location_and_last_commit:138 [listing writes nothing to the repository]
+$ ./mvnw test -Dtest=FormerHostedRepositoriesTests
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+$ ./mvnw test -Dtest='ContextBudgetTests,IdpBearerMarketplaceScopeTests'
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+distinct application contexts: 29
+
+$ openspec validate --all --strict
+Totals: 30 passed, 0 failed (30 items)
+$ mkdocs build --strict
+INFO    -  Documentation built
+```
+
+The one failure is in the former-hosted-repositories listing, which this change does
+not touch: it compares a digest of a repository directory before and after a listing,
+and passed alone and in the first full run on `b5557fc9`. The frontend is unchanged
+since the story, visual and CI e2e runs above.
