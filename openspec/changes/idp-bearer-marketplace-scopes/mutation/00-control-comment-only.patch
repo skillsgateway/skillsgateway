@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/auth/MarketplaceReach.java b/src/main/java/dev/skillsgateway/server/auth/MarketplaceReach.java
+index 532bcd1..2989609 100644
+--- a/src/main/java/dev/skillsgateway/server/auth/MarketplaceReach.java
++++ b/src/main/java/dev/skillsgateway/server/auth/MarketplaceReach.java
+@@ -109,7 +109,7 @@ public class MarketplaceReach {
+             }
+             return false;
+         }
+-        return false;
++        return false; // control: behaviour unchanged, must SURVIVE
+     }
+ 
+     @Requirements({"GW_AUTH_0094"})

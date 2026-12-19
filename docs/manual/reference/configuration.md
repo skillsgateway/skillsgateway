@@ -1699,12 +1699,14 @@ skills-gateway:
     idp-bearer:
       enabled: false
       audience: # unset — defaults to the OAuth2 client id
+      marketplaces: [] # empty — identity-provider tokens read every marketplace
 ```
 
 | Property | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `skills-gateway.facade.idp-bearer.enabled` | boolean | `false` | Whether `/git/**` accepts a bearer token. While `false`, no decoder, provider or filter is registered at all. |
 | `skills-gateway.facade.idp-bearer.audience` | string | _(unset)_ | The value `aud` must contain. Unset means `spring.security.oauth2.client.registration.idp.client-id`. |
+| `skills-gateway.facade.idp-bearer.marketplaces` | list of `{claim-value, marketplace}` | _(empty)_ | Which marketplaces an identity-provider token may read, by the values of the `skills-gateway.roles.claim` claim. Empty means every marketplace. With one entry or more, a token reads exactly the marketplaces its claim's values map to, on the facade, the revocation check and MCP, and nothing if none match. See [below](#scoping-identity-provider-tokens-to-marketplaces). |
 
 There is deliberately **no issuer or key-set property here.** The key set comes
 from the `idp` client registration's `jwk-set-uri` and the issuer from
@@ -1724,6 +1726,45 @@ A token is accepted only if its signature verifies against the published key
 set, its `iss` equals the pinned issuer, its `aud` contains the expected
 audience, and the current time is within `nbf`/`exp` (60 seconds of clock
 leeway). Anything else is refused with the same bare 401 an unknown PAT gets.
+
+### Scoping identity-provider tokens to marketplaces
+
+```yaml
+skills-gateway:
+  roles:
+    claim: groups # the claim role mapping reads; read here too
+  facade:
+    idp-bearer:
+      enabled: true
+      marketplaces:
+        - claim-value: 3f2c9a7e-platform-engineering   # the provider's own value
+          marketplace: platform-skills
+        - claim-value: 3f2c9a7e-platform-engineering
+          marketplace: shared-skills
+        - claim-value: 9b81d0c4-everyone
+          marketplace: catalog                         # the virtual catalog's name is valid
+```
+
+- Values are matched exactly as role mapping matches them: never trimmed or
+  case-folded, a list or a lone string, a delimited string never split, a dotted
+  claim name walked.
+- **Empty keeps today's behavior** (every marketplace), so upgrading changes
+  nothing. Writing one entry is what scopes tokens; there is no separate switch.
+- A token whose claim is missing, truncated by the provider (`hasgroups`,
+  `_claim_names`) or matches no entry reads **nothing**. Make sure the provider
+  puts the claim in the tokens clients present, not only in the ID token the
+  portal reads; see [Identity providers](../guides/identity-providers.md#scoping-sso-tokens-to-marketplaces).
+- A named marketplace need not be registered yet. An entry with a blank or
+  padded `claim-value`, or a `marketplace` that is not a valid marketplace name,
+  **refuses startup**, whether or not `enabled` is set. A well-formed table with
+  `enabled: false` does nothing and is logged at WARN.
+- At startup the gateway logs which state holds, and in the scoped state the
+  marketplace names the table covers; check it on every instance. Scoping holds
+  only where every serving instance runs a version with the table **and** carries
+  it. Removing the table, or rolling back, restores unscoped reach; a deployment
+  that must not fall back sets `enabled: false` in the same change.
+- The protected resource metadata MCP clients discover names no marketplace and
+  no entry.
 
 !!! note "Revocation belongs to the identity provider"
 

@@ -139,12 +139,47 @@ this application — not on the gateway's.
 
 ### What claims never do
 
-Claims are read only from a browser session established through the identity
+Roles are derived only from a browser session established through the identity
 provider. A [personal access token](../reference/api/tokens.md) on the git
 facade, the `dev-insecure-auth` principal, and the anonymous inbound webhook
-carry no claims and derive no role, whatever authorities they hold. The
-facade's authorization remains token scopes; that is a different credential for
-a different surface.
+carry no claims and derive no role, whatever authorities they hold. An
+identity-provider bearer token on the facade or MCP derives no role either; its
+claim is read for one thing only, the marketplace table below.
+
+## Scoping SSO tokens to marketplaces
+
+Where [identity-provider bearer tokens](../reference/git-facade.md#identity-provider-bearer-tokens)
+are enabled, a token reads every marketplace until you write a table mapping the
+same claim to marketplaces:
+
+```yaml
+skills-gateway:
+  roles:
+    claim: groups
+  facade:
+    idp-bearer:
+      enabled: true
+      marketplaces:
+        - claim-value: 3f2c9a7e-platform-engineering
+          marketplace: platform-skills
+```
+
+The full rules are in the
+[configuration reference](../reference/configuration.md#scoping-identity-provider-tokens-to-marketplaces).
+What usually goes wrong is the provider, not the table:
+
+- **The claim must be in the token the client presents.** A git client or an MCP
+  client sends an access token, and some providers put groups only in the ID
+  token the portal reads. In Microsoft Entra ID set `groupMembershipClaims` and
+  check the access token for `groups` (or assign app roles, which arrive in
+  `roles`); in Keycloak add a group membership mapper with *Add to access token*
+  on; in Okta add a groups claim to the authorization server's access token.
+- **Overage reads nothing.** A user in more groups than a token carries gets the
+  truncation marker instead of the claim, and once a table exists such a token
+  reads no marketplace. App roles, or a claim filtered to the groups assigned to
+  the application, avoid it.
+- **Decode one token first.** Check that the claim and its values are what the
+  table names, exactly, before relying on it.
 
 ## Microsoft Entra ID
 

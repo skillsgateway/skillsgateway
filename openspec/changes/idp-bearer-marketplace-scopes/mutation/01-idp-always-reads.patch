@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/auth/MarketplaceReach.java b/src/main/java/dev/skillsgateway/server/auth/MarketplaceReach.java
+index 532bcd1..c4a0c67 100644
+--- a/src/main/java/dev/skillsgateway/server/auth/MarketplaceReach.java
++++ b/src/main/java/dev/skillsgateway/server/auth/MarketplaceReach.java
+@@ -98,7 +98,7 @@ public class MarketplaceReach {
+             return token.permitsMarketplace(marketplace);
+         }
+         if (authentication instanceof IdpBearerAuthentication idp) {
+-            if (table.isEmpty()) {
++            if (true) {
+                 return true;
+             }
+             for (String value : ClaimValues.of(idp.token().getClaims(), claim)) {

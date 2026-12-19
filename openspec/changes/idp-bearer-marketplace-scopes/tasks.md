@@ -20,7 +20,8 @@ makes it pass.
 
 - [ ] 2.1 `IdpBearer` gains `marketplaces` (`List<MarketplaceMapping>` of
       `claimValue`, `marketplace`), defaulting to empty;
-      `ConfigSurfaceBudgetTests` 115 → 116 with its justification comment;
+      `ConfigSurfaceBudgetTests` 115 → 116 and `ContextBudgetTests` 28 → 29, each
+      with its justification comment;
       verify `ConfigSurfaceBudgetTests` passes
 - [ ] 2.2 Extract `ClaimValues` from `ClaimRoleMapper` (design D4); verify the
       existing role-mapping SVCs (GW_AUTH_0015.1, GW_AUTH_0016, GW_AUTH_0061)
@@ -41,8 +42,11 @@ makes it pass.
       `@Requirements` gains GW_AUTH_0094
 - [ ] 3.4 `McpAccess.permits` delegates to it and its own copy is removed —
       `@Requirements` gains GW_AUTH_0094
-- [ ] 3.5 A test pinning that the facade and revocation-check chains
-      authenticate only PATs and identity-provider tokens (design D3)
+- [ ] 3.5 Pin that any authentication other than an access token or an
+      identity-provider token reads nothing (design D3): `MarketplaceReachTests`
+      covers a browser session, an anonymous and a plain authentication, and
+      mutant 06 shows the refusal is asserted; that the chains authenticate
+      nothing else stays pinned by SVC_GW_FACADE_0032 and SVC_GW_AUTH_0115
 - [ ] 3.6 Verify SVC_GW_AUTH_0117–0120 pass, and the existing
       SVC_GW_AUTH_0040, SVC_GW_AUTH_0114–0116 and GW_AUTH_0006 SVCs pass
       unchanged

@@ -55,10 +55,7 @@ public class MarketplaceReach {
 
     @Autowired
     public MarketplaceReach(SkillsGatewayProperties properties) {
-        this(
-                properties.facade().idpBearer(),
-                properties.roles().claim(),
-                properties.catalog().name());
+        this(properties.facade().idpBearer(), properties.roles().claim());
         IdpBearer idpBearer = properties.facade().idpBearer();
         if (!idpBearer.enabled()) {
             if (!table.isEmpty()) {
@@ -83,9 +80,9 @@ public class MarketplaceReach {
     }
 
     /** The rule on its own, for a caller that has no properties tree. */
-    public MarketplaceReach(IdpBearer idpBearer, String claim, String catalogName) {
+    public MarketplaceReach(IdpBearer idpBearer, String claim) {
         this.claim = claim;
-        this.table = validated(idpBearer.marketplaces(), catalogName);
+        this.table = validated(idpBearer.marketplaces());
     }
 
     /** Whether this authentication may read this marketplace, or the virtual catalog by its name. */
@@ -113,7 +110,7 @@ public class MarketplaceReach {
     }
 
     @Requirements({"GW_AUTH_0094"})
-    private static Map<String, Set<String>> validated(List<MarketplaceMapping> declared, String catalogName) {
+    private static Map<String, Set<String>> validated(List<MarketplaceMapping> declared) {
         Map<String, Set<String>> checked = new LinkedHashMap<>();
         List<MarketplaceMapping> entries = new ArrayList<>(declared);
         for (int i = 0; i < entries.size(); i++) {
@@ -130,7 +127,9 @@ public class MarketplaceReach {
                 throw new IllegalStateException("%s claim-value %s".formatted(where, malformed.get()));
             }
             String marketplace = entry.marketplace();
-            if (marketplace == null || !(MarketplaceName.isValid(marketplace) || marketplace.equals(catalogName))) {
+            // The catalog's name is a marketplace name too, and every name the facade or MCP is asked about
+            // has passed MarketplaceName before reach is consulted, so no other form could ever match.
+            if (!MarketplaceName.isValid(marketplace)) {
                 throw new IllegalStateException("%s marketplace '%s' is not a marketplace name: %s"
                         .formatted(where, marketplace, MarketplaceName.RULE));
             }

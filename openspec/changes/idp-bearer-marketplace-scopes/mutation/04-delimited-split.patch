@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/auth/MarketplaceReach.java b/src/main/java/dev/skillsgateway/server/auth/MarketplaceReach.java
+index 532bcd1..bd02b1f 100644
+--- a/src/main/java/dev/skillsgateway/server/auth/MarketplaceReach.java
++++ b/src/main/java/dev/skillsgateway/server/auth/MarketplaceReach.java
+@@ -101,7 +101,7 @@ public class MarketplaceReach {
+             if (table.isEmpty()) {
+                 return true;
+             }
+-            for (String value : ClaimValues.of(idp.token().getClaims(), claim)) {
++            for (String value : ClaimValues.of(idp.token().getClaims(), claim).stream().flatMap(v -> java.util.Arrays.stream(v.split(","))).toList()) {
+                 Set<String> reach = table.get(value);
+                 if (reach != null && reach.contains(marketplace)) {
+                     return true;

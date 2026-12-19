@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java b/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
+index a7c28d2..15e388f 100644
+--- a/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
++++ b/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
+@@ -103,7 +103,7 @@ public class HeldContentController {
+         // apart from a marketplace that does not exist.
+         List<SnapshotRepository.MarketplaceSha> askable = new ArrayList<>();
+         for (Holding holding : holdings) {
+-            if (reach.permits(authentication, holding.marketplace())) {
++            if (auditHook.currentToken() == null || reach.permits(authentication, holding.marketplace())) {
+                 askable.add(new SnapshotRepository.MarketplaceSha(holding.marketplace(), holding.sha()));
+             }
+         }

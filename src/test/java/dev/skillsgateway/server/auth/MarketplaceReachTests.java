@@ -34,11 +34,11 @@ class MarketplaceReachTests {
             new MarketplaceMapping("grp-a", "gamma"));
 
     private static MarketplaceReach empty() {
-        return new MarketplaceReach(new IdpBearer(true, null, List.of()), "groups", CATALOG);
+        return new MarketplaceReach(new IdpBearer(true, null, List.of()), "groups");
     }
 
     private static MarketplaceReach mapped() {
-        return new MarketplaceReach(new IdpBearer(true, null, TABLE), "groups", CATALOG);
+        return new MarketplaceReach(new IdpBearer(true, null, TABLE), "groups");
     }
 
     private static Authentication idp(Map<String, Object> claims) {
@@ -125,7 +125,7 @@ class MarketplaceReachTests {
     @Test
     @SVCs({"SVC_GW_AUTH_0120"})
     void aDottedClaimPathIsWalked() {
-        MarketplaceReach reach = new MarketplaceReach(new IdpBearer(true, null, TABLE), "realm_access.roles", CATALOG);
+        MarketplaceReach reach = new MarketplaceReach(new IdpBearer(true, null, TABLE), "realm_access.roles");
         assertThat(reach.permits(idp(Map.of("realm_access", Map.of("roles", List.of("grp-a")))), "alpha"))
                 .isTrue();
         assertThat(reach.permits(idp(Map.of("groups", List.of("grp-a"))), "alpha"))
@@ -170,7 +170,7 @@ class MarketplaceReachTests {
                 new MarketplaceMapping("grp-a", "al/pha"))) {
             List<MarketplaceMapping> table = new java.util.ArrayList<>(List.of(new MarketplaceMapping("ok", "alpha")));
             table.add(bad);
-            assertThatThrownBy(() -> new MarketplaceReach(new IdpBearer(true, null, table), "groups", CATALOG))
+            assertThatThrownBy(() -> new MarketplaceReach(new IdpBearer(true, null, table), "groups"))
                     .as("%s", bad)
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("skills-gateway.facade.idp-bearer.marketplaces[1]");
@@ -181,9 +181,7 @@ class MarketplaceReachTests {
     @SVCs({"SVC_GW_AUTH_0120"})
     void aMalformedEntryRefusesConstructionEvenWhileTheCapabilityIsOff() {
         assertThatThrownBy(() -> new MarketplaceReach(
-                        new IdpBearer(false, null, List.of(new MarketplaceMapping("grp-a ", "alpha"))),
-                        "groups",
-                        CATALOG))
+                        new IdpBearer(false, null, List.of(new MarketplaceMapping("grp-a ", "alpha"))), "groups"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("skills-gateway.facade.idp-bearer.marketplaces[0]");
     }
@@ -196,8 +194,7 @@ class MarketplaceReachTests {
                         true,
                         null,
                         List.of(new MarketplaceMapping("g", "my-catalog"), new MarketplaceMapping("g", "not-yet"))),
-                "groups",
-                "my-catalog");
+                "groups");
         assertThat(reach.permits(idp(Map.of("groups", "g")), "my-catalog")).isTrue();
         assertThat(reach.permits(idp(Map.of("groups", "g")), "not-yet")).isTrue();
     }
