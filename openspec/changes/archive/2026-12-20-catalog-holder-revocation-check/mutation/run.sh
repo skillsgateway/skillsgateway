@@ -4,7 +4,7 @@
 cd /home/user/skillsgateway
 export JAVA_HOME=~/jdk/jdk25 PATH=~/jdk/jdk25/bin:$PATH
 MVN=${MVN:-./mvnw}
-M=openspec/changes/catalog-holder-revocation-check/mutation
+M=openspec/changes/archive/2026-12-20-catalog-holder-revocation-check/mutation
 TESTS='HeldContentCatalogReachTests,HeldContentStatusTests,IdpBearerMarketplaceScopeTests'
 for p in $M/*.patch; do
   n=$(basename $p .patch)

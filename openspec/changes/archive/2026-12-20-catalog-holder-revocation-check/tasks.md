@@ -43,4 +43,4 @@ the code that makes it pass.
 
 - [x] 4.1 Run all gates from AGENTS.md fresh after the last code edit; write
       `evidence.md` with commands, result tails and the commit SHA
-- [ ] 4.2 `/opsx:archive` as the final commit
+- [x] 4.2 `/opsx:archive` as the final commit
