@@ -163,8 +163,38 @@ curl -sS -u "token:$SKILLS_GATEWAY_PAT" \
     direction. Treat `unknown`, a refusal, and an unreachable gateway alike:
     **not approved**.
 
-The full contract — states, refusals, and why the withdrawal reason is not in
-the answer — is in the
+**Cloned the catalog?** Ask about each constituent by its own name and commit.
+The catalog commit's message lists them one `<marketplace> <sha>` per line, right
+after its title, and the clone's tree holds one top-level directory per
+constituent. Lines after the constituents describe name collisions and carry
+plugin names that publishers chose, so read exactly as many lines as there are
+directories, and refuse a clone where the two disagree. The script resolves the
+checked-out commit once and reads both from it, so a refresh cannot mix two
+revisions; still run it while nothing updates the clone, because the answers are
+about that commit and no other:
+
+```bash
+set -euo pipefail
+clone=path/to/catalog-clone
+rev=$(git -C "$clone" rev-parse --verify 'HEAD^{commit}')
+tree=$(git -C "$clone" ls-tree -d --name-only "$rev")
+msg=$(git -C "$clone" log -1 --format=%B "$rev")
+dirs=$(printf '%s\n' "$tree" | grep -Fvx .claude-plugin | LC_ALL=C sort || true)
+n=$(printf '%s' "$dirs" | grep -c '' || true)
+pairs=$(printf '%s\n' "$msg" | awk -v n="$n" 'NR > 2 && NR <= n + 2')
+[ "$(printf '%s\n' "$pairs" | cut -d' ' -f1 | LC_ALL=C sort)" = "$dirs" ] \
+  || { echo "catalog clone does not read as a catalog" >&2; exit 1; }
+[ -z "$pairs" ] || printf '%s\n' "$pairs"
+```
+
+Count, not keyword: a marketplace may itself be named `collision`, and a plugin
+name may hold a line that looks like a constituent record.
+
+A token scoped only to the catalog is answered for every marketplace the catalog
+serves now; one that has since left the catalog answers `unknown`.
+
+The full contract — states, refusals, catalog holders, and why the withdrawal
+reason is not in the answer — is in the
 [facade reference](../reference/git-facade.md#checking-content-you-already-hold).
 
 ### Where to run it

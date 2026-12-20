@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java b/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
+index 58cb57c..9a74bdd 100644
+--- a/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
++++ b/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
+@@ -127,7 +127,7 @@ public class HeldContentController {
+                 unsettled.add(holding);
+             }
+         }
+-        if (!unsettled.isEmpty()) {
++        if (true) {
+             Set<String> constituents = catalogConstituents(authentication);
+             for (Holding holding : unsettled) {
+                 if (constituents.contains(holding.marketplace())) {

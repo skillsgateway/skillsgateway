@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.nimbusds.jwt.JWTClaimsSet;
+import dev.skillsgateway.server.approval.RevocationService;
+import dev.skillsgateway.server.catalog.CatalogService;
 import dev.skillsgateway.server.facade.HeldContentController;
 import dev.skillsgateway.server.persistence.Snapshot;
 import io.github.reqstool.annotations.SVCs;
@@ -12,12 +14,16 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -62,6 +68,12 @@ class IdpBearerMarketplaceScopeTests extends AbstractIdentityProviderTest {
     }
 
     private McpTestClient mcp;
+
+    @Autowired
+    private CatalogService catalogService;
+
+    @Autowired
+    private RevocationService revocationService;
 
     @BeforeEach
     void serveA() throws Exception {
@@ -192,6 +204,78 @@ class IdpBearerMarketplaceScopeTests extends AbstractIdentityProviderTest {
                     document.replace(metadata.json().get("resource").asString(), "");
             assertThat(withoutResource).doesNotContain(A, b[0], GROUP_A, GROUP_CATALOG);
         }
+    }
+
+    /**
+     * An identity-provider token mapped only to the catalog is answered for a constituent as a
+     * token scoped to that marketplace is (GW_FACADE_0043), and not for a marketplace that left the
+     * catalog; the facade still refuses it the constituent.
+     */
+    @Test
+    @SVCs({"SVC_GW_FACADE_0050", "SVC_GW_FACADE_0051"})
+    void a_catalog_mapped_token_is_answered_for_the_catalogs_constituents_only() throws Exception {
+        Path upstream = createUpstream(DEFAULT_MANIFEST);
+        String name = uniqueName("idpcatc");
+        Registered registered = registerAndIngest(name, upstream);
+        Snapshot superseded = approve(registered.snapshot().id());
+        addUpstreamCommit(upstream, "current");
+        Snapshot current =
+                approve(ingestionService.ingest(registered.marketplace(), null).id());
+        addUpstreamCommit(upstream, "withdrawn");
+        Snapshot revoked =
+                approve(ingestionService.ingest(registered.marketplace(), null).id());
+        revocationService.revoke(
+                revoked.id(), "compromised dependency", RevocationService.ServeAfter.PREVIOUS_APPROVED, "root");
+        String gone = uniqueName("idpcatgone");
+        Snapshot withdrawn = approve(registerAndIngest(gone, createUpstream(DEFAULT_MANIFEST))
+                .snapshot()
+                .id());
+        revocationService.revoke(withdrawn.id(), "withdrawn", RevocationService.ServeAfter.NOTHING, "root");
+        catalogService.rebuild();
+
+        List<String> pairs = List.of(
+                pair(name, current.sha()),
+                pair(name, superseded.sha()),
+                pair(name, revoked.sha()),
+                pair(gone, withdrawn.sha()),
+                pair(uniqueName("idpcatnone"), current.sha()));
+        String groupCatalog = withGroups(List.of(GROUP_CATALOG));
+        JsonNode viaCatalog = check(groupCatalog, pairs);
+        assertThat(state(viaCatalog, 0)).isEqualTo(HeldContentController.APPROVED);
+        assertThat(state(viaCatalog, 1)).isEqualTo(HeldContentController.APPROVED);
+        assertThat(state(viaCatalog, 2)).isEqualTo(HeldContentController.REVOKED);
+        assertThat(viaCatalog.get(2).get("revokedAt").isNull())
+                .as("a withdrawal carries its time")
+                .isFalse();
+        assertThat(viaCatalog.toString()).doesNotContain("compromised");
+        assertThat(withoutIdentity(viaCatalog.get(3)))
+                .as("a marketplace that left the catalog answers as one that does not exist")
+                .isEqualTo(withoutIdentity(viaCatalog.get(4)));
+        assertThat(state(viaCatalog, 4)).isEqualTo(HeldContentController.UNKNOWN);
+
+        String marketplaceToken =
+                tokenService.create("alice", "marketplace", List.of(name), null).token();
+        JsonNode direct = MAPPER.readTree(mockMvc.perform(post("/status/v1/snapshots")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"holdings\":[" + String.join(",", pairs.subList(0, 3)) + "]}")
+                                .header(
+                                        HttpHeaders.AUTHORIZATION,
+                                        "Basic "
+                                                + Base64.getEncoder()
+                                                        .encodeToString(("token:" + marketplaceToken)
+                                                                .getBytes(StandardCharsets.UTF_8))))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .get("results");
+        assertThat(viaCatalog.get(0)).isEqualTo(direct.get(0));
+        assertThat(viaCatalog.get(1)).isEqualTo(direct.get(1));
+        assertThat(viaCatalog.get(2)).isEqualTo(direct.get(2));
+
+        assertThat(advertisement(name, groupCatalog).status())
+                .as("the catalog token still cannot fetch the constituent itself")
+                .isEqualTo(404);
     }
 
     private Advertisement advertisement(String marketplace, String bearer) throws Exception {

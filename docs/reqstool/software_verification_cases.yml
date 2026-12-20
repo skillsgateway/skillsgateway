@@ -5362,6 +5362,26 @@ cases:
       THEN access tokens are decided by their scopes as before, an identity-provider token reads every marketplace under the empty table and exactly its mapped marketplaces under the other, every other authentication reads nothing, and each malformed entry refuses construction naming its index
     revision: "0.6.0"
 
+  - id: SVC_GW_FACADE_0050
+    requirement_ids: ["GW_FACADE_0043"]
+    title: A catalog holder gets the same answers for a constituent's commits as a holder scoped to that marketplace
+    verification: automated-test
+    description: |
+      GIVEN the catalog enabled and serving a constituent marketplace with a current approved commit, a superseded approved commit and a revoked commit, and a catalog-scoped access token, an identity-provider token mapped only to the catalog and a token scoped to that marketplace
+      WHEN each catalog credential asks the revocation check about those commits
+      THEN each answers exactly as for the marketplace-scoped token: approved, approved and revoked with its time and no reason, and the catalog credential still cannot fetch the constituent on the git facade
+    revision: "0.6.0"
+
+  - id: SVC_GW_FACADE_0051
+    requirement_ids: ["GW_FACADE_0043"]
+    title: A catalog holder learns nothing about marketplaces outside the served catalog revision
+    verification: automated-test
+    description: |
+      GIVEN a catalog credential, a registered marketplace that serves nothing, a marketplace whose every approval was revoked, a marketplace that does not exist and the catalog's own name and commit, and separately the rule with the catalog disabled or not yet built and a credential that does not reach the catalog
+      WHEN the revocation check is asked about each
+      THEN every one of those pairs is answered identically to a nonexistent marketplace, and no constituent is answered while the catalog is disabled or unbuilt or to a credential without catalog reach
+    revision: "0.6.0"
+
   - id: SVC_GW_AUDIT_0011
     requirement_ids: ["GW_AUDIT_0011"]
     title: Every MCP read is on the ledger, attributed, with loads distinguished

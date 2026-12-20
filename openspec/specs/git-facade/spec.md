@@ -74,3 +74,14 @@ The system SHALL implement GW_FACADE_0034.
 #### Scenario: SVC_GW_FACADE_0034
 - **WHEN** SVC_GW_FACADE_0034 is run
 - **THEN** it passes
+
+### Requirement: GW_FACADE_0043
+The system SHALL implement GW_FACADE_0043.
+
+#### Scenario: SVC_GW_FACADE_0050
+- **WHEN** SVC_GW_FACADE_0050 is run
+- **THEN** it passes
+
+#### Scenario: SVC_GW_FACADE_0051
+- **WHEN** SVC_GW_FACADE_0051 is run
+- **THEN** it passes
