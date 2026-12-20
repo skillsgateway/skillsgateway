@@ -2711,6 +2711,11 @@ catalog adds a view, never a way in.</p>
 <li>a <strong>revocation</strong> unpublishes one → the marketplace leaves the catalog, with
   no operator action.</li>
 </ul>
+<p>A clone made before a revocation still holds the withdrawn content. Its holder
+finds out with the
+<a href="../../reference/git-facade/#catalog-holders">revocation check</a>, asking about
+each constituent by name and commit; a catalog-only token is answered for every
+marketplace the catalog serves now.</p>
 <p>With several instances of the gateway, a rebuild moves the catalog only if no
 other rebuild moved it since this one started reading. One that lost that race
 reads the estate again and recomposes, so a revision composed before a

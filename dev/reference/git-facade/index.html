@@ -2193,6 +2193,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#catalog-holders" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Catalog holders
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#refusals" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2782,6 +2793,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#catalog-holders" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Catalog holders
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#refusals" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3148,6 +3170,23 @@ cookie is honoured, and none is set.</p>
 </tr>
 </tbody>
 </table>
+<h3 id="catalog-holders">Catalog holders<a class="headerlink" href="#catalog-holders" title="Permanent link">&para;</a></h3>
+<p>A credential that may read the <a href="../../guides/virtual-catalog/">virtual catalog</a> but none of its
+constituents (a token scoped to the catalog's name, or an identity-provider token
+mapped only to it) still holds every constituent's content once it has cloned the
+catalog, and the catalog commit names each constituent and commit. So the check
+answers such a credential for every marketplace that the catalog revision served
+<strong>now</strong> includes, for any commit of it, exactly as it would answer a credential
+scoped to that marketplace. Ask with the constituent's own name and commit, as
+listed in the catalog commit, not with the catalog's name.</p>
+<ul>
+<li>A marketplace that has left the catalog, because nothing of it is served any
+  more, answers <code>unknown</code> rather than <code>revoked</code>. Treat it as withdrawn, as for any
+  <code>unknown</code>.</li>
+<li>A disabled or not-yet-built catalog widens nothing.</li>
+<li>Only the question widens. The catalog credential still cannot clone a
+  constituent on the facade or load it over MCP.</li>
+</ul>
 <p><code>approved</code> ignores supersession on purpose. A later approval does not retract an
 earlier one — <code>refs/snapshots/&lt;sha&gt;</code> stays advertised — and the question a
 holder is asking is whether it may keep using what it has, not whether it is
@@ -3156,8 +3195,8 @@ current. Staleness is <a href="../api/adoption/">adoption's</a> question.</p>
 <p class="admonition-title"><code>unknown</code> is the absence of a statement, never a pass</p>
 <p>It is the answer for a commit the gateway never held, one whose record has
 aged out, one that was ingested but never approved, a marketplace outside a
-<a href="../api/tokens/">scoped token's</a> list, and a marketplace that does not
-exist. Those are deliberately indistinguishable: the same rule that stops a
+<a href="../api/tokens/">scoped token's</a> list (and, for a catalog holder, outside
+the served catalog revision), and a marketplace that does not exist. Those are deliberately indistinguishable: the same rule that stops a
 scoped token enumerating marketplaces through the facade applies here, so
 the check cannot double as a directory of the estate. A client must treat
 <code>unknown</code> as not approved.</p>
