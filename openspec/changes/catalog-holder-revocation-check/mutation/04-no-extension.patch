@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java b/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
+index ab9f45c..4dab5cd 100644
+--- a/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
++++ b/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
+@@ -123,7 +123,7 @@ public class HeldContentController {
+         Set<String> constituents = catalogConstituents(authentication);
+         List<SnapshotRepository.MarketplaceSha> askable = new ArrayList<>();
+         for (Holding holding : holdings) {
+-            if (reach.permits(authentication, holding.marketplace()) || constituents.contains(holding.marketplace())) {
++            if (reach.permits(authentication, holding.marketplace())) {
+                 askable.add(new SnapshotRepository.MarketplaceSha(holding.marketplace(), holding.sha()));
+             }
+         }

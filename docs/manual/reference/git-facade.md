@@ -271,6 +271,24 @@ One result per requested pair, in the order asked, echoing the pair.
 | `revokedAt` | When the content was withdrawn. `null` unless the state is `revoked`. |
 | `approvedOverReversedRevocation` | `true` when this approval stands over a withdrawal that was later [reversed](../guides/approving-snapshots.md#putting-it-back-takes-a-second-administrator), so content served over a reversed withdrawal is never indistinguishable from content nobody ever withdrew. |
 
+### Catalog holders
+
+A credential that may read the [virtual catalog](../guides/virtual-catalog.md) but none of its
+constituents (a token scoped to the catalog's name, or an identity-provider token
+mapped only to it) still holds every constituent's content once it has cloned the
+catalog, and the catalog commit names each constituent and commit. So the check
+answers such a credential for every marketplace that the catalog revision served
+**now** includes, for any commit of it, exactly as it would answer a credential
+scoped to that marketplace. Ask with the constituent's own name and commit, as
+listed in the catalog commit, not with the catalog's name.
+
+- A marketplace that has left the catalog, because nothing of it is served any
+  more, answers `unknown` rather than `revoked`. Treat it as withdrawn, as for any
+  `unknown`.
+- A disabled or not-yet-built catalog widens nothing.
+- Only the question widens. The catalog credential still cannot clone a
+  constituent on the facade or load it over MCP.
+
 `approved` ignores supersession on purpose. A later approval does not retract an
 earlier one — `refs/snapshots/<sha>` stays advertised — and the question a
 holder is asking is whether it may keep using what it has, not whether it is
@@ -280,8 +298,8 @@ current. Staleness is [adoption's](api/adoption.md) question.
 
     It is the answer for a commit the gateway never held, one whose record has
     aged out, one that was ingested but never approved, a marketplace outside a
-    [scoped token's](api/tokens.md) list, and a marketplace that does not
-    exist. Those are deliberately indistinguishable: the same rule that stops a
+    [scoped token's](api/tokens.md) list (and, for a catalog holder, outside
+    the served catalog revision), and a marketplace that does not exist. Those are deliberately indistinguishable: the same rule that stops a
     scoped token enumerating marketplaces through the facade applies here, so
     the check cannot double as a directory of the estate. A client must treat
     `unknown` as not approved.

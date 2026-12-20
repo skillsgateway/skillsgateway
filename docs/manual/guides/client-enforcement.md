@@ -163,8 +163,13 @@ curl -sS -u "token:$SKILLS_GATEWAY_PAT" \
     direction. Treat `unknown`, a refusal, and an unreachable gateway alike:
     **not approved**.
 
-The full contract — states, refusals, and why the withdrawal reason is not in
-the answer — is in the
+**Cloned the catalog?** Ask about each constituent by its own name and commit,
+which the catalog commit lists one per line (`git -C <clone> log -1 --format=%B`).
+A token scoped only to the catalog is answered for every marketplace the catalog
+serves now; one that has since left the catalog answers `unknown`.
+
+The full contract — states, refusals, catalog holders, and why the withdrawal
+reason is not in the answer — is in the
 [facade reference](../reference/git-facade.md#checking-content-you-already-hold).
 
 ### Where to run it
