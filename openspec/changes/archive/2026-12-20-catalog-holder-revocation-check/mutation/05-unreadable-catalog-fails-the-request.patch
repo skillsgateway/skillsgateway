@@ -1,9 +1,9 @@
 diff --git a/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java b/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
-index ab9f45c..2ba4bea 100644
+index 58cb57c..6327e35 100644
 --- a/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
 +++ b/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
-@@ -157,8 +157,7 @@ public class HeldContentController {
-                     .collect(Collectors.toUnmodifiableSet());
+@@ -163,8 +163,7 @@ public class HeldContentController {
+             return catalog.servedConstituents();
          } catch (IOException | RuntimeException e) {
              // Fail closed: the pairs answer as they would for a credential without catalog reach.
 -            log.warn("could not read the served catalog revision; catalog constituents answer unknown", e);

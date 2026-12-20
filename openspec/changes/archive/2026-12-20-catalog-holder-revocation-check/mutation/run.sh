@@ -1,21 +1,37 @@
 #!/bin/bash
 # Applies each mutation patch, runs the named tests, records KILLED (tests failed) or SURVIVED, reverts.
-# Fails closed: a patch that does not apply, or a build that cannot compile, is reported, never counted as a kill.
-cd /home/user/skillsgateway
-export JAVA_HOME=~/jdk/jdk25 PATH=~/jdk/jdk25/bin:$PATH
+# Fails closed: a patch that does not apply, a build that cannot compile or run, a failing control, or a
+# tree not restored stops the run with a nonzero exit; none of them is ever counted as a kill.
+# Uses the caller's JAVA_HOME and PATH; set MVN to use a Maven other than the wrapper.
+set -u
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 2
+ROOT=$(git -C "$HERE" rev-parse --show-toplevel) || exit 2
+cd "$ROOT" || exit 2
 MVN=${MVN:-./mvnw}
-M=openspec/changes/archive/2026-12-20-catalog-holder-revocation-check/mutation
 TESTS='HeldContentCatalogReachTests,HeldContentStatusTests,IdpBearerMarketplaceScopeTests'
-for p in $M/*.patch; do
-  n=$(basename $p .patch)
-  if ! git apply --check $p; then echo "$n: PATCH-DOES-NOT-APPLY"; exit 1; fi
-  git apply $p
-  $MVN test -Dtest="$TESTS" -Dsurefire.failIfNoSpecifiedTests=false -Dskip.installnodepnpm -Dskip.pnpm -Dskip.ui.verify -Dspotless.check.skip -Dcheckstyle.skip -Djacoco.skip > /tmp/mut-$n.log 2>&1
+active=''
+restore() {
+  if [ -n "$active" ]; then git apply -R "$active" || echo "COULD NOT REVERT $active"; active=''; fi
+  git diff --quiet src || { echo "TREE NOT RESTORED"; exit 3; }
+}
+trap 'restore' EXIT
+trap 'exit 130' INT TERM
+for p in "$HERE"/*.patch; do
+  n=$(basename "$p" .patch)
+  git apply --check "$p" || { echo "$n: PATCH-DOES-NOT-APPLY"; exit 1; }
+  active=$p
+  git apply "$p"
+  $MVN test -Dtest="$TESTS" -Dsurefire.failIfNoSpecifiedTests=false -Dskip.installnodepnpm -Dskip.pnpm \
+    -Dskip.ui.verify -Dspotless.check.skip -Dcheckstyle.skip -Djacoco.skip > "/tmp/mut-$n.log" 2>&1
   rc=$?
-  git apply -R $p
-  if grep -q "COMPILATION ERROR" /tmp/mut-$n.log; then echo "$n: COMPILE-ERROR"; exit 1; fi
-  failed=$(grep -E "^\[ERROR\]   [A-Za-z]+Tests\.[a-zA-Z_]+" /tmp/mut-$n.log | sed 's/^\[ERROR\]   //; s/:.*//' | sort -u | tr '\n' ' ')
-  total=$(grep -E "^\[(INFO|ERROR|WARNING)\] Tests run: [0-9]+, Failures" /tmp/mut-$n.log | tail -1)
+  git apply -R "$p"; active=''
+  if grep -q "COMPILATION ERROR" "/tmp/mut-$n.log"; then echo "$n: COMPILE-ERROR"; exit 1; fi
+  total=$(grep -E "^\[(INFO|ERROR|WARNING)\] Tests run: [0-9]+, Failures" "/tmp/mut-$n.log" | tail -1)
+  [ -n "$total" ] || { echo "$n: NO-TEST-RUN (rc=$rc), see /tmp/mut-$n.log"; exit 1; }
+  failed=$(grep -E "^\[ERROR\]   [A-Za-z]+Tests\.[a-zA-Z_]+" "/tmp/mut-$n.log" | sed 's/^\[ERROR\]   //; s/:.*//' | sort -u | tr '\n' ' ')
+  case "$n" in
+    00-*) [ $rc -eq 0 ] || { echo "$n: CONTROL FAILED (rc=$rc) | $total"; exit 1; }
+          echo "$n: SURVIVED (rc=$rc) | $total"; continue ;;
+  esac
   if [ $rc -ne 0 ] && [ -n "$failed" ]; then echo "$n: KILLED by $failed| $total"; else echo "$n: SURVIVED (rc=$rc) | $total"; fi
 done
-git diff --quiet src || { echo "TREE NOT RESTORED"; exit 1; }

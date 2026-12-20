@@ -1,8 +1,8 @@
 diff --git a/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java b/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
-index ab9f45c..625f39c 100644
+index 58cb57c..e6c00ad 100644
 --- a/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
 +++ b/src/main/java/dev/skillsgateway/server/facade/HeldContentController.java
-@@ -148,7 +148,7 @@ public class HeldContentController {
+@@ -156,7 +156,7 @@ public class HeldContentController {
       */
      @Requirements({"GW_FACADE_0043"})
      private Set<String> catalogConstituents(Authentication authentication) {

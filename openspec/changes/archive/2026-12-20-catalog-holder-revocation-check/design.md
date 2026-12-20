@@ -64,10 +64,19 @@ read".
 ### D3. Order and cost
 
 The constituent set is read once per request, and only when some pair is not in
-direct reach and the credential reaches the catalog. It comes from the served
-catalog commit, not from any snapshot lookup, and is computed the same way
-whatever the pairs name, so an outside pair still costs the same as a
-nonexistent marketplace before the single snapshot query (GW_FACADE_0032). A
+direct reach and the credential reaches the catalog. Whether a pair is in direct
+reach depends only on the caller's own scopes, which it knows. The set comes from
+the served catalog revision's root tree, not from any snapshot lookup, and is the
+same whatever the unsettled pairs name, so an outside pair still costs the same as
+a nonexistent marketplace before the single snapshot query (GW_FACADE_0032).
+
+It is read from the tree, never from the commit message. The message carries the
+constituent lines, but also collision lines whose names are plugin names from
+publishers' manifests, and a name with line breaks can forge a
+`<marketplace> <sha>` line there (found in review). The root's subdirectories are
+named only by the rebuild, from marketplace names. The message reader used by the
+catalog's read endpoint (GW_FACADE_0005) is left as it is: there a forged line is a
+display defect, not an authorization, and fixing it belongs to its own change. A
 missing or unreadable catalog revision means no extension (fail closed), never
 an error to the client.
 
