@@ -165,16 +165,20 @@ curl -sS -u "token:$SKILLS_GATEWAY_PAT" \
 
 **Cloned the catalog?** Ask about each constituent by its own name and commit.
 The catalog commit's message lists them one `<marketplace> <sha>` per line, right
-after its title, and the clone's tree holds one top-level
-directory per constituent. Lines after the constituents describe name collisions
-and carry plugin names that publishers chose, so read exactly as many lines as
-there are directories, and refuse a clone where the two disagree:
+after its title, and the clone's tree holds one top-level directory per
+constituent. Lines after the constituents describe name collisions and carry
+plugin names that publishers chose, so read exactly as many lines as there are
+directories, and refuse a clone where the two disagree. The script resolves the
+checked-out commit once and reads both from it, so a refresh cannot mix two
+revisions; still run it while nothing updates the clone, because the answers are
+about that commit and no other:
 
 ```bash
 set -euo pipefail
 clone=path/to/catalog-clone
-tree=$(git -C "$clone" ls-tree -d --name-only HEAD)
-msg=$(git -C "$clone" log -1 --format=%B)
+rev=$(git -C "$clone" rev-parse --verify 'HEAD^{commit}')
+tree=$(git -C "$clone" ls-tree -d --name-only "$rev")
+msg=$(git -C "$clone" log -1 --format=%B "$rev")
 dirs=$(printf '%s\n' "$tree" | grep -Fvx .claude-plugin | LC_ALL=C sort || true)
 n=$(printf '%s' "$dirs" | grep -c '' || true)
 pairs=$(printf '%s\n' "$msg" | awk -v n="$n" 'NR > 2 && NR <= n + 2')

@@ -98,4 +98,5 @@ Budgets: `ConfigSurfaceBudgetTests` and `ContextBudgetTests` unchanged and passi
 After this run, one docs-only edit: `docs/manual/guides/client-enforcement.md` now
 gives a catalog holder a script that reads as many constituent lines as the clone
 has top-level directories and refuses a clone where names and directories differ
-(a keyword stop would drop a marketplace named `collision`). `mkdocs build --strict` passes after it; no code changed.
+(a keyword stop would drop a marketplace named `collision`), reading the tree and
+the message from one commit resolved once. `mkdocs build --strict` passes after it; no code changed.
