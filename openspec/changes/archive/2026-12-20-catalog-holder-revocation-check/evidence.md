@@ -42,8 +42,10 @@ The negative assertions of SVC_GW_FACADE_0051 held on the old code, as they must
 `mutation/run.sh` applies each patch, runs `HeldContentCatalogReachTests`,
 `HeldContentStatusTests` and `IdpBearerMarketplaceScopeTests`, reverts, and fails
 closed on a patch that does not apply, a compile error, a run with no tests, a
-failing control, or a tree not restored, and reverts an active patch on interrupt.
-Full output: `mutation/RESULTS.txt`.
+nonzero exit that names no failed or erroring test, a failing control, or a tree
+not restored, and reverts an active patch on interrupt. Full output:
+`mutation/RESULTS.txt`, rerun after that last script change (test tooling only, no
+production or test code changed) with the same verdicts.
 
 ```
 00-control-comment-only: SURVIVED (rc=0) | Tests run: 20, Failures: 0

@@ -1,7 +1,8 @@
 #!/bin/bash
 # Applies each mutation patch, runs the named tests, records KILLED (tests failed) or SURVIVED, reverts.
-# Fails closed: a patch that does not apply, a build that cannot compile or run, a failing control, or a
-# tree not restored stops the run with a nonzero exit; none of them is ever counted as a kill.
+# Fails closed: a patch that does not apply, a build that cannot compile or run, a nonzero exit that names
+# no failed or erroring test, a failing control, or a tree not restored stops the run with a nonzero
+# exit; none of them is ever counted as a kill.
 # Uses the caller's JAVA_HOME and PATH; set MVN to use a Maven other than the wrapper.
 set -u
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 2
@@ -33,5 +34,7 @@ for p in "$HERE"/*.patch; do
     00-*) [ $rc -eq 0 ] || { echo "$n: CONTROL FAILED (rc=$rc) | $total"; exit 1; }
           echo "$n: SURVIVED (rc=$rc) | $total"; continue ;;
   esac
-  if [ $rc -ne 0 ] && [ -n "$failed" ]; then echo "$n: KILLED by $failed| $total"; else echo "$n: SURVIVED (rc=$rc) | $total"; fi
+  if [ $rc -eq 0 ]; then echo "$n: SURVIVED | $total"; continue; fi
+  [ -n "$failed" ] || { echo "$n: EXECUTION-ERROR (rc=$rc, no failed test named), see /tmp/mut-$n.log"; exit 1; }
+  echo "$n: KILLED by $failed| $total"
 done
