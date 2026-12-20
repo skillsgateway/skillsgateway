@@ -164,14 +164,27 @@ curl -sS -u "token:$SKILLS_GATEWAY_PAT" \
     **not approved**.
 
 **Cloned the catalog?** Ask about each constituent by its own name and commit.
-The catalog commit's message lists them one `<marketplace> <sha>` per line, after
-its title and before any `collision` line. Stop at the first `collision` line:
-collision lines carry plugin names that publishers chose, so what follows is not
-a constituent record, even where a line looks like one.
+The catalog commit's message lists them one `<marketplace> <sha>` per line, right
+after its title, and the clone's tree holds one top-level
+directory per constituent. Lines after the constituents describe name collisions
+and carry plugin names that publishers chose, so read exactly as many lines as
+there are directories, and refuse a clone where the two disagree:
 
 ```bash
-git -C <clone> log -1 --format=%B | sed '1,2d; /^collision /,$d'
+set -euo pipefail
+clone=path/to/catalog-clone
+tree=$(git -C "$clone" ls-tree -d --name-only HEAD)
+msg=$(git -C "$clone" log -1 --format=%B)
+dirs=$(printf '%s\n' "$tree" | grep -Fvx .claude-plugin | LC_ALL=C sort || true)
+n=$(printf '%s' "$dirs" | grep -c '' || true)
+pairs=$(printf '%s\n' "$msg" | awk -v n="$n" 'NR > 2 && NR <= n + 2')
+[ "$(printf '%s\n' "$pairs" | cut -d' ' -f1 | LC_ALL=C sort)" = "$dirs" ] \
+  || { echo "catalog clone does not read as a catalog" >&2; exit 1; }
+[ -z "$pairs" ] || printf '%s\n' "$pairs"
 ```
+
+Count, not keyword: a marketplace may itself be named `collision`, and a plugin
+name may hold a line that looks like a constituent record.
 
 A token scoped only to the catalog is answered for every marketplace the catalog
 serves now; one that has since left the catalog answers `unknown`.

@@ -96,5 +96,6 @@ Budgets: `ConfigSurfaceBudgetTests` and `ContextBudgetTests` unchanged and passi
 (no configuration leaf, no new Spring context).
 
 After this run, one docs-only edit: `docs/manual/guides/client-enforcement.md` now
-tells a catalog holder to stop reading constituent lines at the first `collision`
-line. `mkdocs build --strict` passes after it; no code changed.
+gives a catalog holder a script that reads as many constituent lines as the clone
+has top-level directories and refuses a clone where names and directories differ
+(a keyword stop would drop a marketplace named `collision`). `mkdocs build --strict` passes after it; no code changed.
