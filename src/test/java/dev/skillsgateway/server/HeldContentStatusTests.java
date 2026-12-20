@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dev.skillsgateway.server.approval.ApprovalService;
 import dev.skillsgateway.server.approval.RevocationService;
+import dev.skillsgateway.server.catalog.CatalogService;
 import dev.skillsgateway.server.facade.HeldContentController;
 import dev.skillsgateway.server.persistence.Snapshot;
 import io.github.reqstool.annotations.SVCs;
@@ -56,6 +57,116 @@ class HeldContentStatusTests extends AbstractGatewayTest {
 
     @Autowired
     private ApprovalService approvalService;
+
+    @Autowired
+    private CatalogService catalogService;
+
+    /**
+     * A catalog-only holder is answered for a constituent as a holder of that marketplace is
+     * (GW_FACADE_0043): the current commit, one it may have cloned before a later approval, and one
+     * since withdrawn while the marketplace still serves something. Compared field for field with a
+     * marketplace-scoped token, so the catalog route cannot answer anything the direct route would
+     * not. The facade still refuses the constituent to the catalog token: only the question widens.
+     */
+    @Test
+    @SVCs({"SVC_GW_FACADE_0050"})
+    void a_catalog_holder_is_answered_for_a_constituent_as_its_own_holder_is() throws Exception {
+        Path upstream = createUpstream(DEFAULT_MANIFEST);
+        String name = uniqueName("constituent");
+        Registered registered = registerAndIngest(name, upstream);
+        Snapshot superseded = approve(registered.snapshot().id());
+        addUpstreamCommit(upstream, "current");
+        Snapshot current =
+                approve(ingestionService.ingest(registered.marketplace(), null).id());
+        addUpstreamCommit(upstream, "withdrawn");
+        Snapshot withdrawn =
+                approve(ingestionService.ingest(registered.marketplace(), null).id());
+        revocationService.revoke(
+                withdrawn.id(), "compromised dependency", RevocationService.ServeAfter.PREVIOUS_APPROVED, "root");
+        catalogService.rebuild();
+        assertThat(catalogService.served().orElseThrow().constituents())
+                .as("the fixture: the marketplace is a constituent of the served catalog")
+                .contains(new CatalogService.Constituent(name, current.sha()));
+
+        List<String> pairs =
+                List.of(pair(name, current.sha()), pair(name, superseded.sha()), pair(name, withdrawn.sha()));
+        String catalogToken = tokenService
+                .create("alice", "catalog only", List.of(catalogService.name()), null)
+                .token();
+        String marketplaceToken =
+                tokenService.create("alice", "marketplace", List.of(name), null).token();
+
+        JsonNode viaCatalog = answers(catalogToken, pairs);
+        assertThat(state(viaCatalog, 0)).isEqualTo(HeldContentController.APPROVED);
+        assertThat(state(viaCatalog, 1))
+                .as("content cloned from an earlier catalog revision is still approved")
+                .isEqualTo(HeldContentController.APPROVED);
+        assertThat(state(viaCatalog, 2)).isEqualTo(HeldContentController.REVOKED);
+        assertThat(viaCatalog)
+                .as("the same answers, field for field, as a token scoped to the marketplace")
+                .isEqualTo(answers(marketplaceToken, pairs));
+        assertThat(body(catalogToken, pairs)).doesNotContain("compromised");
+
+        GitResult clone = gitClone(facadeUrl(name, catalogToken), newWorkDir("catalog-holder"));
+        assertThat(clone.exitCode())
+                .as("the catalog token still cannot fetch the constituent itself")
+                .isNotZero();
+    }
+
+    /**
+     * Only the served catalog's constituents are answered (GW_FACADE_0043, GW_FACADE_0032). A
+     * marketplace that never served, one whose every approval was withdrawn and so left the catalog,
+     * and the catalog's own name and commit all answer as a marketplace that does not exist; and a
+     * token scoped to some other marketplace gets nothing about a constituent from the catalog's
+     * existence.
+     */
+    @Test
+    @SVCs({"SVC_GW_FACADE_0051"})
+    void a_catalog_holder_learns_nothing_outside_the_served_catalog() throws Exception {
+        String constituent = uniqueName("incat");
+        Snapshot inCatalog = approve(registerAndIngest(constituent, createUpstream(DEFAULT_MANIFEST))
+                .snapshot()
+                .id());
+        String idle = uniqueName("idle");
+        Snapshot neverApproved =
+                registerAndIngest(idle, createUpstream(DEFAULT_MANIFEST)).snapshot();
+        String gone = uniqueName("gone");
+        Snapshot withdrawn = approve(registerAndIngest(gone, createUpstream(DEFAULT_MANIFEST))
+                .snapshot()
+                .id());
+        revocationService.revoke(withdrawn.id(), "withdrawn", RevocationService.ServeAfter.NOTHING, "root");
+        catalogService.rebuild();
+        CatalogService.CatalogInfo served = catalogService.served().orElseThrow();
+        assertThat(served.constituents().stream().map(CatalogService.Constituent::marketplace))
+                .as("the fixture: only the serving marketplace is a constituent")
+                .contains(constituent)
+                .doesNotContain(idle, gone);
+
+        String catalogToken = tokenService
+                .create("alice", "catalog only", List.of(catalogService.name()), null)
+                .token();
+        JsonNode answers = answers(
+                catalogToken,
+                List.of(
+                        pair(constituent, inCatalog.sha()),
+                        pair(uniqueName("absent"), inCatalog.sha()),
+                        pair(idle, neverApproved.sha()),
+                        pair(gone, withdrawn.sha()),
+                        pair(catalogService.name(), served.sha())));
+        assertThat(state(answers, 0)).as("the control").isEqualTo(HeldContentController.APPROVED);
+        for (int i = 2; i < answers.size(); i++) {
+            assertThat(withoutIdentity(answers.get(i)))
+                    .as("answer %d is the answer a nonexistent marketplace gets", i)
+                    .isEqualTo(withoutIdentity(answers.get(1)));
+        }
+        assertThat(state(answers, 1)).isEqualTo(HeldContentController.UNKNOWN);
+
+        String elsewhere =
+                tokenService.create("alice", "elsewhere", List.of(idle), null).token();
+        assertThat(state(answers(elsewhere, List.of(pair(constituent, inCatalog.sha()))), 0))
+                .as("a credential that does not reach the catalog is not answered for its constituents")
+                .isEqualTo(HeldContentController.UNKNOWN);
+    }
 
     /**
      * What a holder is told about content it has: approved, approved-though-superseded, withdrawn,

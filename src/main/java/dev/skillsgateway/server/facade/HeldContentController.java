@@ -1,6 +1,9 @@
 package dev.skillsgateway.server.facade;
 
 import dev.skillsgateway.server.auth.MarketplaceReach;
+import dev.skillsgateway.server.catalog.CatalogService;
+import dev.skillsgateway.server.catalog.CatalogService.CatalogInfo;
+import dev.skillsgateway.server.catalog.CatalogService.Constituent;
 import dev.skillsgateway.server.observability.GatewayMetrics;
 import dev.skillsgateway.server.persistence.MarketplaceName;
 import dev.skillsgateway.server.persistence.SnapshotRepository;
@@ -9,12 +12,17 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.eclipse.jgit.lib.ObjectId;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,6 +42,8 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @RestController
 public class HeldContentController {
+
+    private static final Logger log = LoggerFactory.getLogger(HeldContentController.class);
 
     /** Still approved, still fetchable — whether or not a later approval superseded it. */
     public static final String APPROVED = "approved";
@@ -61,10 +71,16 @@ public class HeldContentController {
     private final FetchAuditHook auditHook;
     private final GatewayMetrics metrics;
     private final MarketplaceReach reach;
+    private final CatalogService catalog;
 
     public HeldContentController(
-            SnapshotRepository snapshots, FetchAuditHook auditHook, GatewayMetrics metrics, MarketplaceReach reach) {
+            SnapshotRepository snapshots,
+            FetchAuditHook auditHook,
+            GatewayMetrics metrics,
+            MarketplaceReach reach,
+            CatalogService catalog) {
         this.reach = reach;
+        this.catalog = catalog;
         this.snapshots = snapshots;
         this.auditHook = auditHook;
         this.metrics = metrics;
@@ -89,21 +105,25 @@ public class HeldContentController {
                     + " A pair the gateway makes no positive statement about is answered 'unknown',"
                     + " which is never a pass: a client that holds such content should treat it as"
                     + " withdrawn. Authenticates with the same credentials the git facade accepts,"
-                    + " and answers only about marketplaces that credential could fetch.")
+                    + " and answers only about marketplaces that credential could fetch, or, for a"
+                    + " credential that may read the virtual catalog, the marketplaces the served"
+                    + " catalog revision includes.")
     @ApiResponse(responseCode = "200", description = "One state per requested pair, in the order asked")
     @ApiResponse(responseCode = "400", description = "Malformed request, or more pairs than one request may carry")
     @ApiResponse(responseCode = "401", description = "Unauthenticated")
-    @Requirements({"GW_FACADE_0031", "GW_FACADE_0032", "GW_AUTH_0094"})
+    @Requirements({"GW_FACADE_0031", "GW_FACADE_0032", "GW_FACADE_0043", "GW_AUTH_0094"})
     public HeldContentReport status(@RequestBody HeldContentRequest request) {
         List<Holding> holdings = validated(request);
         Authentication authentication = auditHook.currentAuthentication();
 
         // Scope first, before anything is looked up: the order resolvePublished establishes
         // (GW_AUTH_0006), so an out-of-scope pair never reaches a query whose timing could set it
-        // apart from a marketplace that does not exist.
+        // apart from a marketplace that does not exist. The catalog's constituents come from the
+        // served catalog commit, never from a snapshot lookup, and are read whatever the pairs name.
+        Set<String> constituents = catalogConstituents(authentication);
         List<SnapshotRepository.MarketplaceSha> askable = new ArrayList<>();
         for (Holding holding : holdings) {
-            if (reach.permits(authentication, holding.marketplace())) {
+            if (reach.permits(authentication, holding.marketplace()) || constituents.contains(holding.marketplace())) {
                 askable.add(new SnapshotRepository.MarketplaceSha(holding.marketplace(), holding.sha()));
             }
         }
@@ -118,6 +138,28 @@ public class HeldContentController {
             answers.add(answer(holding, found.get(holding)));
         }
         return new HeldContentReport(answers);
+    }
+
+    /**
+     * The marketplaces this credential may ask about because it may read the virtual catalog, which
+     * vendors their served content (GW_FACADE_0043): the constituents of the revision the facade
+     * serves now, and nothing while the catalog is disabled, not yet built or unreadable. This widens
+     * only the question; the facade and MCP still refuse the constituents to a catalog credential.
+     */
+    @Requirements({"GW_FACADE_0043"})
+    private Set<String> catalogConstituents(Authentication authentication) {
+        if (!catalog.enabled() || !reach.permits(authentication, catalog.name())) {
+            return Set.of();
+        }
+        try {
+            return catalog.served().map(CatalogInfo::constituents).orElse(List.of()).stream()
+                    .map(Constituent::marketplace)
+                    .collect(Collectors.toUnmodifiableSet());
+        } catch (IOException | RuntimeException e) {
+            // Fail closed: the pairs answer as they would for a credential without catalog reach.
+            log.warn("could not read the served catalog revision; catalog constituents answer unknown", e);
+            return Set.of();
+        }
     }
 
     /**
