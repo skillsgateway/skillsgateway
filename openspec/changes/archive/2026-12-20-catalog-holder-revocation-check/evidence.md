@@ -1,9 +1,17 @@
 # Evidence: catalog-holder-revocation-check
 
-One final fresh run of the gates after the last code edit, on commit `83a8cbc1`
-(`docs: catalog holders on the revocation check, mutation evidence`). Run
-2026-12-20 in a cloud container (JDK 25 Temurin, Maven 3.10.3, Docker). Later
-commits add only this file and the archive move.
+One final fresh run of the gates after the last code edit, on commit `76708f31`
+(`test(facade): mutation patches for the review fixes, script fails closed`). Run
+2026-12-20 in a cloud container (JDK 25 Temurin, Maven 3.10.3, Docker). The later
+commit adds only this file's update.
+
+The run was repeated after automated review of the first implementation
+(`83a8cbc1`) found that the constituent set was parsed from the catalog commit
+message, where a publisher's plugin name with line breaks could forge a
+constituent record. Constituents now come from the catalog tree, the catalog is
+read only when direct reach leaves a pair unsettled, and a test plants exactly
+that forgery (`a_constituent_record_forged_into_a_collision_name_authorizes_nothing`,
+SVC_GW_FACADE_0051); mutant 06 shows it fails when the message is read instead.
 
 Tier: `.claude/skills/old-coder` applies (the revocation check's disclosure rule,
 GW_FACADE_0032 — *The revocation check tells a caller nothing it could not already
@@ -33,16 +41,19 @@ The negative assertions of SVC_GW_FACADE_0051 held on the old code, as they must
 
 `mutation/run.sh` applies each patch, runs `HeldContentCatalogReachTests`,
 `HeldContentStatusTests` and `IdpBearerMarketplaceScopeTests`, reverts, and fails
-closed on a patch that does not apply, a compile error, or a tree not restored.
+closed on a patch that does not apply, a compile error, a run with no tests, a
+failing control, or a tree not restored, and reverts an active patch on interrupt.
 Full output: `mutation/RESULTS.txt`.
 
 ```
-00-control-comment-only: SURVIVED (rc=0) | Tests run: 18, Failures: 0
-01-catalog-reach-is-every-marketplace: KILLED (6 tests)
-02-ignores-enabled: KILLED (1 test)
-03-no-catalog-reach-needed: KILLED (4 tests, incl. the existing SVC_GW_FACADE_0032 and SVC_GW_AUTH_0117 tests)
-04-no-extension: KILLED (4 tests)
-05-unreadable-catalog-fails-the-request: KILLED (1 test)
+00-control-comment-only: SURVIVED (rc=0) | Tests run: 20, Failures: 0
+01-catalog-reach-is-every-marketplace: KILLED
+02-ignores-enabled: KILLED
+03-no-catalog-reach-needed: KILLED (incl. the existing SVC_GW_FACADE_0032 and SVC_GW_AUTH_0117 tests)
+04-no-extension: KILLED
+05-unreadable-catalog-fails-the-request: KILLED
+06-constituents-from-the-message: KILLED (incl. the forged-collision test)
+07-reads-the-catalog-for-settled-pairs: KILLED
 exit=0
 ```
 
@@ -50,7 +61,7 @@ exit=0
 
 ```
 $ mvn clean verify            # the wrapper's distribution host is unreachable here; same Maven 3.10.3
-[INFO] Tests run: 1504, Failures: 0, Errors: 0, Skipped: 9
+[INFO] Tests run: 1506, Failures: 0, Errors: 0, Skipped: 9
 [INFO] BUILD SUCCESS
 [INFO] Total time:  09:42 min
 
@@ -73,7 +84,7 @@ The 45 are the e2e-only requirements, unverified locally because pnpm e2e cannot
 run here; CI's Traceability job on the PR head carries the full PASS.
 
 $ openspec validate --all --strict
-Totals: 31 passed, 0 failed (31 items)
+Totals: 30 passed, 0 failed (30 items)
 
 $ mkdocs build --strict
 INFO    -  Documentation built in 1.64 seconds
