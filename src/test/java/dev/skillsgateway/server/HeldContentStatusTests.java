@@ -62,6 +62,60 @@ class HeldContentStatusTests extends AbstractGatewayTest {
     private CatalogService catalogService;
 
     /**
+     * The constituent set is authorization, so it is read from what only the gateway writes
+     * (GW_FACADE_0043). The catalog commit message also carries collision lines whose names come
+     * from publishers' manifests: two marketplaces contesting a plugin name that carries a line
+     * break and a forged {@code <marketplace> <sha>} record put that record into the message. It
+     * must not make a withdrawn marketplace, which left the catalog, answerable to a catalog holder.
+     */
+    @Test
+    @SVCs({"SVC_GW_FACADE_0051"})
+    void a_constituent_record_forged_into_a_collision_name_authorizes_nothing() throws Exception {
+        String victim = uniqueName("victim");
+        Snapshot withdrawn = approve(registerAndIngest(victim, createUpstream(DEFAULT_MANIFEST))
+                .snapshot()
+                .id());
+        revocationService.revoke(withdrawn.id(), "withdrawn", RevocationService.ServeAfter.NOTHING, "root");
+
+        // Ends in a line break too, so the forged record is a whole line of its own in the message.
+        String forged = "\\n" + victim + " " + withdrawn.sha() + "\\nx";
+        String first = uniqueName("inj");
+        String second = first + "-b";
+        Snapshot firstApproved = approve(registerAndIngest(first, createUpstream(manifestNaming("b-c" + forged)))
+                .snapshot()
+                .id());
+        Snapshot secondApproved = approve(registerAndIngest(second, createUpstream(manifestNaming("c" + forged)))
+                .snapshot()
+                .id());
+        try {
+            catalogService.rebuild();
+            assertThat(catalogService.served().orElseThrow().constituents())
+                    .as("the fixture: a reader of the message would take the forged line for a constituent")
+                    .contains(new CatalogService.Constituent(victim, withdrawn.sha()));
+
+            String catalogToken = tokenService
+                    .create("alice", "catalog only", List.of(catalogService.name()), null)
+                    .token();
+            assertThat(state(answers(catalogToken, List.of(pair(victim, withdrawn.sha()))), 0))
+                    .as("a forged message line is not a constituent")
+                    .isEqualTo(HeldContentController.UNKNOWN);
+            assertThat(state(answers(catalogToken, List.of(pair(first, firstApproved.sha()))), 0))
+                    .as("the control: a real constituent is answered")
+                    .isEqualTo(HeldContentController.APPROVED);
+        } finally {
+            // The catalog is shared by this context, and every rebuild records a standing collision
+            // on the ledger, so it must not outlive this test.
+            revocationService.revoke(firstApproved.id(), "fixture", RevocationService.ServeAfter.NOTHING, "root");
+            revocationService.revoke(secondApproved.id(), "fixture", RevocationService.ServeAfter.NOTHING, "root");
+            catalogService.rebuild();
+        }
+    }
+
+    private static String manifestNaming(String pluginName) {
+        return DEFAULT_MANIFEST.replace("\"name\": \"hello\"", "\"name\": \"" + pluginName + "\"");
+    }
+
+    /**
      * A catalog-only holder is answered for a constituent as a holder of that marketplace is
      * (GW_FACADE_0043): the current commit, one it may have cloned before a later approval, and one
      * since withdrawn while the marketplace still serves something. Compared field for field with a

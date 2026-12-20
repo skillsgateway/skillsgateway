@@ -10,8 +10,6 @@ import static org.mockito.Mockito.when;
 
 import dev.skillsgateway.server.auth.MarketplaceReach;
 import dev.skillsgateway.server.catalog.CatalogService;
-import dev.skillsgateway.server.catalog.CatalogService.CatalogInfo;
-import dev.skillsgateway.server.catalog.CatalogService.Constituent;
 import dev.skillsgateway.server.facade.HeldContentController.HeldContentQuery;
 import dev.skillsgateway.server.facade.HeldContentController.HeldContentRequest;
 import dev.skillsgateway.server.observability.GatewayMetrics;
@@ -21,9 +19,8 @@ import io.github.reqstool.annotations.SVCs;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
-import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.core.Authentication;
@@ -52,9 +49,6 @@ class HeldContentCatalogReachTests {
             reach,
             catalog);
 
-    private static final CatalogInfo SERVED = new CatalogInfo(
-            "catalog", "b".repeat(40), Instant.EPOCH, List.of(new Constituent(CONSTITUENT, SHA)), List.of());
-
     /** Reach only to the catalog, unless a test says otherwise. */
     private void catalogOnly(boolean enabled) {
         when(auditHook.currentAuthentication()).thenReturn(authentication);
@@ -77,7 +71,7 @@ class HeldContentCatalogReachTests {
     @SVCs({"SVC_GW_FACADE_0050"})
     void a_constituent_of_the_served_catalog_is_asked_about() throws Exception {
         catalogOnly(true);
-        when(catalog.served()).thenReturn(Optional.of(SERVED));
+        when(catalog.servedConstituents()).thenReturn(Set.of(CONSTITUENT));
 
         assertThat(asked()).containsExactly(new MarketplaceSha(CONSTITUENT, SHA));
     }
@@ -86,17 +80,17 @@ class HeldContentCatalogReachTests {
     @SVCs({"SVC_GW_FACADE_0051"})
     void a_disabled_catalog_widens_nothing_and_is_not_even_read() throws Exception {
         catalogOnly(false);
-        when(catalog.served()).thenReturn(Optional.of(SERVED));
+        when(catalog.servedConstituents()).thenReturn(Set.of(CONSTITUENT));
 
         assertThat(asked()).isEmpty();
-        verify(catalog, never()).served();
+        verify(catalog, never()).servedConstituents();
     }
 
     @Test
     @SVCs({"SVC_GW_FACADE_0051"})
     void a_catalog_not_yet_built_widens_nothing() throws Exception {
         catalogOnly(true);
-        when(catalog.served()).thenReturn(Optional.empty());
+        when(catalog.servedConstituents()).thenReturn(Set.of());
 
         assertThat(asked()).isEmpty();
     }
@@ -105,7 +99,7 @@ class HeldContentCatalogReachTests {
     @SVCs({"SVC_GW_FACADE_0051"})
     void an_unreadable_catalog_fails_closed_rather_than_failing_the_request() throws Exception {
         catalogOnly(true);
-        when(catalog.served()).thenThrow(new IOException("ref lock"));
+        when(catalog.servedConstituents()).thenThrow(new IOException("ref lock"));
 
         assertThat(asked()).isEmpty();
     }
@@ -115,19 +109,27 @@ class HeldContentCatalogReachTests {
     void a_credential_without_catalog_reach_is_not_widened() throws Exception {
         catalogOnly(true);
         when(reach.permits(eq(authentication), eq("catalog"))).thenReturn(false);
-        when(catalog.served()).thenReturn(Optional.of(SERVED));
+        when(catalog.servedConstituents()).thenReturn(Set.of(CONSTITUENT));
 
         assertThat(asked()).isEmpty();
-        verify(catalog, never()).served();
+        verify(catalog, never()).servedConstituents();
+    }
+
+    @Test
+    @SVCs({"SVC_GW_FACADE_0050"})
+    void pairs_direct_reach_settles_never_read_the_catalog() throws Exception {
+        catalogOnly(true);
+        when(reach.permits(authentication, CONSTITUENT)).thenReturn(true);
+
+        assertThat(asked()).containsExactly(new MarketplaceSha(CONSTITUENT, SHA));
+        verify(catalog, never()).servedConstituents();
     }
 
     @Test
     @SVCs({"SVC_GW_FACADE_0051"})
     void a_marketplace_outside_the_served_revision_is_not_asked_about() throws Exception {
         catalogOnly(true);
-        when(catalog.served())
-                .thenReturn(Optional.of(new CatalogInfo(
-                        "catalog", "b".repeat(40), Instant.EPOCH, List.of(new Constituent("other", SHA)), List.of())));
+        when(catalog.servedConstituents()).thenReturn(Set.of("other"));
 
         assertThat(asked()).isEmpty();
     }

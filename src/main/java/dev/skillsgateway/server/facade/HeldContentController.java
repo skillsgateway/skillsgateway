@@ -2,8 +2,6 @@ package dev.skillsgateway.server.facade;
 
 import dev.skillsgateway.server.auth.MarketplaceReach;
 import dev.skillsgateway.server.catalog.CatalogService;
-import dev.skillsgateway.server.catalog.CatalogService.CatalogInfo;
-import dev.skillsgateway.server.catalog.CatalogService.Constituent;
 import dev.skillsgateway.server.observability.GatewayMetrics;
 import dev.skillsgateway.server.persistence.MarketplaceName;
 import dev.skillsgateway.server.persistence.SnapshotRepository;
@@ -19,7 +17,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.eclipse.jgit.lib.ObjectId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -118,13 +115,24 @@ public class HeldContentController {
 
         // Scope first, before anything is looked up: the order resolvePublished establishes
         // (GW_AUTH_0006), so an out-of-scope pair never reaches a query whose timing could set it
-        // apart from a marketplace that does not exist. The catalog's constituents come from the
-        // served catalog commit, never from a snapshot lookup, and are read whatever the pairs name.
-        Set<String> constituents = catalogConstituents(authentication);
+        // apart from a marketplace that does not exist. Direct reach first; the catalog's
+        // constituents, read from the served catalog tree and never from a snapshot lookup, are
+        // consulted once and only for pairs direct reach did not settle (GW_FACADE_0043).
         List<SnapshotRepository.MarketplaceSha> askable = new ArrayList<>();
+        List<Holding> unsettled = new ArrayList<>();
         for (Holding holding : holdings) {
-            if (reach.permits(authentication, holding.marketplace()) || constituents.contains(holding.marketplace())) {
+            if (reach.permits(authentication, holding.marketplace())) {
                 askable.add(new SnapshotRepository.MarketplaceSha(holding.marketplace(), holding.sha()));
+            } else {
+                unsettled.add(holding);
+            }
+        }
+        if (!unsettled.isEmpty()) {
+            Set<String> constituents = catalogConstituents(authentication);
+            for (Holding holding : unsettled) {
+                if (constituents.contains(holding.marketplace())) {
+                    askable.add(new SnapshotRepository.MarketplaceSha(holding.marketplace(), holding.sha()));
+                }
             }
         }
 
@@ -143,7 +151,7 @@ public class HeldContentController {
     /**
      * The marketplaces this credential may ask about because it may read the virtual catalog, which
      * vendors their served content (GW_FACADE_0043): the constituents of the revision the facade
-     * serves now, and nothing while the catalog is disabled, not yet built or unreadable. This widens
+     * serves now, read from its tree, and nothing while the catalog is disabled, not yet built or unreadable. This widens
      * only the question; the facade and MCP still refuse the constituents to a catalog credential.
      */
     @Requirements({"GW_FACADE_0043"})
@@ -152,9 +160,7 @@ public class HeldContentController {
             return Set.of();
         }
         try {
-            return catalog.served().map(CatalogInfo::constituents).orElse(List.of()).stream()
-                    .map(Constituent::marketplace)
-                    .collect(Collectors.toUnmodifiableSet());
+            return catalog.servedConstituents();
         } catch (IOException | RuntimeException e) {
             // Fail closed: the pairs answer as they would for a credential without catalog reach.
             log.warn("could not read the served catalog revision; catalog constituents answer unknown", e);
