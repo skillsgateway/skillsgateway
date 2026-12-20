@@ -163,8 +163,16 @@ curl -sS -u "token:$SKILLS_GATEWAY_PAT" \
     direction. Treat `unknown`, a refusal, and an unreachable gateway alike:
     **not approved**.
 
-**Cloned the catalog?** Ask about each constituent by its own name and commit,
-which the catalog commit lists one per line (`git -C <clone> log -1 --format=%B`).
+**Cloned the catalog?** Ask about each constituent by its own name and commit.
+The catalog commit's message lists them one `<marketplace> <sha>` per line, after
+its title and before any `collision` line. Stop at the first `collision` line:
+collision lines carry plugin names that publishers chose, so what follows is not
+a constituent record, even where a line looks like one.
+
+```bash
+git -C <clone> log -1 --format=%B | sed '1,2d; /^collision /,$d'
+```
+
 A token scoped only to the catalog is answered for every marketplace the catalog
 serves now; one that has since left the catalog answers `unknown`.
 

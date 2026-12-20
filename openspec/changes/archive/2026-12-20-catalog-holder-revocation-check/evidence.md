@@ -94,3 +94,7 @@ INFO    -  Documentation built in 1.64 seconds
 
 Budgets: `ConfigSurfaceBudgetTests` and `ContextBudgetTests` unchanged and passing
 (no configuration leaf, no new Spring context).
+
+After this run, one docs-only edit: `docs/manual/guides/client-enforcement.md` now
+tells a catalog holder to stop reading constituent lines at the first `collision`
+line. `mkdocs build --strict` passes after it; no code changed.
