@@ -1,9 +1,18 @@
 # Evidence: resolve-git-subdir-plugin-sources
 
-One final fresh run of the gates after the last code edit, on commit `f33d6255`
-(`test(ingestion): mutation patches for git-subdir resolution`), rebased on main
-`d58be8a5`. Run 2026-12-23 in a cloud container (JDK 25 Temurin, Maven 3.10.3,
-Docker). Later commits add only this file and the archive.
+One final fresh run of the gates after the last code edit, on commit `a16b78b2`
+(`style(ingestion): format PluginSourceTests`), on main `d58be8a5`. Run
+2026-12-23 in a cloud container (JDK 25 Temurin, Maven 3.10.3, Docker). The
+later commit adds only this file's update.
+
+This is the second run. Automated review of the first (`f33d6255`) found that
+the control-character check let the C1 range (U+0080 to U+009F, NEL among
+them) through to the fetch; it now uses `Character.isISOControl`, and
+`PluginSourceTests` refuses U+0085 and U+009F while still accepting ordinary
+non-ASCII names. Review also tightened the mutation runner (apply and revert
+are checked, logs go to a directory of the run's own, and a kill needs a failed
+assertion, so an infrastructure error stops the run) and made the docs separate
+the whole-repository fetch and its limits from the subtree measurements.
 
 Tier: `.claude/skills/old-coder` applies. Ingestion is a trust boundary: this
 change makes the gateway choose which part of a repository it did not write
@@ -45,8 +54,9 @@ upstream fixture commits with the current time.
 `mutation/run.sh` applies each patch, runs `PluginSourceTests`,
 `ExternalSourceAdmissionTests`, `SnapshotClosureDigestTests`,
 `ManifestRewriterTests` and `GitSubdirResolutionTests`, reverts, and fails closed
-(script from the previous change, with `grep -a`: a refused path's control
-character reaches the test log). Full output: `mutation/RESULTS.txt`.
+(hardened after review, see above; `grep -a` because a refused path's control
+character reaches the test log). Full output: `mutation/RESULTS.txt`, rerun
+after the C1 fix with patch 04 regenerated against the new check.
 
 ```
 00-control-comment-only: SURVIVED (rc=0) | Tests run: 63, Failures: 0
@@ -73,7 +83,7 @@ exit=0
 $ mvn clean verify            # the wrapper's distribution host is unreachable here; same Maven 3.10.3
 [INFO] Tests run: 1523, Failures: 0, Errors: 0, Skipped: 9
 [INFO] BUILD SUCCESS
-[INFO] Total time:  15:26 min
+[INFO] Total time:  09:38 min
 
 $ (cd src/main/frontend && pnpm test:stories)
  Test Files  32 passed (32)
@@ -93,11 +103,17 @@ GW_INGEST_0077, GW_INGEST_0077.1 – GW_INGEST_0077.4 complete
 The 45 are the e2e-only requirements, unverified locally because pnpm e2e cannot
 run here; CI's Traceability job on the PR head carries the full PASS.
 
+CI on the first head (`acf239d4`): `Build & gates` failed once in
+`UpstreamGitHubAppIntegrationTests.each_api_refusal_is_reported_with_its_own_reason`
+(the closed-port GitHub App case answered "refused the App's key"), a suite and
+code path this change does not touch; it passed locally in both runs here and
+on the job's one re-run.
+
 $ openspec validate --all --strict
-Totals: 31 passed, 0 failed (31 items)
+Totals: 30 passed, 0 failed (30 items)
 
 $ mkdocs build --strict
-INFO    -  Documentation built in 3.12 seconds
+INFO    -  Documentation built in 1.72 seconds
 ```
 
 Budgets: `ConfigSurfaceBudgetTests` and `ContextBudgetTests` unchanged and
