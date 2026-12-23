@@ -5481,3 +5481,23 @@ cases:
       WHEN it is used 11 hours and then 13 hours after it began
       THEN the first request is honoured and the second is answered as signed out
     revision: "0.7.0"
+
+  - id: SVC_GW_APPROVAL_0045
+    requirement_ids: ["GW_APPROVAL_0044.8"]
+    title: The surface comparison reads every manifest entry of a root and keeps each plugin's hooks apart
+    verification: automated-test
+    description: |
+      GIVEN two entries over one root where only the second declares extra skills, and two plugins where one already has a hook
+      WHEN a hook is added in a file only the second entry declares, and the same hook is added to the other plugin
+      THEN each comparison reports a change
+    revision: "0.7.0"
+
+  - id: SVC_GW_VETTING_0082
+    requirement_ids: ["GW_VETTING_0047"]
+    title: A hook in a command's frontmatter is part of the surface
+    verification: automated-test
+    description: |
+      GIVEN a plugin with a command
+      WHEN the command's frontmatter gains a hook
+      THEN the hook is read, so the comparison reports a change
+    revision: "0.7.0"

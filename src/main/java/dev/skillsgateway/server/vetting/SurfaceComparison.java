@@ -256,7 +256,7 @@ public final class SurfaceComparison {
 
     private static Read read(Repository repo, RevCommit commit) throws IOException {
         RecordingFiles files = RecordingFiles.of(repo, commit);
-        Map<String, String> roots = new LinkedHashMap<>();
+        Map<String, List<String>> roots = new LinkedHashMap<>();
         PluginComponents.Manifest manifest = null;
         if (files.paths().contains(MANIFEST_PATH)) {
             byte[] content = files.read(MANIFEST_PATH);
@@ -273,18 +273,14 @@ public final class SurfaceComparison {
                 return Read.failed("the manifest declares %d plugins, past the %d that are read"
                         .formatted(entries.size(), ManifestPolicy.MAX_PLUGINS));
             }
-            for (int i = 0; i < entries.size(); i++) {
-                var source = entries.get(i).path("source");
-                String root = source.isString() ? PluginComponents.normalizeRoot(source.asString("")) : null;
-                if (root != null) {
-                    roots.putIfAbsent(root, "/plugins/" + i);
-                }
-            }
+            // Every entry that declares components, not the first of each root (GW_APPROVAL_0044.8).
+            roots.putAll(PluginComponents.entriesByRoot(manifest, ManifestPolicy.MAX_PLUGINS));
         }
         for (String path : files.paths()) {
             if (path.equals(PLUGIN_JSON) || path.endsWith("/" + PLUGIN_JSON)) {
                 roots.putIfAbsent(
-                        path.substring(0, path.length() - PLUGIN_JSON.length()).replaceAll("/$", ""), null);
+                        path.substring(0, path.length() - PLUGIN_JSON.length()).replaceAll("/$", ""),
+                        Collections.singletonList(null));
             }
         }
         if (roots.size() > ExecutableSurfaceVetter.MAX_PLUGIN_ROOTS) {
@@ -294,10 +290,14 @@ public final class SurfaceComparison {
 
         Map<String, String> declarations = new LinkedHashMap<>();
         Set<String> launchTargets = new LinkedHashSet<>();
-        for (Map.Entry<String, String> entry : roots.entrySet()) {
-            String root = entry.getKey();
-            PluginComponents.Components components =
-                    PluginComponents.read(files, root, entry.getValue() == null ? null : manifest, entry.getValue());
+        record Pointed(String root, String pointer) {}
+        List<Pointed> plugins = new ArrayList<>();
+        roots.forEach((root, pointers) -> pointers.forEach(pointer -> plugins.add(new Pointed(root, pointer))));
+        PluginComponents.Cache cache = new PluginComponents.Cache();
+        for (Pointed plugin : plugins) {
+            String root = plugin.root();
+            PluginComponents.Components components = PluginComponents.read(
+                    files, root, plugin.pointer() == null ? null : manifest, plugin.pointer(), cache);
             if (!components.hookProblems().isEmpty()) {
                 PluginComponents.Problem problem = components.hookProblems().getFirst();
                 return Read.failed(problem.path() + ": " + problem.message());
@@ -307,6 +307,7 @@ public final class SurfaceComparison {
                         String.join(
                                 "\u0000",
                                 "hook",
+                                root,
                                 hook.event(),
                                 str(hook.matcher()),
                                 hook.type(),

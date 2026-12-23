@@ -339,6 +339,11 @@ public final class PluginComponents {
                 reader.frontmatterHooks(agent.path(), "agent " + agent.name(), hooks);
             }
         }
+        for (Component command : commands) {
+            if (!command.path().contains(":")) {
+                reader.frontmatterHooks(command.path(), "command " + command.name(), hooks);
+            }
+        }
         return new Components(
                 List.copyOf(commands),
                 List.copyOf(agents),
