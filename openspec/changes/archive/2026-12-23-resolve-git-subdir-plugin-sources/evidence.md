@@ -56,7 +56,12 @@ upstream fixture commits with the current time.
 `ManifestRewriterTests` and `GitSubdirResolutionTests`, reverts, and fails closed
 (hardened after review, see above; `grep -a` because a refused path's control
 character reaches the test log). Full output: `mutation/RESULTS.txt`, rerun
-after the C1 fix with patch 04 regenerated against the new check.
+after the C1 fix with patch 04 regenerated against the new check, and again
+after a second review round made the runner check every errored test against
+`mutation/expected-errors.tsv`. Only mutant 04 errors, and only as it should:
+without the control-character check a NUL path reaches the fetch, and its
+violation fails the PostgreSQL insert (`invalid byte sequence for encoding
+"UTF8": 0x00`), the hazard the check exists for. Any other error stops the run.
 
 ```
 00-control-comment-only: SURVIVED (rc=0) | Tests run: 63, Failures: 0

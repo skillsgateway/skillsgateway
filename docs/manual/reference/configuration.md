@@ -555,7 +555,8 @@ skills-gateway:
 
       # The types an enabled gateway will consider. Only types something can
       # resolve belong here — the allowlist never advertises a form nothing
-      # implements, and today only github resolves.
+      # implements. github and git-subdir resolve; the shipped default lists
+      # github only.
       allowed-types: [github]
 
       # Exact hosts the derived clone URL may name; empty means any host. Never

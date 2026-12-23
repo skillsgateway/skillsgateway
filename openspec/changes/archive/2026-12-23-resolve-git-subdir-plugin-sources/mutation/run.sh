@@ -3,7 +3,9 @@
 # Fails closed: a patch that does not apply or revert, a build that cannot compile or run, a run whose
 # only failures are errors (an exception, not an assertion: a fixture or the machine, not the mutant),
 # a failing control, or a tree not restored stops the run with a nonzero exit; none of them is ever
-# counted as a kill. A kill needs at least one failed assertion.
+# counted as a kill. A kill needs at least one failed assertion, and every test that errored (threw
+# rather than failed an assertion) must match the pattern expected-errors.tsv gives for that mutant:
+# an error the mutant is known to cause, never an unexplained one.
 # grep -a throughout: a refused path with a control character puts that byte in the test log.
 # Logs go to a directory of this invocation's own, so two runs cannot read each other's.
 # Uses the caller's JAVA_HOME and PATH; set MVN to use a Maven other than the wrapper.
@@ -46,6 +48,15 @@ for p in "$HERE"/*.patch; do
   esac
   if [ $rc -eq 0 ]; then echo "$n: SURVIVED | $total"; continue; fi
   [ "$failures" -gt 0 ] || { echo "$n: EXECUTION-ERROR (rc=$rc, errors but no failed assertion), see $log"; exit 1; }
+  errors=$(echo "$total" | sed -E 's/.*Errors: ([0-9]+).*/\1/')
+  if [ "$errors" -gt 0 ]; then
+    expected=$(grep -av '^#' "$HERE/expected-errors.tsv" | awk -F '\t' -v m="$n" '$1 == m { print $2 }')
+    [ -n "$expected" ] || { echo "$n: UNEXPECTED-ERROR ($errors errored, none expected), see $log"; exit 1; }
+    while IFS= read -r block; do
+      echo "$block" | grep -aqE -- "$expected" \
+        || { echo "$n: UNEXPECTED-ERROR (an error not matching '$expected'), see $log"; exit 1; }
+    done < <(grep -aA3 '<<< ERROR!' "$log" | awk 'BEGIN { RS = "--\n" } { gsub("\n", " "); print }')
+  fi
   failed=$(grep -aE "^\[ERROR\]   [A-Za-z]+Tests\.[a-zA-Z_]+" "$log" | sed 's/^\[ERROR\]   //; s/:.*//' | sort -u | tr '\n' ' ')
   echo "$n: KILLED by $failed| $total"
 done

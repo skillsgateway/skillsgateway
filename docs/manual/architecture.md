@@ -214,7 +214,8 @@ flowchart LR
   marketplace repo, parses the manifest, **resolves every plugin
   source** (relative paths, external git URLs, GitHub refs), and snapshots the
   whole closure into content-addressed storage keyed by commit SHA.
-  **Shipped scope: local sources by default, `github` when enabled.** Plugins
+  **Shipped scope: local sources by default; `github` when enabled, and
+  `git-subdir` when also added to `allowed-types`.** Plugins
   must live inside the marketplace repo as relative paths unless
   `skills-gateway.ingestion.external-sources` is enabled, which it is not by
   default; `git`, `npm` and `archive` remain rejected fail-closed
