@@ -127,7 +127,7 @@
 
 ## 7. Gates, evidence, mutation
 
-- [ ] 7.1 Mutation pass over `GitSubdir.isPlainRelativePath`, the segment walk,
+- [x] 7.1 Mutation pass over `GitSubdir.isPlainRelativePath`, the segment walk,
       the (URL, path) cache key, and the conditional framing in `canonical()`.
       Every mutant is killed, or the survivor is argued in `evidence.md`
 - [ ] 7.2 Run every gate from AGENTS.md fresh after the last code edit

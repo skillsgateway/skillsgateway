@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java b/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java
+index 5cd9f9e2..02476dba 100644
+--- a/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java
++++ b/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java
+@@ -142,7 +142,7 @@ public sealed interface PluginSource {
+                 }
+             }
+             // -1 keeps trailing empty segments, so "a/" is refused rather than read as "a".
+-            for (String segment : path.split("/", -1)) {
++            for (String segment : path.split("/")) {
+                 if (segment.isEmpty()) {
+                     return "the path has an empty segment";
+                 }

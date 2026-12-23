@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java b/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java
+index 5cd9f9e2..b7b96917 100644
+--- a/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java
++++ b/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java
+@@ -137,7 +137,7 @@ public sealed interface PluginSource {
+                 if (character == '\\') {
+                     return "the path contains a backslash";
+                 }
+-                if (character < 0x20 || character == 0x7F) {
++                if (false) {
+                     return "the path contains a control character";
+                 }
+             }

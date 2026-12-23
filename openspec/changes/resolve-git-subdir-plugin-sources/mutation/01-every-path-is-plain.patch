@@ -1,0 +1,14 @@
+diff --git a/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java b/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java
+index 5cd9f9e2..47412397 100644
+--- a/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java
++++ b/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java
+@@ -126,6 +126,9 @@ public sealed interface PluginSource {
+          */
+         @Requirements({"GW_INGEST_0077.1"})
+         public String pathDefect() {
++            if (true) {
++                return null;
++            }
+             if (path == null || path.isEmpty()) {
+                 return "the path is empty";
+             }
