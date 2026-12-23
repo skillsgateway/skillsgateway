@@ -235,7 +235,7 @@ public class MarketplaceRegistrationService {
         } catch (UpstreamException e) {
             log.warn(
                     "upstream of marketplace '{}' could not be read at registration: {}",
-                    name,
+                    name.replaceAll("\\R", " "),
                     String.valueOf(e.getMessage()).replaceAll("\\R", " "));
             if (reachability == Reachability.REFUSE) {
                 throw e;
