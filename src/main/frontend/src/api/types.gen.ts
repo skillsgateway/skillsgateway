@@ -1789,7 +1789,7 @@ export interface paths {
         put?: never;
         /**
          * Ask whether content a client already holds is still approved
-         * @description Answers one state per marketplace-and-commit pair, in the order asked. A pair the gateway makes no positive statement about is answered 'unknown', which is never a pass: a client that holds such content should treat it as withdrawn. Authenticates with the same credentials the git facade accepts, and answers only about marketplaces that credential could fetch.
+         * @description Answers one state per marketplace-and-commit pair, in the order asked. A pair the gateway makes no positive statement about is answered 'unknown', which is never a pass: a client that holds such content should treat it as withdrawn. Authenticates with the same credentials the git facade accepts, and answers only about marketplaces that credential could fetch, or, for a credential that may read the virtual catalog, the marketplaces the served catalog revision includes.
          */
         post: operations["status"];
         delete?: never;

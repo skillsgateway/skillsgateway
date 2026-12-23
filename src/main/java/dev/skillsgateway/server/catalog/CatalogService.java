@@ -6,6 +6,7 @@ import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.observability.GatewayMetrics;
 import dev.skillsgateway.server.persistence.ActorType;
 import dev.skillsgateway.server.persistence.Marketplace;
+import dev.skillsgateway.server.persistence.MarketplaceName;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.storage.GitObjectTransfer;
 import dev.skillsgateway.server.storage.GitStorage;
@@ -21,6 +22,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import org.eclipse.jgit.lib.CommitBuilder;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.FileMode;
@@ -258,6 +261,39 @@ public class CatalogService {
                     .toList();
             return Optional.of(new CatalogInfo(
                     name(), tip.name(), Instant.ofEpochSecond(commit.getCommitTime()), constituents, collisions));
+        }
+    }
+
+    /**
+     * The marketplaces the served catalog revision vendors, read from its tree rather than its
+     * message (GW_FACADE_0043). This answers an authorization question, so it reads only what the
+     * gateway alone writes: the root's subdirectories are named by {@link #rebuild} from
+     * marketplace names, while the message also carries publisher-supplied plugin names on its
+     * collision lines. Empty when the catalog is not served.
+     */
+    @Requirements({"GW_FACADE_0043"})
+    public Set<String> servedConstituents() throws IOException {
+        Optional<Repository> serving = storage.publishedIfServing(properties.name());
+        if (serving.isEmpty()) {
+            return Set.of();
+        }
+        try (Repository catalog = serving.get();
+                RevWalk walk = new RevWalk(catalog);
+                TreeWalk tree = new TreeWalk(catalog)) {
+            ObjectId tip = catalog.resolve(MAIN);
+            if (tip == null) {
+                return Set.of();
+            }
+            tree.addTree(walk.parseCommit(tip).getTree());
+            tree.setRecursive(false);
+            Set<String> names = new TreeSet<>();
+            while (tree.next()) {
+                String name = tree.getNameString();
+                if (tree.isSubtree() && !MANIFEST_DIR.equals(name) && MarketplaceName.isValid(name)) {
+                    names.add(name);
+                }
+            }
+            return Set.copyOf(names);
         }
     }
 

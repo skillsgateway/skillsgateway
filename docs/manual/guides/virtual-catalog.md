@@ -40,6 +40,12 @@ Rebuilds happen on their own at the two moments the served estate changes:
 - a **revocation** unpublishes one → the marketplace leaves the catalog, with
   no operator action.
 
+A clone made before a revocation still holds the withdrawn content. Its holder
+finds out with the
+[revocation check](../reference/git-facade.md#catalog-holders), asking about
+each constituent by name and commit; a catalog-only token is answered for every
+marketplace the catalog serves now.
+
 With several instances of the gateway, a rebuild moves the catalog only if no
 other rebuild moved it since this one started reading. One that lost that race
 reads the estate again and recomposes, so a revision composed before a
