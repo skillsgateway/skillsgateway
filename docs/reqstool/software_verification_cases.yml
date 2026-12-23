@@ -5461,3 +5461,23 @@ cases:
       WHEN the ledger trim runs
       THEN the first identity's older delivery of the first commit and the subdirectory listing are removed, each identity's most recent delivery of each commit survives, and the revocation report for each commit still names every identity it reached
     revision: "0.6.0"
+
+  - id: SVC_GW_AUTH_0121
+    requirement_ids: ["GW_AUTH_0095"]
+    title: An administrator's revocation ends the principal's sessions and nobody else's
+    verification: automated-test
+    description: |
+      GIVEN a principal signed in twice through the identity provider
+      WHEN an administrator revokes another principal's tokens, and then this principal's
+      THEN both sessions survive the first and neither is honoured after the second
+    revision: "0.7.0"
+
+  - id: SVC_GW_AUTH_0122
+    requirement_ids: ["GW_AUTH_0096"]
+    title: A session past the absolute lifetime is refused however active
+    verification: automated-test
+    description: |
+      GIVEN a signed-in session in continuous use under the default lifetime
+      WHEN it is used 11 hours and then 13 hours after it began
+      THEN the first request is honoured and the second is answered as signed out
+    revision: "0.7.0"

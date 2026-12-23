@@ -30,11 +30,17 @@ public class PrincipalTokenController {
     private final TokenService tokenService;
     private final RoleService roleService;
     private final AdminAuditLogger auditLogger;
+    private final BrowserSessions browserSessions;
 
-    public PrincipalTokenController(TokenService tokenService, RoleService roleService, AdminAuditLogger auditLogger) {
+    public PrincipalTokenController(
+            TokenService tokenService,
+            RoleService roleService,
+            AdminAuditLogger auditLogger,
+            BrowserSessions browserSessions) {
         this.tokenService = tokenService;
         this.roleService = roleService;
         this.auditLogger = auditLogger;
+        this.browserSessions = browserSessions;
     }
 
     @Schema(description = "The personal tokens an administrative revocation revoked")
@@ -43,7 +49,10 @@ public class PrincipalTokenController {
             String principal,
 
             @Schema(description = "Ids of the tokens that were live and are now revoked; empty when none were")
-            List<Long> revokedTokenIds) {}
+            List<Long> revokedTokenIds,
+
+            @Schema(description = "How many browser sessions of the principal were ended")
+            int endedSessions) {}
 
     @GetMapping
     @Requirements({"GW_AUTH_0055"})
@@ -62,24 +71,27 @@ public class PrincipalTokenController {
     }
 
     @DeleteMapping
-    @Requirements({"GW_AUTH_0055"})
+    @Requirements({"GW_AUTH_0055", "GW_AUTH_0095"})
     @Tag(name = "Tokens")
     @Operation(
             summary = "Revoke all of a principal's personal tokens",
             description = "Revokes every live personal access token and session credential the principal"
-                    + " holds, effective on each one's next request. Machine credentials are left alone. The"
+                    + " holds and ends every browser session of theirs, effective on each one's next request."
+                    + " Machine credentials are left alone. The"
                     + " revocation is audit-logged with the ids it revoked, including when there were none.")
     @ApiResponse(responseCode = "200", description = "Revoked; the ids revoked, empty when none were live")
     @ApiResponse(responseCode = "403", description = "The caller does not hold the admin role")
     public RevokedTokens revokeAll(@PathVariable String principal, Authentication authentication) {
         roleService.requireAdmin(authentication);
+        // Sessions first, so none is left to mint a token after the tokens are revoked.
+        int sessions = browserSessions.endAllOf(principal);
         List<Long> revoked = tokenService.revokePersonalTokensOf(principal);
         auditLogger.record(
                 authentication.getName(),
                 NO_MARKETPLACE,
                 "principal-tokens-revoked",
                 null,
-                "principal=%s tokens=%s".formatted(principal, revoked));
-        return new RevokedTokens(principal, revoked);
+                "principal=%s tokens=%s sessions=%d".formatted(principal, revoked, sessions));
+        return new RevokedTokens(principal, revoked, sessions);
     }
 }

@@ -3964,3 +3964,23 @@ requirements:
       requirement_ids: ["GW_FACADE_0037"]
     categories: ["functional-suitability"]
     revision: 0.6.0
+
+  - id: GW_AUTH_0095
+    title: Revoking a principal ends their browser sessions
+    significance: shall
+    description: "The system shall, when an administrator revokes a principal's personal tokens, also end every browser session signed in as that principal, on every instance, so that none of them can be used again or mint a new token."
+    rationale: "A surviving session is a live credential that can issue fresh tokens, which makes revoking the tokens alone no revocation at all."
+    references:
+      requirement_ids: ["GW_AUTH_0055", "GW_AUTH_0053"]
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_AUTH_0096
+    title: A browser session has an absolute lifetime
+    significance: shall
+    description: "The system shall end a signed-in browser session a configured time after it began, 12 hours by default, however recently it was used."
+    rationale: "An idle timeout never ends a session in use, and roles derived from identity-provider claims are read only at sign-in, so without a ceiling a removed membership or a stolen session lasts indefinitely."
+    references:
+      requirement_ids: ["GW_AUTH_0015.1", "GW_AUTH_0053"]
+    categories: ["security"]
+    revision: 0.7.0

@@ -1665,6 +1665,7 @@ provider exists — and a gateway with one configured refuses to start with
 | Property | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `skills-gateway.oidc.issuer` | string | _(unset)_ | ID-token issuer to require. **Required once an identity provider is configured**: the gateway refuses to start without it. |
+| `skills-gateway.oidc.session-max-lifetime` | duration | `12h` | A signed-in browser session ends this long after it began, however active. Roles from identity-provider claims are read at sign-in, so this bounds how long a removed group membership lasts. |
 
 The gateway configures its provider endpoints explicitly rather than by issuer
 discovery, and Spring Security compares an ID token's `iss` only when the

@@ -40,7 +40,8 @@ class PrincipalTokenAdministrationTests extends AbstractGatewayTest {
         mockMvc.perform(delete(ROUTE, leaver).with(root))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.principal").value(leaver))
-                .andExpect(jsonPath("$.revokedTokenIds.length()").value(2));
+                .andExpect(jsonPath("$.revokedTokenIds.length()").value(2))
+                .andExpect(jsonPath("$.endedSessions").value(0));
 
         assertThat(tokenService.authenticate(pat.token())).as("the revoked PAT").isEmpty();
         assertThat(tokenService.authenticate(session.token()))
