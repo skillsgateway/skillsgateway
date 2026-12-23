@@ -79,7 +79,11 @@ final class SignInFailureHandler implements AuthenticationFailureHandler {
         OAuth2Error error = exception instanceof OAuth2AuthenticationException oauth2 ? oauth2.getError() : null;
         String code = error != null ? oneLine(error.getErrorCode(), 64) : "authentication_failed";
         String description = oneLine(error != null ? error.getDescription() : exception.getMessage(), 300);
-        log.warn("browser sign-in failed: registration={} error={} description={}", registration, code, description);
+        log.warn(
+                "browser sign-in failed: registration={} error={} description={}",
+                registration.replaceAll("\\R", " "),
+                code,
+                description);
 
         Reason reason = "authorization_request_not_found".equals(code)
                 ? Reason.LOST
