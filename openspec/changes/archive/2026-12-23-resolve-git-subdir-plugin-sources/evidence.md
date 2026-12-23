@@ -1,9 +1,15 @@
 # Evidence: resolve-git-subdir-plugin-sources
 
-One final fresh run of the gates after the last code edit, on commit `a16b78b2`
-(`style(ingestion): format PluginSourceTests`), on main `d58be8a5`. Run
-2026-12-23 in a cloud container (JDK 25 Temurin, Maven 3.10.3, Docker). The
-later commit adds only this file's update.
+One final fresh run of the gates after the last code edit, on commit `5e60b524`
+(`test(ingestion): split mutation-run errors per test and fix case order`), on
+main `d58be8a5`. Run 2026-12-23 in a cloud container (JDK 25 Temurin, Maven
+3.10.3, Docker). The later commit adds only this file's update.
+
+That commit changed only a test (`GitSubdirResolutionTests` walks its cases in
+written order) and the mutation runner, so this third run repeats `mvn clean
+verify` (1523 tests, 0 failures, 0 errors, 9 skipped), reqstool, `openspec
+validate` and `mkdocs build`, all with the results below; the Storybook and
+visual suites, untouched by it, keep the second run's 170/170 on `a16b78b2`.
 
 This is the second run. Automated review of the first (`f33d6255`) found that
 the control-character check let the C1 range (U+0080 to U+009F, NEL among
@@ -66,12 +72,14 @@ a third review round made the runner split the log into one record per errored
 test and require as many records as the reported `Errors` count, and it now
 begins with a self-test whose negative controls (an expected error beside an
 unexpected `IOException`, a record count short of the total, an unlisted
-mutant) must each fail. That stricter rerun also showed mutant 05 (admission
-skips the path check) can error rather than fail: the malformed-path test walks
-a `Map.of`, whose order differs per JVM, and when `plugin//skills` comes first
-the unadmitted empty segment reaches JGit, which throws `IllegalArgumentException:
-Empty path not permitted`. Either outcome kills the mutant, and admission is the
-only way into resolution, so it is listed as expected rather than guarded twice.
+mutant) must each fail. That stricter rerun also showed
+that the malformed-path cases walked a `Map.of`, whose order differs per JVM, so
+mutants 01 and 05 (every path plain; admission skips the path check) sometimes
+errored and sometimes failed. Those tests now walk their cases in written order.
+`/plugin` comes first, and with admission bypassed its empty leading segment
+reaches JGit, which throws `IllegalArgumentException: Empty path not permitted`.
+Both mutants are killed either way. Admission is the only way into resolution,
+so the tsv lists this error as expected and the resolver does not repeat the check.
 
 ```
 00-control-comment-only: SURVIVED (rc=0) | Tests run: 63, Failures: 0
