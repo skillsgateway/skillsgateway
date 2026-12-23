@@ -19,7 +19,7 @@
       (a suite of its own on the same `AbstractExternalSourceTest` context) and `allowed-types=github,git-subdir` in `AbstractExternalSourceTest`, keeping
       one Spring context. Verify that the test fails on unmodified main code and
       that its inverse probe (the whole-repository layout) passes
-- [ ] 2.2 Copy the failing output and the passing inverse-probe output into
+- [x] 2.2 Copy the failing output and the passing inverse-probe output into
       `evidence.md` under "fails before", with the commit SHA they ran on
 
 ## 3. Path validation at admission (GW_INGEST_0077.1)
@@ -123,14 +123,14 @@
       (closure member `declaredPath`), and the increment table in
       `docs/decisions/0011-external-plugin-sources.md` (split `git-subdir` off
       the "to be assigned" row)
-- [ ] 6.4 Verify with `mkdocs build --strict`
+- [x] 6.4 Verify with `mkdocs build --strict`
 
 ## 7. Gates, evidence, mutation
 
 - [x] 7.1 Mutation pass over `GitSubdir.isPlainRelativePath`, the segment walk,
       the (URL, path) cache key, and the conditional framing in `canonical()`.
       Every mutant is killed, or the survivor is argued in `evidence.md`
-- [ ] 7.2 Run every gate from AGENTS.md fresh after the last code edit
+- [x] 7.2 Run every gate from AGENTS.md fresh after the last code edit
       (`./mvnw clean verify`, `pnpm test:stories`, `pnpm test:visual`,
       `pnpm e2e`, `reqstool status local -p docs/reqstool` ending in PASS,
       `openspec validate --all --strict`, `mkdocs build --strict`) and paste the
