@@ -61,7 +61,17 @@ after a second review round made the runner check every errored test against
 `mutation/expected-errors.tsv`. Only mutant 04 errors, and only as it should:
 without the control-character check a NUL path reaches the fetch, and its
 violation fails the PostgreSQL insert (`invalid byte sequence for encoding
-"UTF8": 0x00`), the hazard the check exists for. Any other error stops the run.
+"UTF8": 0x00`), the hazard the check exists for. Any other error stops the run:
+a third review round made the runner split the log into one record per errored
+test and require as many records as the reported `Errors` count, and it now
+begins with a self-test whose negative controls (an expected error beside an
+unexpected `IOException`, a record count short of the total, an unlisted
+mutant) must each fail. That stricter rerun also showed mutant 05 (admission
+skips the path check) can error rather than fail: the malformed-path test walks
+a `Map.of`, whose order differs per JVM, and when `plugin//skills` comes first
+the unadmitted empty segment reaches JGit, which throws `IllegalArgumentException:
+Empty path not permitted`. Either outcome kills the mutant, and admission is the
+only way into resolution, so it is listed as expected rather than guarded twice.
 
 ```
 00-control-comment-only: SURVIVED (rc=0) | Tests run: 63, Failures: 0

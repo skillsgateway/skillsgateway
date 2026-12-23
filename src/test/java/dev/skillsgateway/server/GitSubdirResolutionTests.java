@@ -10,6 +10,7 @@ import io.github.reqstool.annotations.SVCs;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -115,7 +116,7 @@ class GitSubdirResolutionTests extends AbstractExternalSourceTest {
     @SVCs({"SVC_GW_INGEST_0077.1"})
     void a_malformed_git_subdir_path_is_refused_before_any_request() throws Exception {
         String repo = FORGE.publishEntries(repo(), monorepo());
-        Map<String, String> defects = Map.of(
+        Map<String, String> defects = inOrder(
                 "/plugin", "absolute",
                 "plugin\\tools", "backslash",
                 "plug\0in", "control character",
@@ -146,7 +147,7 @@ class GitSubdirResolutionTests extends AbstractExternalSourceTest {
         entries.add(Entry.symlink("linked", "plugin"));
         entries.add(Entry.gitlink("vendored", "0123456789abcdef0123456789abcdef01234567"));
         String repo = FORGE.publishEntries(repo(), entries);
-        Map<String, String> cases = Map.of(
+        Map<String, String> cases = inOrder(
                 "absent", "does not exist",
                 "plugin/skills/tool/SKILL.md", "is a file, not a directory",
                 "src/Main.java/inner", "passes through a file at 'src/Main.java'",
@@ -313,5 +314,17 @@ class GitSubdirResolutionTests extends AbstractExternalSourceTest {
         try (Repository quarantine = storage.quarantine(marketplace)) {
             return new String(quarantine.open(blob).getBytes(), StandardCharsets.UTF_8);
         }
+    }
+
+    /**
+     * Cases in the order written. {@code Map.of} iterates in an order that differs between JVMs, so a
+     * failure, or how a mutant breaks a test, would not reproduce from one run to the next.
+     */
+    private static Map<String, String> inOrder(String... keysAndValues) {
+        Map<String, String> cases = new LinkedHashMap<>();
+        for (int i = 0; i < keysAndValues.length; i += 2) {
+            cases.put(keysAndValues[i], keysAndValues[i + 1]);
+        }
+        return cases;
     }
 }
