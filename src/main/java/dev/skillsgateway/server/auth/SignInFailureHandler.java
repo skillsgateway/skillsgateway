@@ -116,8 +116,8 @@ final class SignInFailureHandler implements AuthenticationFailureHandler {
         if (text == null || text.isBlank()) {
             return "-";
         }
-        // Line breaks named explicitly, plus the Unicode separators log viewers also break on.
-        String flat = text.replaceAll("[\\r\\n\\p{Cntrl}\\u2028\\u2029]", " ").strip();
+        // \\R also takes the Unicode separators, and is a form CodeQL recognises as removing line breaks.
+        String flat = text.replaceAll("\\R", " ").replaceAll("\\p{Cntrl}", " ").strip();
         return flat.length() > limit ? flat.substring(0, limit) + "…" : flat;
     }
 }
