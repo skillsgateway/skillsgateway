@@ -24,6 +24,9 @@ public final class BoundedTree {
     /** The default depth bound of resolved external sources (GW_INGEST_0026.7). */
     public static final int MAX_DEPTH = 32;
 
+    /** A path longer than any real one is copied into every record that locates something in it. */
+    public static final int MAX_PATH = 4096;
+
     /** One file of the tree: its path, object and mode. */
     public record Entry(String path, ObjectId id, FileMode mode) {}
 
@@ -37,7 +40,7 @@ public final class BoundedTree {
     private BoundedTree() {}
 
     /** Every non-tree entry of {@code tree}, in tree order, or {@link TooLarge} past the bound. */
-    @Requirements({"GW_INGEST_0072"})
+    @Requirements({"GW_INGEST_0072", "GW_INGEST_0080"})
     public static List<Entry> files(Repository repository, RevTree tree) throws IOException {
         List<Entry> files = new ArrayList<>();
         int visited = 0;
@@ -52,6 +55,11 @@ public final class BoundedTree {
                 if (walk.getDepth() + 1 > MAX_DEPTH) {
                     throw new TooLarge("the tree is more than %d directories deep, which the gateway does not walk"
                             .formatted(MAX_DEPTH));
+                }
+                if (walk.getPathString().length() > MAX_PATH) {
+                    throw new TooLarge(
+                            "the tree holds a path longer than %d characters, which the gateway does not read"
+                                    .formatted(MAX_PATH));
                 }
                 if (walk.isSubtree()) {
                     walk.enterSubtree();

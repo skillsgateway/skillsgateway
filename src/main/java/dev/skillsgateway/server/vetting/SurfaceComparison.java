@@ -255,6 +255,14 @@ public final class SurfaceComparison {
     }
 
     private static Read read(Repository repo, RevCommit commit) throws IOException {
+        try {
+            return surfaceOf(repo, commit);
+        } catch (PluginComponents.TooMany e) {
+            return Read.failed(e.getMessage());
+        }
+    }
+
+    private static Read surfaceOf(Repository repo, RevCommit commit) throws IOException {
         RecordingFiles files = RecordingFiles.of(repo, commit);
         Map<String, List<String>> roots = new LinkedHashMap<>();
         PluginComponents.Manifest manifest = null;

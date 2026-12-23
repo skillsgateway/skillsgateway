@@ -3984,3 +3984,33 @@ requirements:
       requirement_ids: ["GW_AUTH_0015.1", "GW_AUTH_0053"]
     categories: ["security"]
     revision: 0.7.0
+
+  - id: GW_INGEST_0078
+    title: Plugin components of one tree are bounded
+    significance: shall
+    description: "The system shall read each declared component path and declaration file at most once per plugin, and shall stop reading a snapshot's plugin components, hook modules and declaration files past fixed bounds on their number and size, reporting that the content could not be read rather than treating it as absent."
+    rationale: "A small repository can declare the same files over and over, or alias one string many times, and every copy is held in the memory all marketplaces share, before any approval."
+    references:
+      requirement_ids: ["GW_INGEST_0072", "GW_INGEST_0074"]
+    categories: ["security", "reliability"]
+    revision: 0.7.0
+
+  - id: GW_INGEST_0079
+    title: Frontmatter mapping keys are scalars
+    significance: shall
+    description: "The system shall treat frontmatter that keys any mapping, at any depth, with a list or a mapping as malformed, and shall decide so before constructing the document."
+    rationale: "Building such a key hashes and prints a graph that aliases make exponentially large, so a few hundred bytes can hang or exhaust the gateway."
+    references:
+      requirement_ids: ["GW_INGEST_0072", "GW_INGEST_0074"]
+    categories: ["security", "reliability"]
+    revision: 0.7.0
+
+  - id: GW_INGEST_0080
+    title: Reads of a snapshot are bounded as its ingestion is
+    significance: shall
+    description: "The system shall apply its tree bounds, including a bound on path length, to every read of a snapshot's tree, rejected snapshots included, and shall refuse a plugin name longer than a fixed bound."
+    rationale: "A rejected snapshot stays readable, so a bound applied only at ingestion is applied too late; a long name or path is copied into every record that mentions it."
+    references:
+      requirement_ids: ["GW_INGEST_0072", "GW_INGEST_0074"]
+    categories: ["security", "reliability"]
+    revision: 0.7.0

@@ -284,6 +284,11 @@ public class SnapshotContentService {
         for (int i = 0; i < readable; i++) {
             JsonNode plugin = entries.get(i);
             String name = plugin.path("name").asString(null);
+            // Repeated once for each skill in the facts and in the diff (GW_INGEST_0080).
+            if (name != null && name.length() > ManifestPolicy.MAX_PLUGIN_NAME) {
+                throw new IOException(
+                        "a plugin name is longer than %d characters".formatted(ManifestPolicy.MAX_PLUGIN_NAME));
+            }
             String description = plugin.path("description").asString(null);
             String source =
                     plugin.path("source").isString() ? plugin.get("source").asString("") : null;
@@ -294,8 +299,12 @@ public class SnapshotContentService {
                 plugins.add(new PluginContent(name, description, source, skills));
                 continue;
             }
-            PluginComponents.Components components =
-                    PluginComponents.read(files, root, manifest, PluginComponents.entryPointer(i), cache);
+            PluginComponents.Components components;
+            try {
+                components = PluginComponents.read(files, root, manifest, PluginComponents.entryPointer(i), cache);
+            } catch (PluginComponents.TooMany e) {
+                throw new IOException(e.getMessage(), e);
+            }
             plugins.add(new PluginContent(
                     name,
                     description,
@@ -330,12 +339,9 @@ public class SnapshotContentService {
 
         static TreeFiles of(Repository repo, RevCommit commit) throws IOException {
             Map<String, ObjectId> blobs = new java.util.LinkedHashMap<>();
-            try (TreeWalk tree = new TreeWalk(repo)) {
-                tree.addTree(commit.getTree());
-                tree.setRecursive(true);
-                while (tree.next()) {
-                    blobs.put(tree.getPathString(), tree.getObjectId(0).copy());
-                }
+            // Bounded: this read is reachable for a snapshot that was rejected for its size (GW_INGEST_0080).
+            for (BoundedTree.Entry file : BoundedTree.files(repo, commit.getTree())) {
+                blobs.put(file.path(), file.id());
             }
             return new TreeFiles(repo, java.util.Collections.unmodifiableMap(blobs));
         }

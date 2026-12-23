@@ -464,6 +464,10 @@ public class ExecutableSurfaceVetter implements Vetter {
             Set<String> manifests = new LinkedHashSet<>();
             Set<String> skillFiles = new LinkedHashSet<>();
             for (String path : files.paths()) {
+                // Paths times roots, so a cancelled run must not have to finish it (GW_VETTING_0064).
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new java.util.concurrent.CancellationException("vetting was cancelled");
+                }
                 if (vendored(path) || roots.stream().noneMatch(root -> within(path, root))) {
                     continue;
                 }

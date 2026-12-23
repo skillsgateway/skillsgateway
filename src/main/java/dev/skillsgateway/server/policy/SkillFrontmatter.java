@@ -1,14 +1,26 @@
 package dev.skillsgateway.server.policy;
 
 import io.github.reqstool.annotations.Requirements;
+import java.io.StringReader;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
+import org.yaml.snakeyaml.nodes.MappingNode;
+import org.yaml.snakeyaml.nodes.Node;
+import org.yaml.snakeyaml.nodes.NodeTuple;
+import org.yaml.snakeyaml.nodes.ScalarNode;
+import org.yaml.snakeyaml.nodes.SequenceNode;
+import org.yaml.snakeyaml.representer.Representer;
 
 /**
  * Parses a skill's SKILL.md YAML frontmatter. Two readers share it: the policy facts (GW_APPROVAL_0007),
@@ -72,6 +84,7 @@ public final class SkillFrontmatter {
      * The frontmatter of one SKILL.md. Never throws: an unreadable block comes back as
      * {@link Parsed#error()} so a caller can report it rather than refuse the whole snapshot.
      */
+    @Requirements({"GW_INGEST_0079"})
     public static Parsed parse(String skillMarkdown) {
         String frontmatter;
         try {
@@ -84,6 +97,16 @@ public final class SkillFrontmatter {
         }
         Object document;
         try {
+            // Decided on the node graph, before anything is built: constructing a mapping hashes its
+            // keys, and a collection key built from aliases does not finish (GW_INGEST_0079).
+            if (hasCollectionKey(new Yaml(
+                            new SafeConstructor(loaderOptions()),
+                            new Representer(new DumperOptions()),
+                            new DumperOptions(),
+                            loaderOptions())
+                    .compose(new StringReader(frontmatter)))) {
+                return new Parsed(null, "SKILL.md frontmatter has a mapping key that is not a scalar");
+            }
             document = new Yaml(new SafeConstructor(loaderOptions())).load(frontmatter);
         } catch (RuntimeException e) {
             return new Parsed(null, "malformed SKILL.md frontmatter: " + e.getMessage());
@@ -99,6 +122,32 @@ public final class SkillFrontmatter {
             fields.put(String.valueOf(entry.getKey()), entry.getValue());
         }
         return new Parsed(Collections.unmodifiableMap(fields), null);
+    }
+
+    /** Whether any mapping of the graph is keyed by a collection; each node is visited once. */
+    private static boolean hasCollectionKey(Node document) {
+        Deque<Node> pending = new ArrayDeque<>();
+        Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        if (document != null) {
+            pending.add(document);
+        }
+        while (!pending.isEmpty()) {
+            Node node = pending.pop();
+            if (!seen.add(node)) {
+                continue;
+            }
+            if (node instanceof MappingNode mapping) {
+                for (NodeTuple entry : mapping.getValue()) {
+                    if (!(entry.getKeyNode() instanceof ScalarNode)) {
+                        return true;
+                    }
+                    pending.add(entry.getValueNode());
+                }
+            } else if (node instanceof SequenceNode sequence) {
+                pending.addAll(sequence.getValue());
+            }
+        }
+        return false;
     }
 
     /** The declared tools of one SKILL.md, empty when none are declared. */

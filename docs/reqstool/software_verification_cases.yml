@@ -5501,3 +5501,33 @@ cases:
       WHEN the command's frontmatter gains a hook
       THEN the hook is read, so the comparison reports a change
     revision: "0.7.0"
+
+  - id: SVC_GW_INGEST_0078
+    requirement_ids: ["GW_INGEST_0078"]
+    title: Repeated declarations are read once and an oversized read is refused
+    verification: automated-test
+    description: |
+      GIVEN repeated declarations, many plugins over one large declaration file, many hook modules sharing an import, long nested JSON keys and aliased hook arguments
+      WHEN the components are read
+      THEN each file counts once and each oversized case ends in a refusal or a reported problem
+    revision: "0.7.0"
+
+  - id: SVC_GW_INGEST_0079
+    requirement_ids: ["GW_INGEST_0079"]
+    title: A collection key is refused without being expanded
+    verification: automated-test
+    description: |
+      GIVEN frontmatter whose nested key is a list built from aliases
+      WHEN it is parsed
+      THEN it is reported malformed promptly, and a numeric key still parses
+    revision: "0.7.0"
+
+  - id: SVC_GW_INGEST_0080
+    requirement_ids: ["GW_INGEST_0080"]
+    title: A rejected oversized tree is not walked again without bounds
+    verification: automated-test
+    description: |
+      GIVEN a rejected snapshot whose tree exceeds the entry bound
+      WHEN its content and facts are read
+      THEN both stop at the bound
+    revision: "0.7.0"

@@ -138,6 +138,13 @@ directories deep. So does a manifest declaring more than 1,000 plugins. The vett
 a link, so the gateway serves regular and executable files only. See [the endpoints](../reference/api/marketplaces.md#post-marketplacesnameingest)
 for every field.
 
+A path over 4,096 characters or a plugin name over 256 characters is refused the
+same way. A snapshot is also bounded when its content is read: 100,000 plugin
+components, 64 MiB of hook modules and their imports, and 256 KiB of strings in
+one file's frontmatter hooks. Past a bound the content is reported as unreadable,
+and approval does not proceed on it. Frontmatter that keys a mapping with a list
+or a mapping is malformed.
+
 Ingesting the same upstream commit twice does not create a second snapshot, and
 pressing **Ingest** while an ingest is running follows that one rather than
 starting another.

@@ -1,6 +1,7 @@
 package dev.skillsgateway.server.policy;
 
 import dev.skillsgateway.server.config.Json;
+import dev.skillsgateway.server.ingestion.BoundedTree;
 import dev.skillsgateway.server.ingestion.IngestionException;
 import dev.skillsgateway.server.ingestion.SnapshotClosure;
 import dev.skillsgateway.server.ingestion.SnapshotContentService;
@@ -301,18 +302,16 @@ public class SnapshotFactsService {
 
     private static List<Map<String, Object>> files(Repository repo, RevCommit commit) throws IOException {
         List<Map<String, Object>> files = new ArrayList<>();
-        try (ObjectReader reader = repo.newObjectReader();
-                TreeWalk tree = new TreeWalk(repo)) {
-            tree.addTree(commit.getTree());
-            tree.setRecursive(true);
-            while (tree.next()) {
+        try (ObjectReader reader = repo.newObjectReader()) {
+            // The bounded walk counts directories too, which a count of files does not (GW_INGEST_0080).
+            for (BoundedTree.Entry entry : BoundedTree.files(repo, commit.getTree())) {
                 if (files.size() >= MAX_FILES) {
                     throw new PolicyEvaluationException(
                             "file inventory exceeds %d entries; facts cannot be built".formatted(MAX_FILES));
                 }
                 Map<String, Object> file = new HashMap<>();
-                file.put("path", tree.getPathString());
-                file.put("size", reader.getObjectSize(tree.getObjectId(0), Constants.OBJ_BLOB));
+                file.put("path", entry.path());
+                file.put("size", reader.getObjectSize(entry.id(), Constants.OBJ_BLOB));
                 files.add(file);
             }
         }

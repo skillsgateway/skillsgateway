@@ -16,8 +16,10 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableSet;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.IntFunction;
 import java.util.stream.StreamSupport;
 import tools.jackson.core.JacksonException;
@@ -73,6 +75,37 @@ public final class PluginComponents {
         private final Map<String, Frontmatter> frontmatter = new HashMap<>();
         private final Map<String, JsonFile> json = new HashMap<>();
         private final Map<String, HookModule> modules = new HashMap<>();
+        private final Set<String> measuredModules = new java.util.HashSet<>();
+        private NavigableSet<String> paths;
+        private final Map<Set<String>, List<String>> skills = new HashMap<>();
+        private long components;
+        private long characters;
+        private long moduleBytes;
+
+        /** Counts what a read is about to keep, against what one tree may hold (GW_INGEST_0078). */
+        private void charge(long records, long size) {
+            components += records;
+            characters += size;
+            if (components > MAX_COMPONENTS || characters > MAX_COMPONENT_CHARACTERS) {
+                throw new TooMany("the snapshot's plugins provide more than %d components or %d characters of them"
+                        .formatted(MAX_COMPONENTS, MAX_COMPONENT_CHARACTERS));
+            }
+        }
+    }
+
+    /** More components than any marketplace ships, counted over every plugin of one tree. */
+    static final int MAX_COMPONENTS = 100_000;
+
+    private static final long MAX_COMPONENT_CHARACTERS = 16L * 1024 * 1024;
+
+    /** What one tree's hook modules and their imports may add up to, each module counting its own. */
+    private static final long MAX_MODULE_BYTES = 64L * 1024 * 1024;
+
+    /** A tree past one of the component bounds. */
+    public static final class TooMany extends RuntimeException {
+        TooMany(String message) {
+            super(message);
+        }
     }
 
     /** One file's frontmatter hooks, or the problem that kept them from being read. */
@@ -216,17 +249,25 @@ public final class PluginComponents {
      */
     public record Manifest(String path, JsonNode root, Map<String, Integer> lines) {
 
+        private static final int MAX_LOCATED_VALUES = 200_000;
+        private static final long MAX_POINTER_CHARACTERS = 16L * 1024 * 1024;
+
         public static Manifest parse(String path, byte[] content) throws IOException {
             Map<String, Integer> lines = new HashMap<>();
+            long characters = 0;
             try (JsonParser parser = MAPPER.createParser(content)) {
                 JsonToken token;
                 while ((token = parser.nextToken()) != null) {
                     if (token == JsonToken.PROPERTY_NAME || token.isStructEnd()) {
                         continue;
                     }
-                    lines.putIfAbsent(
-                            parser.streamReadContext().pathAsPointer().toString(),
-                            parser.currentTokenLocation().getLineNr());
+                    String pointer = parser.streamReadContext().pathAsPointer().toString();
+                    characters += pointer.length();
+                    // Each value's pointer repeats every key above it (GW_INGEST_0078).
+                    if (lines.size() >= MAX_LOCATED_VALUES || characters > MAX_POINTER_CHARACTERS) {
+                        throw new IOException("too many values, or keys too long, to locate each one");
+                    }
+                    lines.putIfAbsent(pointer, parser.currentTokenLocation().getLineNr());
                 }
             } catch (JacksonException e) {
                 throw new IOException(e.getMessage(), e);
@@ -276,7 +317,7 @@ public final class PluginComponents {
      * {@link #read(Files, String, Manifest, String)} with a {@link Cache} shared by every plugin of the same
      * tree, for a caller that reads many plugins of one tree (GW_INGEST_0074).
      */
-    @Requirements({"GW_INGEST_0045", "GW_INGEST_0074"})
+    @Requirements({"GW_INGEST_0045", "GW_INGEST_0074", "GW_INGEST_0078"})
     public static Components read(Files files, String root, Manifest manifest, String entryPointer, Cache cache) {
         Reader reader = new Reader(files, root, cache);
         Manifest plugin = reader.json(join(root, PLUGIN_JSON), "hooks");
@@ -393,6 +434,30 @@ public final class PluginComponents {
         private final Map<String, HookModule> modules = new LinkedHashMap<>();
         private final Cache cache;
 
+        /** Declared paths already followed by this read, one set per kind of declaration. */
+        private final Set<String> followed = new java.util.HashSet<>();
+
+        private boolean firstTime(String kind, String path) {
+            return path != null && followed.add(kind + "\0" + path);
+        }
+
+        /** The tree's paths under a directory, found without walking the whole tree again. */
+        private java.util.Collection<String> under(String directory) {
+            if (cache.paths == null) {
+                cache.paths = new TreeSet<>(files.paths());
+            }
+            if (directory.isEmpty()) {
+                return cache.paths;
+            }
+            // '0' is the character after '/', so this range is exactly the directory's content.
+            return cache.paths.subSet(directory + "/", directory + "0");
+        }
+
+        private void add(List<Component> out, String name, String location) {
+            cache.charge(1, name.length() + (long) location.length());
+            out.add(new Component(name, location));
+        }
+
         Reader(Files files, String root, Cache cache) {
             this.files = files;
             this.root = root;
@@ -457,9 +522,9 @@ public final class PluginComponents {
                     JsonNode source = field.getValue().path("source");
                     String path = source.isString() ? resolve(root, source.asString("")) : null;
                     if (path != null && exists(path)) {
-                        out.add(new Component(field.getKey(), path));
+                        add(out, field.getKey(), path);
                     } else if (field.getValue().has("content")) {
-                        out.add(new Component(field.getKey(), doc.locate(pointer + "/" + escape(field.getKey()))));
+                        add(out, field.getKey(), doc.locate(pointer + "/" + escape(field.getKey())));
                     }
                 });
             }
@@ -467,12 +532,13 @@ public final class PluginComponents {
 
         private void componentPath(String declared, List<Component> out) {
             String path = resolve(root, declared);
-            if (path == null) {
+            // The list is shared by commands or by agents, so it names the kind (GW_INGEST_0078).
+            if (path == null || !firstTime("component " + System.identityHashCode(out), path)) {
                 return;
             }
             if (exists(path)) {
                 if (path.endsWith(".md")) {
-                    out.add(new Component(baseName(path), path));
+                    add(out, baseName(path), path);
                 }
             } else {
                 markdownUnder(path, out);
@@ -481,10 +547,9 @@ public final class PluginComponents {
 
         /** Every {@code .md} file under a directory, in tree order. */
         void markdownUnder(String directory, List<Component> out) {
-            String prefix = directory.isEmpty() ? "" : directory + "/";
-            for (String path : files.paths()) {
-                if (path.startsWith(prefix) && path.endsWith(".md")) {
-                    out.add(new Component(baseName(path), path));
+            for (String path : under(directory)) {
+                if (path.endsWith(".md")) {
+                    add(out, baseName(path), path);
                 }
             }
         }
@@ -493,7 +558,7 @@ public final class PluginComponents {
         void hookDeclaration(JsonNode value, Manifest doc, String pointer, List<Hook> out) {
             if (value.isString()) {
                 String path = resolve(root, value.asString(""));
-                Manifest file = json(path, "hooks");
+                Manifest file = firstTime("hooks", path) ? json(path, "hooks") : null;
                 if (file != null) {
                     hooks(
                             file.root(),
@@ -581,12 +646,47 @@ public final class PluginComponents {
             }
             if (!modules.containsKey(path)) {
                 // Memoized per tree: one root read under many entries reads each module graph once.
-                modules.put(
-                        path,
-                        cache.modules.computeIfAbsent(
-                                root + "\0" + path + "\0" + location,
-                                key -> HookModules.read(files, root, path, location)));
+                String key = root + "\0" + path + "\0" + location;
+                HookModule module = cache.modules.computeIfAbsent(
+                        key, ignored -> HookModules.read(measured(), root, path, location));
+                cache.charge(1, location.length() + (long) path.length());
+                // What a module graph keeps is counted once, when it is first read.
+                if (cache.measuredModules.add(key)) {
+                    cache.charge(
+                            module.events().size()
+                                    + module.uses().size()
+                                    + module.files().size()
+                                    + module.unscanned().size(),
+                            module.unscanned().stream()
+                                    .mapToLong(problem -> problem.message().length())
+                                    .sum());
+                }
+                modules.put(path, module);
             }
+        }
+
+        /** The tree, counting what hook modules read from it (GW_INGEST_0078). */
+        private Files measured() {
+            return new Files() {
+                @Override
+                public java.util.Collection<String> paths() {
+                    return files.paths();
+                }
+
+                @Override
+                public byte[] read(String path) throws IOException {
+                    byte[] content = files.read(path);
+                    if (content != null) {
+                        cache.moduleBytes += content.length;
+                        if (cache.moduleBytes > MAX_MODULE_BYTES) {
+                            throw new TooMany(
+                                    "the snapshot's hook modules and their imports add up to more than %d bytes"
+                                            .formatted(MAX_MODULE_BYTES));
+                        }
+                    }
+                    return content;
+                }
+            };
         }
 
         /**
@@ -617,8 +717,10 @@ public final class PluginComponents {
                         String type = handler.path("type").asString("command");
                         String field = decisiveField(type);
                         String pointer = "/%s/%d/hooks/%d/%s".formatted(escape(event.getKey()), g, h, field);
-                        out.add(new Hook(
-                                event.getKey(), matcher, type, runs(type, handler), locate.apply(pointer), declaredBy));
+                        String runs = runs(type, handler);
+                        String location = locate.apply(pointer);
+                        cache.charge(1, location.length() + (long) (runs == null ? 0 : runs.length()));
+                        out.add(new Hook(event.getKey(), matcher, type, runs, location, declaredBy));
                     }
                 }
             });
@@ -636,13 +738,14 @@ public final class PluginComponents {
             if (value.isString()) {
                 String declared = value.asString("");
                 if (declared.endsWith(".json")) {
-                    Manifest file = json(resolve(root, declared), "MCP servers");
+                    String path = resolve(root, declared);
+                    Manifest file = firstTime("mcp", path) ? json(path, "MCP servers") : null;
                     if (file != null) {
                         mcpFile(file, out, commands);
                     }
                 } else {
                     // A bundle (.mcpb, .dxt) or a bundle URL: one server, named by its file.
-                    out.add(new Component(baseName(declared), doc.locate(pointer)));
+                    add(out, baseName(declared), doc.locate(pointer));
                 }
             } else if (value.isObject()) {
                 mcpServers(value, doc, pointer, out, commands);
@@ -659,12 +762,13 @@ public final class PluginComponents {
                 JsonNode servers, Manifest doc, String pointer, List<Component> out, List<McpCommand> commands) {
             servers.propertyNames().iterator().forEachRemaining(name -> {
                 String at = pointer + "/" + escape(name);
-                out.add(new Component(name, doc.locate(at)));
+                add(out, name, doc.locate(at));
                 JsonNode server = servers.get(name);
                 String type = server.path("type").asString("stdio");
                 if ("stdio".equals(type) && server.path("command").isString()) {
                     List<String> args = new ArrayList<>();
                     server.path("args").forEach(arg -> args.add(arg.asString("")));
+                    cache.charge(args.size(), length(args));
                     commands.add(new McpCommand(
                             name,
                             doc.locate(at + "/command"),
@@ -677,7 +781,8 @@ public final class PluginComponents {
         /** A plugin.json or marketplace-entry {@code lspServers} value: a path, an inline map, or an array of both. */
         void lspDeclaration(JsonNode value, Manifest doc, String pointer, Lsp out) {
             if (value.isString()) {
-                Manifest file = json(resolve(root, value.asString("")), "LSP servers");
+                String path = resolve(root, value.asString(""));
+                Manifest file = firstTime("lsp", path) ? json(path, "LSP servers") : null;
                 if (file != null) {
                     lspServers(file.root(), file, "", out);
                 }
@@ -704,6 +809,8 @@ public final class PluginComponents {
                 String at = pointer + "/" + escape(name);
                 List<String> args = new ArrayList<>();
                 server.path("args").forEach(arg -> args.add(arg.asString("")));
+                String where = doc.locate(at);
+                cache.charge(1 + args.size(), name.length() + where.length() + length(args));
                 out.servers().put(name, new Component(name, doc.locate(at)));
                 out.commands()
                         .put(
@@ -718,7 +825,7 @@ public final class PluginComponents {
 
         /** SKILL.md files under the default {@code skills/} and under every declared skills directory. */
         List<String> skillFiles(Manifest plugin, JsonNode entry) {
-            List<String> directories = new ArrayList<>();
+            Set<String> directories = new LinkedHashSet<>();
             directories.add(join(root, "skills"));
             for (JsonNode declaring : new JsonNode[] {plugin == null ? null : plugin.root(), entry}) {
                 if (declaring == null) {
@@ -730,22 +837,27 @@ public final class PluginComponents {
                         : List.of(skills).iterator();
                 items.forEachRemaining(item -> {
                     String directory = item.isString() ? resolve(root, item.asString("")) : null;
-                    if (directory != null && !directories.contains(directory)) {
+                    if (directory != null) {
                         directories.add(directory);
                     }
                 });
             }
-            // A set: with a list, the duplicate check alone is quadratic in the skills under the root.
+            // One listing for every plugin that looks in the same directories, counted when it is made.
+            List<String> listed = cache.skills.get(directories);
+            if (listed != null) {
+                return listed;
+            }
             Set<String> skills = new LinkedHashSet<>();
             for (String directory : directories) {
-                String prefix = directory.isEmpty() ? "" : directory + "/";
-                for (String path : files.paths()) {
-                    if (path.startsWith(prefix) && path.endsWith("/SKILL.md")) {
-                        skills.add(path);
+                for (String path : under(directory)) {
+                    if (path.endsWith("/SKILL.md") && skills.add(path)) {
+                        cache.charge(1, path.length());
                     }
                 }
             }
-            return List.copyOf(skills);
+            listed = List.copyOf(skills);
+            cache.skills.put(directories, listed);
+            return listed;
         }
 
         /**
@@ -758,6 +870,9 @@ public final class PluginComponents {
         void frontmatterHooks(String path, String declaredBy, List<Hook> out) {
             Frontmatter read = cache.frontmatter.computeIfAbsent(
                     path + "\0" + declaredBy, key -> parseFrontmatterHooks(path, declaredBy));
+            for (Hook hook : read.hooks()) {
+                cache.charge(1, hook.location().length());
+            }
             out.addAll(read.hooks());
             if (read.problem() != null) {
                 problems.add(read.problem());
@@ -784,13 +899,13 @@ public final class PluginComponents {
             Object declared = parsed.fields().get("hooks");
             // YAML aliases let a few hundred bytes describe a graph with millions of paths through it,
             // and building the tree visits every one (GW_INGEST_0071): count first, within a budget.
-            if (!withinBudget(declared, new int[] {MAX_FRONTMATTER_HOOK_VALUES})) {
+            if (!withinBudget(declared, new int[] {MAX_FRONTMATTER_HOOK_VALUES, MAX_FRONTMATTER_HOOK_CHARACTERS})) {
                 return new Frontmatter(
                         List.of(),
                         new Problem(
                                 path,
-                                "its hooks frontmatter is too large to read: it expands past %d values"
-                                        .formatted(MAX_FRONTMATTER_HOOK_VALUES)));
+                                "its hooks frontmatter is too large to read: it expands past %d values or %d characters"
+                                        .formatted(MAX_FRONTMATTER_HOOK_VALUES, MAX_FRONTMATTER_HOOK_CHARACTERS)));
             }
             JsonNode events = MAPPER.valueToTree(declared);
             String[] lines = text.split("\n", -1);
@@ -824,14 +939,22 @@ public final class PluginComponents {
     /** More values than any real hooks block holds, and few enough to count in a moment (GW_INGEST_0071). */
     private static final int MAX_FRONTMATTER_HOOK_VALUES = 10_000;
 
+    /** An alias repeats a whole string for one value, so the characters are bounded too (GW_INGEST_0078). */
+    private static final int MAX_FRONTMATTER_HOOK_CHARACTERS = 256 * 1024;
+
     /**
-     * Whether {@code value} holds at most {@code budget[0]} values counted through every path, as
+     * Whether {@code value} holds at most {@code budget[0]} values and {@code budget[1]} characters of
+     * strings, counted through every path, as
      * building a tree from it would visit them. Stops at the first value past the budget.
      */
     @Requirements({"GW_INGEST_0071"})
     private static boolean withinBudget(Object value, int[] budget) {
         if (--budget[0] < 0) {
             return false;
+        }
+        if (value instanceof String text) {
+            budget[1] -= text.length();
+            return budget[1] >= 0;
         }
         if (value instanceof Map<?, ?> map) {
             for (Object child : map.values()) {
@@ -847,6 +970,10 @@ public final class PluginComponents {
             }
         }
         return true;
+    }
+
+    private static long length(List<String> values) {
+        return values.stream().mapToLong(String::length).sum();
     }
 
     /** The first 1-based line for which {@code test} answers its own index, or -1. */
