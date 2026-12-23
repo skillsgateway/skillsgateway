@@ -78,7 +78,7 @@ public record ExternalSourceAdmission(
      * @param externalSoFar how many external sources this manifest has already declared, so the
      *     {@code max-sources} bound is on the external sources rather than on the plugin count
      */
-    @Requirements({"GW_INGEST_0003", "GW_INGEST_0020"})
+    @Requirements({"GW_INGEST_0003", "GW_INGEST_0020", "GW_INGEST_0077.1"})
     public Decision decide(PluginSource source, String pluginName, int externalSoFar) {
         return switch (source) {
             case PluginSource.Local local ->
@@ -115,6 +115,9 @@ public record ExternalSourceAdmission(
                     pluginName,
                     "the manifest declares more than the configured maximum of %d external sources"
                             .formatted(maxSources));
+        }
+        if (source instanceof PluginSource.GitSubdir subdir && !subdir.isPlainRelativePath()) {
+            return refuse(pluginName, "a git-subdir path that is not a plain relative path: " + subdir.pathDefect());
         }
         if (cloneUrl == null) {
             return refuse(

@@ -396,7 +396,11 @@ public class IngestionService {
         List<ManifestRewriter.Graft> grafts = new java.util.ArrayList<>();
         for (ExternalSourceResolver.Resolved resolved : resolution.resolved()) {
             grafts.add(new ManifestRewriter.Graft(
-                    resolved.pluginName(), resolved.cloneUrl(), resolved.sha(), resolved.tree()));
+                    resolved.pluginName(),
+                    resolved.cloneUrl(),
+                    resolved.declaredPath(),
+                    resolved.sha(),
+                    resolved.tree()));
         }
         try (RevWalk walk = new RevWalk(repo)) {
             ManifestRewriter.Rewrite rewrite =
@@ -453,6 +457,7 @@ public class IngestionService {
                     source.declaredSource(),
                     null,
                     null,
+                    source.declaredPath(),
                     source.cloneUrl(),
                     source.sha().name(),
                     source.tree().name(),

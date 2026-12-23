@@ -15,8 +15,8 @@
 
 ## 2. Red first: record the defect
 
-- [ ] 2.1 Add `ExternalSourceResolutionTests.a_git_subdir_source_grafts_only_the_subdirectory_it_names`
-      and `allowed-types=github,git-subdir` in `AbstractExternalSourceTest`, keeping
+- [x] 2.1 Add `GitSubdirResolutionTests.a_git_subdir_source_grafts_only_the_subdirectory_it_names`
+      (a suite of its own on the same `AbstractExternalSourceTest` context) and `allowed-types=github,git-subdir` in `AbstractExternalSourceTest`, keeping
       one Spring context. Verify that the test fails on unmodified main code and
       that its inverse probe (the whole-repository layout) passes
 - [ ] 2.2 Copy the failing output and the passing inverse-probe output into
@@ -24,97 +24,102 @@
 
 ## 3. Path validation at admission (GW_INGEST_0077.1)
 
-- [ ] 3.1 `PluginSourceTests`: table cases for `GitSubdir.isPlainRelativePath()`,
+- [x] 3.1 `PluginSourceTests`: table cases for `GitSubdir.isPlainRelativePath()`,
       each false for `""`, `/a`, `a\b`, `a\u0000b`, `a\nb`, `a//b`, `./a`, `a/./b`,
       `a/..`, `../a`, `a/` and `.`, and true for `plugin`, `tools/claude-plugin`
       and `a.b/c-d_e`. Verify that they fail against a stub returning `true`
-- [ ] 3.2 Implement `GitSubdir.isPlainRelativePath()`. Verify that 3.1 passes
-- [ ] 3.3 `ExternalSourceAdmissionTests`: an enabled gateway with `git-subdir`
+- [x] 3.2 Implement `GitSubdir.isPlainRelativePath()`. Verify that 3.1 passes
+- [x] 3.3 `ExternalSourceAdmissionTests`: an enabled gateway with `git-subdir`
       allowed refuses each malformed path with "plugin 'x' has a non-local
       source: …" naming the defect, and admits a plain path with `url` as the
       clone URL. Disabled, or without `git-subdir` in the allowlist, still
       refuses as before. Verify red, then green
-- [ ] 3.4 Refuse a malformed `GitSubdir` path in `ExternalSourceAdmission.external`
+- [x] 3.4 Refuse a malformed `GitSubdir` path in `ExternalSourceAdmission.external`
       after the allowlist and max-sources checks, and add `GW_INGEST_0077.1` to
       `decide`'s `@Requirements`. Verify that 3.3 passes
-- [ ] 3.5 Integration test `a_malformed_git_subdir_path_is_refused_before_any_request`
+- [x] 3.5 Integration test `a_malformed_git_subdir_path_is_refused_before_any_request`
       with `@SVCs({"SVC_GW_INGEST_0077.1"})`: each malformed path gives a rejected
       snapshot whose violation names the plugin and the defect, and
       `FORGE.requestedPaths()` is empty. Verify that it passes
 
 ## 4. Subtree selection and measurement (GW_INGEST_0077, GW_INGEST_0077.2, GW_INGEST_0077.3)
 
-- [ ] 4.1 Extend `GitHttpFixture` with a way to publish a symbolic link and a
+- [x] 4.1 Extend `GitHttpFixture` with a way to publish a symbolic link and a
       gitlink entry next to regular files, building the tree with
       `DirCacheEditor` and setting the mode explicitly. Verify with a fixture
-      self-test that reads the modes back through `TreeWalk`
-- [ ] 4.2 Integration tests with `@SVCs({"SVC_GW_INGEST_0077.3"})`: path absent, a
+      self-test that reads the modes back through `TreeWalk`. (Done as
+      `GitHttpFixture.publishEntries`; the modes are read back through the
+      resolver's own segment walk by the 4.2 cases, which each reach the
+      symlink- or gitlink-specific refusal.)
+- [x] 4.2 Integration tests with `@SVCs({"SVC_GW_INGEST_0077.3"})`: path absent, a
       file, a symlink as the final segment, a symlink on the way, and a gitlink.
       Each gives a rejected snapshot at the upstream commit with a reason-specific
       violation naming the plugin, no composite, and no `refs/plugin-sources/*`
       left. Verify red
-- [ ] 4.3 Integration tests with `@SVCs({"SVC_GW_INGEST_0077.2"})`: a repository
+- [x] 4.3 Integration tests with `@SVCs({"SVC_GW_INGEST_0077.2"})`: a repository
       whose content outside the plugin subdirectory exceeds `max-objects` is
       accepted. Two `git-subdir` plugins on one URL with different paths each
       get their own subtree, the forge log shows one `info/refs`, and the closure
       members' object counts and sizes are those of their subtrees. Verify red
-- [ ] 4.4 In `ExternalSourceResolver`, select the subtree by walking one segment
+- [x] 4.4 In `ExternalSourceResolver`, select the subtree by walking one segment
       at a time (`TREE` only; refuse `SYMLINK`, `GITLINK`, a file, or a missing
       segment, with the messages in design decision 2). Cache by (clone URL,
       path) on top of the per-URL fetch, and pass the fetch's received bytes
       with each subtree's measurement. Add `GW_INGEST_0077`,
       `GW_INGEST_0077.2` and `GW_INGEST_0077.3` to `resolve`'s `@Requirements`.
       Verify that 2.1, 4.2 and 4.3 pass
-- [ ] 4.5 Add `@SVCs({"SVC_GW_INGEST_0077"})` to 2.1 and extend it to assert that
+- [x] 4.5 Add `@SVCs({"SVC_GW_INGEST_0077"})` to 2.1 and extend it to assert that
       the rewritten manifest's source is `./_plugins/tools`. Verify that it
       passes
-- [ ] 4.6 Confirm that the existing `ExternalSourceResolutionTests`,
+- [x] 4.6 Confirm that the existing `ExternalSourceResolutionTests`,
       `SnapshotClosureTests`, `ClosureCompletenessTests`, `AutoApprovalTests`
       and `UpstreamCredentials*IntegrationTests` pass **unmodified**. Verify with
       `./mvnw test -Dtest='*ExternalSource*,*Closure*,AutoApprovalTests,Upstream*IntegrationTests'`
 
 ## 5. Provenance: closure, schema, composite message (GW_INGEST_0077.4)
 
-- [ ] 5.1 `SnapshotClosure` unit tests with `@SVCs({"SVC_GW_INGEST_0077.4"})`:
+- [x] 5.1 `SnapshotClosure` unit tests with `@SVCs({"SVC_GW_INGEST_0077.4"})`:
       pin a `github`-only closure's digest as a literal computed on the
       unmodified code, and check that two closures differing only in a member's
       `declaredPath` have different digests. Verify that the literal test
       passes before the change and that the path test fails to compile or fails
-- [ ] 5.2 Add `declaredPath` (nullable, `@Schema`) to `SnapshotClosure.Member`,
+- [x] 5.2 Add `declaredPath` (nullable, `@Schema`) to `SnapshotClosure.Member`,
       framed in `canonical()` only when non-null. Thread it through
       `ExternalSourceResolver.Resolved`, `IngestionService.closure` and
       `SnapshotClosureRepository` (insert and read), and make `declared()` return
       the URL alone for `git-subdir`. Add `GW_INGEST_0077.4` to the
       `@Requirements` of `digest()`. Verify that 5.1 passes
-- [ ] 5.3 Add `src/main/resources/db/migration/V5__closure_member_declared_path.sql`
+- [x] 5.3 Add `src/main/resources/db/migration/V5__closure_member_declared_path.sql`
       (`ALTER TABLE snapshot_closure_members ADD COLUMN declared_path TEXT`).
       Verify with a migration test that seeds a V4 database with a closure member
       row, migrates, reads the row back with `declared_path` null, and inserts a
       new `git-subdir` member
-- [ ] 5.4 Add a nullable `path` to `ManifestRewriter.Graft` and `path=<p>` as a
+- [x] 5.4 Add a nullable `path` to `ManifestRewriter.Graft` and `path=<p>` as a
       fourth token on a `git-subdir` graft's `Resolved-Source:` line. Extend
-      `ManifestRewriterTests` to show that a `github`-only composite SHA equals
-      one computed before the change and that a `git-subdir` line carries the
-      path. `TRANSFORMER_VERSION` stays `"1"`. Verify that both pass
-- [ ] 5.5 Integration test with `@SVCs({"SVC_GW_INGEST_0077.4"})`: after ingesting a
+      `ManifestRewriterTests` to show that a `github`-only composite's message
+      equals, as a literal, the format written before the change (the upstream
+      fixture commits with the current time, so a composite SHA literal cannot
+      be pinned; the message is the only input the change touches) and that a
+      `git-subdir` line carries the path. `TRANSFORMER_VERSION` stays `"1"`. Verify that both pass
+- [x] 5.5 Integration test with `@SVCs({"SVC_GW_INGEST_0077.4"})`: after ingesting a
       `git-subdir` marketplace, the closure from the provenance API carries
       `declaredPath`, a `declaredSource` equal to the URL, and the composite
       commit message names the path. Verify that it passes
-- [ ] 5.6 Regenerate `src/main/frontend/openapi.json` and
+- [x] 5.6 Regenerate `src/main/frontend/openapi.json` and
       `src/main/frontend/src/api/types.gen.ts` for the additive `declaredPath`
       field. Verify that the API-compatibility check reports the change as
       additive
 
 ## 6. Documentation (same PR)
 
-- [ ] 6.1 `docs/manual/reference/compatibility.md`: move `git-subdir` from
+- [x] 6.1 `docs/manual/reference/compatibility.md`: move `git-subdir` from
       "Rejected fail-closed … nothing resolves them yet" to resolved when listed
       in `allowed-types`, describing subtree grafting and the path rules. `git`
       keeps its row, which is fixed in a follow-up
-- [ ] 6.2 `docs/manual/reference/configuration.md`: update the `allowed-types`
+- [x] 6.2 `docs/manual/reference/configuration.md`: update the `allowed-types`
       description and the example comment, and recommend `allowed-hosts`
       whenever a URL-bearing type is enabled
-- [ ] 6.3 `docs/manual/architecture.md`, `docs/manual/concepts/snapshots-and-ledger.md`
+- [x] 6.3 `docs/manual/architecture.md`, `docs/manual/concepts/snapshots-and-ledger.md`
       (closure member `declaredPath`), and the increment table in
       `docs/decisions/0011-external-plugin-sources.md` (split `git-subdir` off
       the "to be assigned" row)

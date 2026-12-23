@@ -3594,6 +3594,8 @@ export interface components {
         Member: {
             /** @description The clone URL the source was resolved through */
             cloneUrl?: string;
+            /** @description The subdirectory of the repository a git-subdir source names, or null for a source whose whole repository is grafted */
+            declaredPath?: string;
             /** @description The ref the manifest pinned, or null */
             declaredRef?: string;
             /** @description The commit the manifest pinned, or null */

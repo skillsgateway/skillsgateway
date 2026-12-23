@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.skillsgateway.server.ingestion.ExternalSourceAdmission.Decision;
 import io.github.reqstool.annotations.SVCs;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -139,5 +140,46 @@ class ExternalSourceAdmissionTests {
         Decision decision = enabled().decide(new PluginSource.GitHub("acme/../../evil"), "tools", 0);
 
         assertThat(decision).isInstanceOf(Decision.Refused.class);
+    }
+
+    @Test
+    @SVCs({"SVC_GW_INGEST_0077.1"})
+    void a_git_subdir_source_with_a_malformed_path_is_refused_naming_the_defect() {
+        ExternalSourceAdmission subdirs = admission(true, Set.of("github", "git-subdir"), Set.of(), 100);
+        for (String path : new String[] {"/a", "a\\b", "a\u0000b", "a//b", "./a", "a/../b", "a/"}) {
+            Decision decision = subdirs.decide(new PluginSource.GitSubdir("https://git.example/x.git", path), "x", 0);
+            assertThat(decision).as("path %s", path).isInstanceOf(Decision.Refused.class);
+            assertThat(((Decision.Refused) decision).violation())
+                    .as("path %s", path)
+                    .startsWith("plugin 'x' has a non-local source: ")
+                    .contains("plain relative path")
+                    .contains(new PluginSource.GitSubdir("u", path).pathDefect());
+        }
+    }
+
+    @Test
+    @SVCs({"SVC_GW_INGEST_0077.1"})
+    void a_git_subdir_source_with_a_plain_path_is_admitted_with_its_url_as_the_clone_url() {
+        ExternalSourceAdmission subdirs = admission(true, Set.of("github", "git-subdir"), Set.of(), 100);
+        PluginSource.GitSubdir source = new PluginSource.GitSubdir("https://git.example/x.git", "tools/plugin");
+
+        assertThat(subdirs.decide(source, "x", 0))
+                .isEqualTo(new Decision.Admitted(source, "https://git.example/x.git"));
+    }
+
+    @Test
+    @SVCs({"SVC_GW_INGEST_0077.1", "SVC_GW_INGEST_0003"})
+    void a_git_subdir_source_is_still_refused_when_disabled_or_not_allowlisted_whatever_its_path() {
+        PluginSource.GitSubdir plain = new PluginSource.GitSubdir("https://git.example/x.git", "plugin");
+        PluginSource.GitSubdir malformed = new PluginSource.GitSubdir("https://git.example/x.git", "../x");
+        ExternalSourceAdmission disabled = admission(false, Set.of("git-subdir"), Set.of(), 100);
+        ExternalSourceAdmission githubOnly = admission(true, Set.of("github"), Set.of(), 100);
+
+        for (PluginSource.GitSubdir source : List.of(plain, malformed)) {
+            assertThat(((Decision.Refused) disabled.decide(source, "x", 0)).violation())
+                    .contains("not enabled");
+            assertThat(((Decision.Refused) githubOnly.decide(source, "x", 0)).violation())
+                    .contains("allowlist");
+        }
     }
 }

@@ -348,4 +348,56 @@ class ManifestRewriterTests {
             }
         }
     }
+
+    @Test
+    @SVCs({"SVC_GW_INGEST_0077.4"})
+    void a_composite_with_no_git_subdir_graft_carries_the_message_it_had_before_paths_existed() throws Exception {
+        // The message is the only composite input this change touches: tree, parent and identity
+        // are as before. So a github-only message equal, to the byte, to the format this rewriter
+        // wrote before grafts carried a path means an unchanged marketplace re-ingests to the same
+        // commit, and TRANSFORMER_VERSION need not move. Spelled out literally for that reason.
+        RevCommit upstream = upstream(UPSTREAM_MANIFEST, Map.of());
+        ObjectId pluginTree = tree(Map.of("skills/tool/SKILL.md", "# tool\n"));
+
+        ObjectId composite = rewriter.rewrite(repository, upstream, List.of(graft("tools", pluginTree)))
+                .commit();
+
+        try (RevWalk walk = new RevWalk(repository)) {
+            assertThat(walk.parseCommit(composite).getFullMessage())
+                    .isEqualTo("gateway composite snapshot\n\n"
+                            + "Upstream-Commit: " + upstream.name() + "\n"
+                            + "Resolved-Source: tools https://x.test/acme/tools 0123456789012345678901234567890123456789\n"
+                            + "Transformer-Version: 1\n");
+        }
+    }
+
+    @Test
+    @SVCs({"SVC_GW_INGEST_0077.4"})
+    void a_git_subdir_graft_names_its_path_on_its_resolved_source_line() throws Exception {
+        RevCommit upstream = upstream(UPSTREAM_MANIFEST, Map.of());
+        ObjectId resolved = ObjectId.fromString("1234567890123456789012345678901234567890");
+        ObjectId pluginTree = tree(Map.of("skills/tool/SKILL.md", "# tool\n"));
+
+        ObjectId withPath = rewriter.rewrite(
+                        repository,
+                        upstream,
+                        List.of(new Graft(
+                                "tools", "https://x.test/acme/mono", "plugin dir/tools", resolved, pluginTree)))
+                .commit();
+        ObjectId withoutPath = rewriter.rewrite(
+                        repository,
+                        upstream,
+                        List.of(new Graft("tools", "https://x.test/acme/mono", resolved, pluginTree)))
+                .commit();
+
+        try (RevWalk walk = new RevWalk(repository)) {
+            assertThat(walk.parseCommit(withPath).getFullMessage())
+                    .contains("Resolved-Source: tools https://x.test/acme/mono " + resolved.name()
+                            + " path=plugin dir/tools\n");
+            assertThat(walk.parseCommit(withoutPath).getFullMessage())
+                    .contains("Resolved-Source: tools https://x.test/acme/mono " + resolved.name() + "\n")
+                    .doesNotContain("path=");
+        }
+        assertThat(withPath).isNotEqualTo(withoutPath);
+    }
 }

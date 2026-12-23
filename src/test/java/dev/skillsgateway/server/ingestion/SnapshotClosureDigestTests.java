@@ -271,4 +271,54 @@ class SnapshotClosureDigestTests {
                 .as("changing %s changes the digest", field)
                 .isNotEqualTo(closure(original).digest());
     }
+
+    /**
+     * The digest of {@code closure(member("tools"))} as computed before closure members had a
+     * declared path. A literal, not a recomputation: what it pins is that the new field changed
+     * nothing for a closure that has no git-subdir member, so re-ingesting an unchanged marketplace
+     * still finds its existing closure by digest.
+     */
+    private static final String GITHUB_ONLY_DIGEST = "7700e21fc1ccfb0b50585bb5d0617524dc4500ee989f5799424a6967c5ef274f";
+
+    @Test
+    @SVCs({"SVC_GW_INGEST_0077.4"})
+    void a_closure_with_no_git_subdir_member_keeps_the_digest_it_had_before_paths_existed() {
+        assertThat(closure(member("tools")).digest()).isEqualTo(GITHUB_ONLY_DIGEST);
+    }
+
+    @Test
+    @SVCs({"SVC_GW_INGEST_0077.4"})
+    void two_closures_differing_only_in_a_members_path_have_different_digests() {
+        assertThat(closure(subdirMember("plugin")).digest())
+                .isNotEqualTo(closure(subdirMember("plugin/inner")).digest())
+                .isNotEqualTo(closure(subdirMember(null)).digest());
+    }
+
+    @Test
+    @SVCs({"SVC_GW_INGEST_0077.4"})
+    void a_path_cannot_be_confused_with_an_adjacent_field() {
+        // The path is framed between the declared commit and the clone URL; moving bytes across
+        // that boundary must change the digest.
+        Member left =
+                new Member("tools", "git-subdir", "u", null, null, "ab", "c", RESOLVED, TREE, "_plugins/tools", 1, 1);
+        Member right =
+                new Member("tools", "git-subdir", "u", null, null, "a", "bc", RESOLVED, TREE, "_plugins/tools", 1, 1);
+        assertThat(closure(left).digest()).isNotEqualTo(closure(right).digest());
+    }
+
+    private static Member subdirMember(String path) {
+        return new Member(
+                "tools",
+                "git-subdir",
+                "https://git.example/mono.git",
+                null,
+                null,
+                path,
+                "https://git.example/mono.git",
+                RESOLVED,
+                TREE,
+                "_plugins/tools",
+                12,
+                4096);
+    }
 }

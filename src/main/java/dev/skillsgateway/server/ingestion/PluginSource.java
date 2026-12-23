@@ -108,6 +108,50 @@ public sealed interface PluginSource {
         public String typeName() {
             return "git-subdir";
         }
+
+        /**
+         * Whether the path is a plain relative path in canonical form (GW_INGEST_0077.1): not empty,
+         * not absolute, no backslash or control character, and no empty, {@code .} or {@code ..}
+         * segment. Canonical form only, never normalised: resolving a path other than the one the
+         * manifest wrote would make the gateway, not the manifest, decide what the plugin is.
+         */
+        public boolean isPlainRelativePath() {
+            return pathDefect() == null;
+        }
+
+        /**
+         * What is wrong with the path, for the violation, or {@code null} when it is plain. Names
+         * the defect and never echoes the path: a control character in a violation would reach the
+         * ledger, a portal page and a PostgreSQL column that refuses a NUL.
+         */
+        @Requirements({"GW_INGEST_0077.1"})
+        public String pathDefect() {
+            if (path == null || path.isEmpty()) {
+                return "the path is empty";
+            }
+            if (path.startsWith("/")) {
+                return "the path is absolute";
+            }
+            for (int i = 0; i < path.length(); i++) {
+                char character = path.charAt(i);
+                if (character == '\\') {
+                    return "the path contains a backslash";
+                }
+                if (character < 0x20 || character == 0x7F) {
+                    return "the path contains a control character";
+                }
+            }
+            // -1 keeps trailing empty segments, so "a/" is refused rather than read as "a".
+            for (String segment : path.split("/", -1)) {
+                if (segment.isEmpty()) {
+                    return "the path has an empty segment";
+                }
+                if (".".equals(segment) || "..".equals(segment)) {
+                    return "the path has a '%s' segment".formatted(segment);
+                }
+            }
+            return null;
+        }
     }
 
     /** An npm package. Never admissible — see {@link ExternalSourceAdmission}. */
