@@ -88,13 +88,17 @@ directory is the plugin's root in the served snapshot, and nothing else in the
 repository is served, vetted or approved with it: a development `.mcp.json` at
 the repository root stays out. The path must be a plain relative path in
 canonical form, checked before anything is fetched: not empty, no leading `/`,
-no backslash or control character, and no empty, `.` or `..` segment (so
+no backslash or control character (C0, DEL or C1), and no empty, `.` or `..` segment (so
 `./plugin` and `plugin/` are refused; write `plugin`). A path that does not
 exist at the resolved commit, names a file, or is reached through a symbolic
-link or a submodule entry rejects the snapshot. Every resolution bound except
-`max-received-bytes` is measured over the grafted subdirectory, so a small
-plugin in a large repository is not refused for content the gateway never
-serves. The URL comes from the manifest rather than from `github-base-url`, so
+link or a submodule entry rejects the snapshot. The whole repository head is
+still fetched into quarantine, so the fetch-level limits apply to the whole
+repository: `max-received-bytes`, the redirect limit and the deadline, and the
+expansion ratio's denominator is the bytes received for that whole fetch. The
+content bounds (`max-inflated-bytes`, `max-objects`, `max-blob-bytes`,
+`max-tree-depth`, and the closure total) are measured over the grafted
+subdirectory only, so a small plugin in a large repository is not refused for
+content the gateway never serves. The URL comes from the manifest rather than from `github-base-url`, so
 set `allowed-hosts` when you enable it.
 
 The invariant that governs both cases: a snapshot is held, and therefore

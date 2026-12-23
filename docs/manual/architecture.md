@@ -219,8 +219,9 @@ flowchart LR
   `skills-gateway.ingestion.external-sources` is enabled, which it is not by
   default; `git`, `npm` and `archive` remain rejected fail-closed
   at ingestion, and `npm` and `archive` permanently so. An enabled gateway
-  fetches an admitted `github` or `git-subdir` source into quarantine (for
-  `git-subdir`, only the subdirectory its `path` names), grafts it under
+  fetches an admitted `github` or `git-subdir` source's repository head into
+  quarantine, grafts it (for `git-subdir`, only the subdirectory its `path`
+  names) under
   `_plugins/<name>/` and rewrites `.claude-plugin/marketplace.json` so every
   source is a path inside the snapshot — one deterministic composite commit,
   parented on the ingested upstream commit so the manifest as upstream declared

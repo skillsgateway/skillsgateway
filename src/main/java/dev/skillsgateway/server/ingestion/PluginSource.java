@@ -111,7 +111,7 @@ public sealed interface PluginSource {
 
         /**
          * Whether the path is a plain relative path in canonical form (GW_INGEST_0077.1): not empty,
-         * not absolute, no backslash or control character, and no empty, {@code .} or {@code ..}
+         * not absolute, no backslash or control character (C0, DEL or C1), and no empty, {@code .} or {@code ..}
          * segment. Canonical form only, never normalised: resolving a path other than the one the
          * manifest wrote would make the gateway, not the manifest, decide what the plugin is.
          */
@@ -137,7 +137,8 @@ public sealed interface PluginSource {
                 if (character == '\\') {
                     return "the path contains a backslash";
                 }
-                if (character < 0x20 || character == 0x7F) {
+                // C0, DEL and C1 (U+0080 to U+009F): a NEL is as much a line break as a LF.
+                if (Character.isISOControl(character)) {
                     return "the path contains a control character";
                 }
             }

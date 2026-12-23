@@ -49,8 +49,9 @@ but before any URL work, so the refusal reads as "non-local source: …" like
 every other admission refusal (GW_INGEST_0003's phrase).
 
 The rule is strict and accepts only canonical form. The path must be non-empty
-and must not start with `/`. It must contain no `\` and no character below
-`0x20` or equal to `0x7F`. Split on `/`, no segment may be empty, `.` or `..`.
+and must not start with `/`. It must contain no `\` and no control character:
+nothing below `0x20`, `0x7F`, or the C1 range `0x80`–`0x9F`
+(`Character.isISOControl`). Split on `/`, no segment may be empty, `.` or `..`.
 That last rule refuses `a//b`, `./a` and a trailing `/`.
 
 *Alternative: normalise leniently* (strip `./`, collapse `//`). Rejected because
