@@ -146,13 +146,28 @@ class PluginSourceTests {
     @SVCs({"SVC_GW_INGEST_0077.1"})
     void a_git_subdir_path_is_plain_only_in_canonical_relative_form() {
         for (String path : new String[] {
-            "", "/a", "a\\b", "a\u0000b", "a\nb", "a\u007Fb", "a\u0085b", "a\u009Fb", "a//b", "./a", "a/./b", "a/..", "../a", "a/", "."
+            "",
+            "/a",
+            "a\\b",
+            "a\u0000b",
+            "a\nb",
+            "a\u007Fb",
+            "a\u0085b",
+            "a\u009Fb",
+            "a//b",
+            "./a",
+            "a/./b",
+            "a/..",
+            "../a",
+            "a/",
+            "."
         }) {
             PluginSource.GitSubdir subdir = new PluginSource.GitSubdir("https://git.example/x.git", path);
             assertThat(subdir.isPlainRelativePath()).as("path %s", path).isFalse();
             assertThat(subdir.pathDefect()).as("path %s", path).isNotBlank();
         }
-        for (String path : new String[] {"plugin", "tools/claude-plugin", "a.b/c-d_e", "..a/b..", "a b", "plügin/ü\u00A0x"}) {
+        for (String path :
+                new String[] {"plugin", "tools/claude-plugin", "a.b/c-d_e", "..a/b..", "a b", "plügin/ü\u00A0x"}) {
             PluginSource.GitSubdir subdir = new PluginSource.GitSubdir("https://git.example/x.git", path);
             assertThat(subdir.isPlainRelativePath()).as("path %s", path).isTrue();
             assertThat(subdir.pathDefect()).as("path %s", path).isNull();
