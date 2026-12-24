@@ -292,6 +292,10 @@ final class HookModules {
             if (keyword.find()) {
                 Import imported = new Import(from.group(2), lines.lineOf(from.start(2)));
                 found.putIfAbsent(imported.specifier() + "\0" + imported.line(), imported);
+            } else if (from.group(2).startsWith(".")) {
+                // Followed although no import claims it: reading a file too many costs nothing.
+                Import imported = new Import(from.group(2), lines.lineOf(from.start(2)));
+                found.putIfAbsent(imported.specifier() + "\0" + imported.line(), imported);
             }
             previousEnd = from.end();
         }

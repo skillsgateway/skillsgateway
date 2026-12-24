@@ -278,6 +278,12 @@ public class ExecutableSurfaceVetter implements Vetter {
             for (PluginComponents.Component component : components.agents()) {
                 instructions.add(component.path());
             }
+            String own = root.isEmpty() ? ".claude-plugin/plugin.json" : root + "/.claude-plugin/plugin.json";
+            for (String declaring : new String[] {MANIFEST_PATH, own}) {
+                if (files.paths().contains(declaring) && examined.add(List.of("inline", declaring))) {
+                    inlineBodies(declaring);
+                }
+            }
             for (PluginComponents.Problem problem : components.hookProblems()) {
                 add(new Finding("hook-config-unreadable", Severity.MEDIUM, problem.path(), problem.message()));
             }
@@ -296,8 +302,12 @@ public class ExecutableSurfaceVetter implements Vetter {
                     continue;
                 }
                 servers++;
-                bundle(server);
                 server(root, server, Server.MCP);
+            }
+            for (McpCommand bundle : components.bundles()) {
+                if (examined.add(List.of(root, "bundle", bundle))) {
+                    bundle(bundle);
+                }
             }
             for (McpCommand server : components.lspCommands()) {
                 if (!examined.add(List.of(root, Server.LSP, server))) {
@@ -535,6 +545,33 @@ public class ExecutableSurfaceVetter implements Vetter {
                             .formatted(
                                     declared.ecosystem(),
                                     lockfile == null ? "no lockfile" : "lockfile present: " + lockfile)));
+        }
+
+        /** Command bodies written inside a manifest, read as a command file's blocks are. */
+        private void inlineBodies(String declaring) throws IOException {
+            byte[] content = files.read(declaring);
+            if (content == null) {
+                return;
+            }
+            Map<String, String> bodies;
+            try {
+                bodies = PluginComponents.inlineCommands(PluginComponents.Manifest.parse(declaring, content));
+            } catch (IOException | RuntimeException e) {
+                return;
+            }
+            bodies.forEach((location, body) -> {
+                List<RuntimeFetch.Match> matches = new ArrayList<>();
+                MarkdownFences.of(body).forEach(block -> matches.addAll(RuntimeFetch.scan(block.text(), true)));
+                InlineCommands.of(body).forEach(command -> matches.addAll(RuntimeFetch.scan(command.text(), false)));
+                matches.stream()
+                        .map(match -> List.of(match.rule(), match.message()))
+                        .distinct()
+                        .forEach(match -> add(new Finding(
+                                RuntimeFetch.PACKAGE_RUN.equals(match.get(0)) ? RUNTIME_DEPENDENCY : SKILL_FETCH_EXEC,
+                                RuntimeFetch.PACKAGE_RUN.equals(match.get(0)) ? Severity.MEDIUM : Severity.HIGH,
+                                location,
+                                "an inline command body " + match.get(1))));
+            });
         }
 
         /**

@@ -1,5 +1,6 @@
 package dev.skillsgateway.server.vetting;
 
+import dev.skillsgateway.server.ingestion.PluginComponents;
 import io.github.reqstool.annotations.Requirements;
 import java.util.ArrayList;
 import java.util.List;
@@ -218,7 +219,11 @@ public class PromptInjectionVetter implements Vetter {
         List<String> undecodable = new ArrayList<>();
         int[] scanned = new int[1];
         try {
-            snapshot.walk(PromptInjectionVetter::instructionContent, (path, content) -> {
+            snapshot.walk(PromptInjectionVetter::read, (path, content) -> {
+                if (!instructionContent(path)) {
+                    inline(path, content, findings);
+                    return;
+                }
                 if (content == null) {
                     oversize.add(path);
                     return;
@@ -253,6 +258,25 @@ public class PromptInjectionVetter implements Vetter {
                                 ContentRules.skipped(oversize, undecodable, "binary"),
                                 ContentRules.ruleCount(RULES))
                 + " invisible-character analysis";
+    }
+
+    private static boolean read(String path) {
+        return instructionContent(path) || PluginComponents.mayHoldCommands(path);
+    }
+
+    /** A command body written inside a manifest is instruction text too, located where it is defined. */
+    private static void inline(String path, byte[] content, List<Finding> findings) {
+        if (content == null) {
+            return;
+        }
+        try {
+            PluginComponents.inlineCommands(PluginComponents.Manifest.parse(path, content))
+                    .forEach((location, body) -> ContentRules.apply(RULES, location, body)
+                            .forEach(found -> findings.add(
+                                    new Finding(found.id(), found.severity(), location, found.message()))));
+        } catch (java.io.IOException | RuntimeException e) {
+            // An unreadable manifest is reported by the executable-surface vetter.
+        }
     }
 
     private static boolean instructionContent(String path) {

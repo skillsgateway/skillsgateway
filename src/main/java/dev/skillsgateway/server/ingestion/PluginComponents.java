@@ -242,7 +242,8 @@ public final class PluginComponents {
             List<Component> lspServers,
             List<McpCommand> lspCommands,
             List<String> skillFiles,
-            List<Problem> hookProblems) {}
+            List<Problem> hookProblems,
+            List<McpCommand> bundles) {}
 
     /**
      * A parsed JSON file with the line every value starts on, keyed by JSON pointer — what locates
@@ -409,7 +410,35 @@ public final class PluginComponents {
                 List.copyOf(lsp.servers().values()),
                 List.copyOf(lsp.commands().values()),
                 List.copyOf(skillFiles),
-                List.copyOf(reader.problems));
+                List.copyOf(reader.problems),
+                List.copyOf(reader.bundles));
+    }
+
+    /** The command bodies a {@code plugin.json} or the marketplace manifest holds inline, by where. */
+    public static Map<String, String> inlineCommands(Manifest manifest) {
+        Map<String, String> bodies = new LinkedHashMap<>();
+        inlineCommands(manifest, manifest.root().path("commands"), "/commands", bodies);
+        JsonNode plugins = manifest.root().path("plugins");
+        for (int index = 0; index < plugins.size(); index++) {
+            inlineCommands(manifest, plugins.get(index).path("commands"), "/plugins/" + index + "/commands", bodies);
+        }
+        return bodies;
+    }
+
+    private static void inlineCommands(Manifest doc, JsonNode commands, String pointer, Map<String, String> bodies) {
+        if (commands.isObject()) {
+            commands.properties().forEach(field -> {
+                JsonNode content = field.getValue().path("content");
+                if (content.isString()) {
+                    bodies.put(doc.locate(pointer + "/" + escape(field.getKey())), content.asString(""));
+                }
+            });
+        }
+    }
+
+    /** Whether a path is a file {@link #inlineCommands} can find bodies in. */
+    public static boolean mayHoldCommands(String path) {
+        return path.equals(".claude-plugin/marketplace.json") || path.endsWith(PLUGIN_JSON);
     }
 
     /**
@@ -446,6 +475,7 @@ public final class PluginComponents {
         private final String root;
         private final List<Problem> problems = new ArrayList<>();
         private final Map<String, HookModule> modules = new LinkedHashMap<>();
+        private final List<McpCommand> bundles = new ArrayList<>();
         private final Cache cache;
 
         /** Declared paths already followed by this read, one set per kind of declaration. */
@@ -766,7 +796,7 @@ public final class PluginComponents {
                 } else {
                     // A bundle (.mcpb, .dxt) or a bundle URL: one server, named by its file.
                     add(out, baseName(declared), doc.locate(pointer));
-                    commands.add(new McpCommand(baseName(declared), doc.locate(pointer), declared, List.of()));
+                    bundles.add(new McpCommand(baseName(declared), doc.locate(pointer), declared, List.of()));
                 }
             } else if (value.isObject()) {
                 mcpServers(value, doc, pointer, out, commands);
