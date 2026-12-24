@@ -4022,3 +4022,11 @@ requirements:
     rationale: "Each of these let an unread or unexplained part of a snapshot clear a gate or reach an approver unmarked."
     categories: ["security"]
     revision: 0.7.0
+
+  - id: GW_VETTING_0084
+    title: What the client runs is listed, scanned or reported
+    significance: shall
+    description: "The system shall read, list and scan every command a client runs by itself from a plugin, including wrapped hook commands, inline Markdown commands, header helpers and status lines, and shall report a component it cannot read or does not apply instead of treating it as absent."
+    rationale: "A surface the gateway silently skips reaches a developer's machine with a verdict that says nothing is there."
+    categories: ["security"]
+    revision: 0.7.0

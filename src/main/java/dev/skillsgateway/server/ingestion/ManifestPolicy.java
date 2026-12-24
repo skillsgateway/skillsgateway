@@ -116,6 +116,10 @@ public final class ManifestPolicy {
             return rejected(
                     "%s declares %d plugins; at most %d are accepted".formatted(MANIFEST, plugins.size(), MAX_PLUGINS));
         }
+        if (root.path("metadata").has("pluginRoot")) {
+            // It moves every plugin's directory, and no reader here applies it (GW_VETTING_0084).
+            return rejected(MANIFEST + " sets metadata.pluginRoot, which this gateway does not apply");
+        }
         List<Admitted> admitted = new ArrayList<>();
         int index = 0;
         for (JsonNode plugin : plugins) {

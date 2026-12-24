@@ -92,6 +92,8 @@ public class ExecutableSurfaceVetter implements Vetter {
             "tool.call", "deny or rewrite any tool call",
             "prompt.compose", "rewrite the system prompt");
 
+    private static final Pattern CHANGE_DIRECTORY = Pattern.compile("\\bcd\\s+[\"']?([^\\s;&|\"']+)");
+
     /** Installed or built trees: vendored content, not a declaration of what to install. */
     private static final Set<String> VENDORED = Set.of("node_modules", ".venv", "venv", "site-packages", "target");
 
@@ -349,8 +351,14 @@ public class ExecutableSurfaceVetter implements Vetter {
             if (!"command".equals(hook.type()) || hook.runs() == null) {
                 return;
             }
-            for (RuntimeFetch.Match match : RuntimeFetch.scan(hook.runs(), false)) {
-                add(new Finding(match.rule(), Severity.HIGH, hook.location(), "this hook " + match.message()));
+            // As written and as an MCP command is read, so a wrapper hides nothing (GW_VETTING_0084).
+            Set<String> rules = new HashSet<>();
+            for (String text : List.of(hook.runs(), unwrapped(hook.runs()))) {
+                for (RuntimeFetch.Match match : RuntimeFetch.scan(text, false)) {
+                    if (rules.add(match.rule())) {
+                        add(new Finding(match.rule(), Severity.HIGH, hook.location(), "this hook " + match.message()));
+                    }
+                }
             }
             follow(hook.runs(), root, hook.location(), null);
         }
@@ -423,6 +431,11 @@ public class ExecutableSurfaceVetter implements Vetter {
             server.args().forEach(arg -> words.add(withDefaults(arg)));
             dropEnv(words);
             if (words.isEmpty()) {
+                add(new Finding(
+                        "hook-target-unscanned",
+                        Severity.MEDIUM,
+                        server.location(),
+                        "%s '%s' runs a command that could not be read".formatted(kind.label, server.name())));
                 return;
             }
             if (words.getFirst().startsWith("/")) {
@@ -468,10 +481,11 @@ public class ExecutableSurfaceVetter implements Vetter {
                 if (Thread.currentThread().isInterrupted()) {
                     throw new java.util.concurrent.CancellationException("vetting was cancelled");
                 }
-                if (vendored(path) || roots.stream().noneMatch(root -> within(path, root))) {
+                if (roots.stream().noneMatch(root -> within(path, root))) {
                     continue;
                 }
-                if (DependencyManifests.isManifest(path)) {
+                // A vendored manifest says nothing to install; a skill under such a name still runs.
+                if (DependencyManifests.isManifest(path) && !vendored(path)) {
                     manifests.add(path);
                 } else if (!launched.contains(path)
                         && (instructions.contains(path) || underAny(path, skillDirectories))) {
@@ -487,7 +501,7 @@ public class ExecutableSurfaceVetter implements Vetter {
                 manifest(path, ContentRules.text(contents.get(path)));
             }
             for (String path : skillFiles) {
-                skillFile(path, ContentRules.text(contents.get(path)));
+                skillFile(path, ContentRules.text(contents.get(path)), instructions.contains(path));
             }
         }
 
@@ -514,21 +528,28 @@ public class ExecutableSurfaceVetter implements Vetter {
          * naming every line, so one decision about one file is one group to read and waive.
          */
         @Requirements({"GW_VETTING_0054", "GW_VETTING_0056"})
-        private void skillFile(String path, String text) {
+        private void skillFile(String path, String text, boolean instruction) {
             if (text == null) {
                 return;
             }
             Map<String, List<Integer>> lines = new LinkedHashMap<>();
             Map<String, Set<String>> messages = new HashMap<>();
             String what;
-            if (path.endsWith(".md")) {
+            boolean script = SCRIPT.matcher(InterruptibleText.of(path)).matches() || text.startsWith("#!");
+            if (path.endsWith(".md") || (instruction && !script)) {
                 what = "a code block of these instructions";
                 for (MarkdownFences.Block block : MarkdownFences.of(text)) {
                     for (RuntimeFetch.Match match : RuntimeFetch.scan(block.text(), true)) {
                         collect(lines, messages, block.firstLine() + match.line() - 1, match);
                     }
                 }
-            } else if (SCRIPT.matcher(InterruptibleText.of(path)).matches() || text.startsWith("#!")) {
+                // Claude Code runs !`…` before the model reads the file (GW_VETTING_0084).
+                for (InlineCommands.Command command : InlineCommands.of(text)) {
+                    for (RuntimeFetch.Match match : RuntimeFetch.scan(command.text(), false)) {
+                        collect(lines, messages, command.line(), match);
+                    }
+                }
+            } else if (script) {
                 what = "a skill script";
                 for (RuntimeFetch.Match match : RuntimeFetch.scan(text, true)) {
                     collect(lines, messages, match.line(), match);
@@ -662,10 +683,19 @@ public class ExecutableSurfaceVetter implements Vetter {
          */
         private List<String> references(String text, String root, String base) {
             Set<String> found = new LinkedHashSet<>();
+            // A directory the text changes to is one a later name is relative to.
+            List<String> entered = new ArrayList<>(List.of(base, root));
+            Matcher directory = CHANGE_DIRECTORY.matcher(InterruptibleText.of(text));
+            while (directory.find() && entered.size() < 10) {
+                String target = PluginComponents.resolve(root, directory.group(1));
+                if (target != null) {
+                    entered.add(target);
+                }
+            }
             Matcher tokens = TOKEN.matcher(InterruptibleText.of(text));
             while (tokens.find()) {
                 String token = tokens.group();
-                List<String> bases = List.of(base, root);
+                List<String> bases = entered;
                 Matcher pluginRoot = PLUGIN_ROOT.matcher(InterruptibleText.of(token));
                 if (pluginRoot.find()) {
                     token = token.substring(pluginRoot.end());
@@ -688,7 +718,6 @@ public class ExecutableSurfaceVetter implements Vetter {
                     String path = PluginComponents.resolve(from, token);
                     if (path != null && within(path, root) && files.paths().contains(path)) {
                         found.add(path);
-                        break;
                     }
                 }
             }
@@ -704,6 +733,37 @@ public class ExecutableSurfaceVetter implements Vetter {
                 .replaceAll(match -> Matcher.quoteReplacement(match.group(1)));
     }
 
+    private static List<String> words(String command) {
+        List<String> words = new ArrayList<>();
+        for (String word : command.replace("\"", "").replace("'", "").trim().split("\\s+")) {
+            if (!word.isEmpty()) {
+                words.add(word);
+            }
+        }
+        return words;
+    }
+
+    /** Each command of a shell line without its {@code env}, directory and shell wrapper. */
+    private static String unwrapped(String command) {
+        StringBuilder text = new StringBuilder();
+        for (String segment : command.split("[;&|\\n]+")) {
+            List<String> words = words(withDefaults(segment));
+            dropEnv(words);
+            if (words.isEmpty()) {
+                continue;
+            }
+            if (words.getFirst().startsWith("/")) {
+                words.set(0, words.getFirst().substring(words.getFirst().lastIndexOf('/') + 1));
+            }
+            text.append(String.join(" ", words)).append('\n');
+            String script = wrappedScript(words);
+            if (script != null) {
+                text.append(script).append('\n');
+            }
+        }
+        return text.toString();
+    }
+
     /** {@code env} launches the program after its assignments and options; it is not the program. */
     private static void dropEnv(List<String> words) {
         while (!words.isEmpty() && "env".equals(program(words.getFirst()))) {
@@ -711,7 +771,18 @@ public class ExecutableSurfaceVetter implements Vetter {
             while (!words.isEmpty()
                     && (words.getFirst().startsWith("-") || words.getFirst().matches("\\w+=.*"))) {
                 String option = words.removeFirst();
-                if (option.matches("-[uCS]|--unset|--chdir") && !words.isEmpty()) {
+                // -S holds the command itself, split into words.
+                String split = null;
+                if ((option.equals("-S") || option.equals("--split-string")) && !words.isEmpty()) {
+                    split = words.removeFirst();
+                } else if (option.startsWith("--split-string=")) {
+                    split = option.substring(option.indexOf('=') + 1);
+                } else if (option.startsWith("-S")) {
+                    split = option.substring(2);
+                }
+                if (split != null) {
+                    words.addAll(0, words(split));
+                } else if (option.matches("-[uC]|--unset|--chdir") && !words.isEmpty()) {
                     words.removeFirst();
                 }
             }

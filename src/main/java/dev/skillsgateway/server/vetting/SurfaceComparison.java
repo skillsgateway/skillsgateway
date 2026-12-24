@@ -352,12 +352,16 @@ public final class SurfaceComparison {
                     files);
             for (String skill : components.skillFiles()) {
                 String failure = tools(files, skill, "allowed-tools", "skill", declarations);
+                failure = failure != null ? failure : commandsRun(files, root, skill, declarations, launchTargets);
                 if (failure != null) {
                     return Read.failed(failure);
                 }
             }
             for (PluginComponents.Component command : components.commands()) {
                 String failure = tools(files, command.path(), "allowed-tools", "command", declarations);
+                failure = failure != null
+                        ? failure
+                        : commandsRun(files, root, command.path(), declarations, launchTargets);
                 if (failure != null) {
                     return Read.failed(failure);
                 }
@@ -435,6 +439,26 @@ public final class SurfaceComparison {
         return null;
     }
 
+    /** The {@code !`…`} commands of one skill or command file are surface, though its text is inert. */
+    private static String commandsRun(
+            RecordingFiles files, String root, String path, Map<String, String> declarations, Set<String> launchTargets)
+            throws IOException {
+        if (!files.paths().contains(path)) {
+            return null;
+        }
+        byte[] content = files.read(path);
+        if (content == null) {
+            return path + " is over the scan size limit";
+        }
+        for (InlineCommands.Command command : InlineCommands.of(new String(content, StandardCharsets.UTF_8))) {
+            declarations.put(
+                    String.join("\u0000", "inline command", path, command.text()),
+                    "a command that %s runs".formatted(path));
+            launchTargets.addAll(targets(files.paths(), root, command.text()));
+        }
+        return null;
+    }
+
     private static boolean namesOnly(Object declared) {
         if (declared instanceof List<?> list) {
             return list.size() <= 1_000 && list.stream().allMatch(item -> item instanceof String);
@@ -448,7 +472,9 @@ public final class SurfaceComparison {
             return Set.of();
         }
         Set<String> found = new LinkedHashSet<>();
-        for (String word : commandLine.split("[\\s\"'=;&|()<>]+")) {
+        // As written and unquoted: "${CLAUDE_PLUGIN_ROOT}"/x puts a quote inside the path.
+        String unquoted = commandLine.replace("\"", "").replace("'", "");
+        for (String word : (commandLine + " " + unquoted).split("[\\s\"'=;&|()<>]+")) {
             if (word.isBlank()) {
                 continue;
             }
@@ -457,6 +483,8 @@ public final class SurfaceComparison {
                     word.replace("${CLAUDE_PLUGIN_ROOT}", "/" + root).replace("$CLAUDE_PLUGIN_ROOT", "/" + root);
             candidates.add(strip(expanded));
             candidates.add(strip(PluginComponents.join(root, word)));
+            candidates.add(PluginComponents.resolve("", strip(expanded)));
+            candidates.add(PluginComponents.resolve(root, word));
             for (String candidate : candidates) {
                 if (paths.contains(candidate)) {
                     found.add(candidate);

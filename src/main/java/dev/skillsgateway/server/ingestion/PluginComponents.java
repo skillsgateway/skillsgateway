@@ -77,6 +77,7 @@ public final class PluginComponents {
         private final Map<String, HookModule> modules = new HashMap<>();
         private final Set<String> measuredModules = new java.util.HashSet<>();
         private NavigableSet<String> paths;
+        private Map<String, String> lowered;
         private final Map<Set<String>, List<String>> skills = new HashMap<>();
         private long components;
         private long characters;
@@ -371,17 +372,20 @@ public final class PluginComponents {
             reader.lspDeclaration(entry.path("lspServers"), manifest, entryPointer + "/lspServers", lsp);
         }
 
+        reader.statusLine(hooks);
+        reader.unreadable(plugin, entry);
         List<String> skillFiles = reader.skillFiles(plugin, entry);
         for (String skill : skillFiles) {
             reader.frontmatterHooks(skill, "skill " + parentName(skill), hooks);
         }
         for (Component agent : agents) {
-            if (!agent.path().contains(":")) {
+            // An inline declaration is located at path:line, which is no file of the tree.
+            if (reader.exists(agent.path())) {
                 reader.frontmatterHooks(agent.path(), "agent " + agent.name(), hooks);
             }
         }
         for (Component command : commands) {
-            if (!command.path().contains(":")) {
+            if (reader.exists(command.path())) {
                 reader.frontmatterHooks(command.path(), "command " + command.name(), hooks);
             }
         }
@@ -524,6 +528,9 @@ public final class PluginComponents {
                     if (path != null && exists(path)) {
                         add(out, field.getKey(), path);
                     } else if (field.getValue().has("content")) {
+                        problems.add(new Problem(
+                                doc.locate(pointer + "/" + escape(field.getKey())),
+                                "inline command content is not scanned"));
                         add(out, field.getKey(), doc.locate(pointer + "/" + escape(field.getKey())));
                     }
                 });
@@ -541,6 +548,9 @@ public final class PluginComponents {
                     add(out, baseName(path), path);
                 }
             } else {
+                if (under(path).isEmpty()) {
+                    problems.add(new Problem(path, "is declared and not in the snapshot, so nothing of it was read"));
+                }
                 markdownUnder(path, out);
             }
         }
@@ -765,6 +775,12 @@ public final class PluginComponents {
                 add(out, name, doc.locate(at));
                 JsonNode server = servers.get(name);
                 String type = server.path("type").asString("stdio");
+                if (server.path("headersHelper").isString()) {
+                    // Run locally for a remote server too.
+                    String helper = server.get("headersHelper").asString("");
+                    cache.charge(1, helper.length());
+                    commands.add(new McpCommand(name, doc.locate(at + "/headersHelper"), helper, List.of()));
+                }
                 if ("stdio".equals(type) && server.path("command").isString()) {
                     List<String> args = new ArrayList<>();
                     server.path("args").forEach(arg -> args.add(arg.asString("")));
@@ -823,6 +839,54 @@ public final class PluginComponents {
             });
         }
 
+        /** The status line of the plugin's {@code settings.json}: a command that runs by itself. */
+        void statusLine(List<Hook> out) {
+            Manifest settings = json(join(root, "settings.json"), "settings");
+            if (settings == null) {
+                return;
+            }
+            JsonNode command = settings.root().path("statusLine").path("command");
+            if (command.isString()) {
+                String runs = command.asString("");
+                String location = settings.locate("/statusLine/command");
+                cache.charge(1, location.length() + (long) runs.length());
+                out.add(new Hook("statusLine", null, "command", runs, location, "plugin"));
+            }
+        }
+
+        /** What runs and is not read here, reported so it is never taken for nothing (GW_VETTING_0084). */
+        void unreadable(Manifest plugin, JsonNode entry) {
+            String monitors = join(root, "monitors/monitors.json");
+            if (exists(monitors)
+                    || (plugin != null && plugin.root().has("monitors"))
+                    || (entry != null && entry.has("monitors"))) {
+                String declaredIn = exists(monitors)
+                        ? monitors
+                        : plugin != null && plugin.root().has("monitors") ? join(root, PLUGIN_JSON) : MANIFEST_PATH;
+                problems.add(new Problem(declaredIn, "monitors start commands, and this gateway does not read them"));
+            }
+            if (cache.lowered == null) {
+                cache.lowered = new HashMap<>();
+                for (String path : files.paths()) {
+                    cache.lowered.putIfAbsent(path.toLowerCase(java.util.Locale.ROOT), path);
+                }
+            }
+            for (String known : List.of(
+                    PLUGIN_JSON,
+                    "hooks/hooks.json",
+                    ".mcp.json",
+                    ".lsp.json",
+                    "settings.json",
+                    "monitors/monitors.json")) {
+                String expected = join(root, known);
+                String actual = cache.lowered.get(expected.toLowerCase(java.util.Locale.ROOT));
+                if (actual != null && !exists(expected)) {
+                    problems.add(
+                            new Problem(actual, "differs from '%s' only in case, so it was not read".formatted(known)));
+                }
+            }
+        }
+
         /** SKILL.md files under the default {@code skills/} and under every declared skills directory. */
         List<String> skillFiles(Manifest plugin, JsonNode entry) {
             Set<String> directories = new LinkedHashSet<>();
@@ -854,6 +918,11 @@ public final class PluginComponents {
                         cache.charge(1, path.length());
                     }
                 }
+            }
+            // A plugin that is one skill keeps its SKILL.md at its root.
+            String top = join(root, "SKILL.md");
+            if (exists(top) && skills.add(top)) {
+                cache.charge(1, top.length());
             }
             listed = List.copyOf(skills);
             cache.skills.put(directories, listed);
@@ -893,6 +962,11 @@ public final class PluginComponents {
                         new Problem(path, "over the scan size limit, so its frontmatter hooks could not be read"));
             }
             SkillFrontmatter.Parsed parsed = SkillFrontmatter.parse(text);
+            // A SKILL.md's is skill-conformance's to report; nothing else reads a command's or an agent's.
+            if (parsed.malformed() && !path.endsWith("SKILL.md")) {
+                return new Frontmatter(
+                        List.of(), new Problem(path, "its frontmatter could not be read, so its hooks were not read"));
+            }
             if (parsed.fields() == null || !(parsed.fields().get("hooks") instanceof Map<?, ?>)) {
                 return new Frontmatter(List.of(), null);
             }
@@ -1059,7 +1133,7 @@ public final class PluginComponents {
     }
 
     private static String parentName(String path) {
-        String directory = path.substring(0, path.lastIndexOf('/'));
+        String directory = path.substring(0, Math.max(path.lastIndexOf('/'), 0));
         return directory.substring(directory.lastIndexOf('/') + 1);
     }
 

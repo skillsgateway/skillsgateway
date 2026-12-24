@@ -39,7 +39,7 @@ final class HookModules {
     // Import discovery anchors on the specifier and looks back for the keyword, so it is linear
     // (GW_VETTING_0063): a keyword-first pattern rescans to the next ';' or quote from every keyword.
     private static final Pattern FROM_SPECIFIER = Pattern.compile("\\bfrom\\s*(['\"])([^'\"\\n]+)\\1");
-    private static final Pattern IMPORT_KEYWORD = Pattern.compile("\\b(?:import|export)\\s");
+    private static final Pattern IMPORT_KEYWORD = Pattern.compile("\\b(?:import|export)\\b");
     private static final Pattern IMPORT_BARE = Pattern.compile("\\bimport\\s*(['\"])([^'\"\\n]+)\\1");
 
     private HookModules() {}
@@ -277,7 +277,14 @@ final class HookModules {
         while (from.find()) {
             int start = from.start();
             int boundary = start - 1;
-            while (boundary >= previousEnd && ";'\"".indexOf(text.charAt(boundary)) < 0) {
+            // A quote inside braces is a quoted binding name, not the end of the statement before.
+            int braces = 0;
+            while (boundary >= previousEnd) {
+                char c = text.charAt(boundary);
+                braces += c == '}' ? 1 : c == '{' ? -1 : 0;
+                if (c == ';' || (braces <= 0 && (c == '\'' || c == '"'))) {
+                    break;
+                }
                 boundary--;
             }
             Matcher keyword =

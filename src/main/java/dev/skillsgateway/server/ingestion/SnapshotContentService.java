@@ -280,6 +280,7 @@ public class SnapshotContentService {
         // manifest repeating one source would otherwise list its skills once per entry.
         List<String> skillFiles = skillFiles(repo, commit);
         java.util.Set<String> listedRoots = new java.util.HashSet<>();
+        java.util.Set<String> declaredSkills = new java.util.HashSet<>();
         int readable = Math.min(entries.size(), ManifestPolicy.MAX_PLUGINS);
         for (int i = 0; i < readable; i++) {
             JsonNode plugin = entries.get(i);
@@ -292,8 +293,9 @@ public class SnapshotContentService {
             String description = plugin.path("description").asString(null);
             String source =
                     plugin.path("source").isString() ? plugin.get("source").asString("") : null;
-            List<SkillInfo> skills =
-                    source == null || !listedRoots.add(normalize(source)) ? List.of() : skills(skillFiles, source);
+            List<SkillInfo> skills = source == null || !listedRoots.add(PluginComponents.normalizeRoot(source))
+                    ? List.of()
+                    : skills(skillFiles, source);
             String root = PluginComponents.normalizeRoot(source);
             if (files == null || root == null) {
                 plugins.add(new PluginContent(name, description, source, skills));
@@ -305,11 +307,20 @@ public class SnapshotContentService {
             } catch (PluginComponents.TooMany e) {
                 throw new IOException(e.getMessage(), e);
             }
+            // Skills declared elsewhere than skills/ count as the plugin's too (GW_VETTING_0084).
+            String standard = root.isEmpty() ? "skills/" : root + "/skills/";
+            List<SkillInfo> all = new ArrayList<>(skills);
+            for (String path : components.skillFiles()) {
+                if (!path.startsWith(standard) && path.contains("/") && declaredSkills.add(path)) {
+                    String directory = path.substring(0, path.lastIndexOf('/'));
+                    all.add(new SkillInfo(directory.substring(directory.lastIndexOf('/') + 1), path));
+                }
+            }
             plugins.add(new PluginContent(
                     name,
                     description,
                     source,
-                    skills,
+                    all,
                     components.commands(),
                     components.agents(),
                     components.hooks().stream()
@@ -576,7 +587,10 @@ public class SnapshotContentService {
     }
 
     private static List<SkillInfo> skills(List<String> skillFiles, String source) {
-        String prefix = normalize(source);
+        String prefix = PluginComponents.normalizeRoot(source);
+        if (prefix == null) {
+            return List.of();
+        }
         String skillsRoot = prefix.isEmpty() ? "skills" : prefix + "/skills";
         List<SkillInfo> skills = new ArrayList<>();
         for (String path : skillFiles) {
@@ -598,13 +612,5 @@ public class SnapshotContentService {
             }
             return repo.open(tree.getObjectId(0)).getBytes();
         }
-    }
-
-    private static String normalize(String source) {
-        String normalized = source;
-        if (normalized.startsWith("./")) {
-            normalized = normalized.substring(2);
-        }
-        return normalized.replaceAll("/+$", "");
     }
 }
