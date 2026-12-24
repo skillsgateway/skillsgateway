@@ -44,7 +44,7 @@ jobs:
           python-version: '3.15.3'
 
       - name: Install the documentation toolchain
-        run: pip install -r docs/requirements.txt htmlark
+        run: pip install -r docs/requirements.txt htmlark==1.0.0
 
       # The same gate contributors run locally, then the single-file cut:
       # print-site (mkdocs-print.yml) concatenates the pages into one
