@@ -8,7 +8,9 @@ the REST API, the auditor's read-only guarantee, the audited grant lifecycle
 with configuration-bootstrapped admins, and roles derived from
 the identity provider's own claims by configured mapping, with the source of
 every effective role reported and a truncated membership claim made visible.
+
 ## Requirements
+
 ### Requirement: GW_AUTH_0010
 The system SHALL implement GW_AUTH_0010.
 
@@ -128,4 +130,11 @@ The system SHALL implement GW_AUTH_0061.
 
 #### Scenario: SVC_GW_AUTH_0067
 - **WHEN** SVC_GW_AUTH_0067 is run
+- **THEN** it passes
+
+### Requirement: GW_AUTH_0099
+The system SHALL implement GW_AUTH_0099.
+
+#### Scenario: SVC_GW_AUTH_0125
+- **WHEN** SVC_GW_AUTH_0125 is run
 - **THEN** it passes
