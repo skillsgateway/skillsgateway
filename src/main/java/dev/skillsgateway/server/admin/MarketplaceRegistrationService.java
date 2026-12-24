@@ -20,7 +20,9 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.stream.Stream;
+import org.eclipse.jgit.lib.Repository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -263,11 +265,27 @@ public class MarketplaceRegistrationService {
                     storage.unpublish(name, snapshot.sha());
                 }
             }
+            // And whatever else wrote there, such as a catalog that once had this name.
+            for (String sha : servedShas(name)) {
+                storage.unpublish(name, sha);
+            }
         } catch (IOException e) {
             throw new ResponseStatusException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
                     "could not clear what the removed marketplace '%s' left in storage".formatted(name),
                     e);
+        }
+    }
+
+    private List<String> servedShas(String name) throws IOException {
+        Optional<Repository> serving = storage.publishedIfServing(name);
+        if (serving.isEmpty()) {
+            return List.of();
+        }
+        try (Repository published = serving.get()) {
+            return published.getRefDatabase().getRefsByPrefix(GitStorage.SNAPSHOT_REF_PREFIX).stream()
+                    .map(ref -> ref.getName().substring(GitStorage.SNAPSHOT_REF_PREFIX.length()))
+                    .toList();
         }
     }
 

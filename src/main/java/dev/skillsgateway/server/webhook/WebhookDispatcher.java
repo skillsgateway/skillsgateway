@@ -93,7 +93,12 @@ public class WebhookDispatcher {
             Optional<WebhookDelivery> claimed =
                     deliveryRepository.claim(id, Instant.now().plus(leaseDuration()));
             if (claimed.isPresent()) {
-                attempt(claimed.get());
+                try {
+                    attempt(claimed.get());
+                } catch (RuntimeException e) {
+                    // One delivery must not end the pass for the rest; its lease expires and it is retried.
+                    log.error("webhook delivery {} could not be recorded", id, e);
+                }
                 attempted++;
             }
         }

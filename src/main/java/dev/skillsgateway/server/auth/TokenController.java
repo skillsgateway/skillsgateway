@@ -184,6 +184,12 @@ public class TokenController {
         if (request.pushScopes() != null && !request.pushScopes().isEmpty()) {
             throw RemovedHosting.refusal("a token with push scopes");
         }
+        // Stored and repeated on the ledger.
+        String name = request.name();
+        if (name != null && (name.length() > 200 || name.chars().anyMatch(Character::isISOControl))) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "name must be at most 200 characters, with no control characters");
+        }
         TokenService.IssuedToken issued = tokenService.create(
                 authentication.getName(),
                 request.name(),

@@ -230,7 +230,7 @@ public class NameCollisionGate {
             }
             Set<String> keys = NameNormalizer.keys(plugin.name());
             // Not new to this marketplace: raised and accepted once, when it first arrived.
-            if (keys.stream().anyMatch(history::contains)) {
+            if (history.containsAll(keys)) {
                 continue;
             }
             List<Incumbent> incumbents = elsewhere.stream()

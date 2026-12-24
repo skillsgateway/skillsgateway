@@ -208,7 +208,8 @@ public class PublicationReconciler implements SmartInitializingSingleton {
                         .findById(snapshot.id())
                         .filter(current -> Snapshot.APPROVED.equals(current.state()) && !current.deleted())
                         .isPresent();
-                if (!stillApproved) {
+                // A withdrawal since the pass began may have chosen to serve nothing (GW_APPROVAL_0033).
+                if (!stillApproved || marketplaceRepository.servingSuspended(snapshot.marketplaceId())) {
                     return false;
                 }
                 try {

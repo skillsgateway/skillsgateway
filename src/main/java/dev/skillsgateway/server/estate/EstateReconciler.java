@@ -126,6 +126,10 @@ public class EstateReconciler {
         if (estate.mcp() != null && !estate.mcp().isEmpty()) {
             entries.add(isolated("mcp", "global-defaults", () -> reconcileMcpDefaults(estate.mcp())));
         }
+        // Before marketplaces, so no approval a declaration sets off runs without the declared rules.
+        for (DeclaredPolicyRule declared : estate.policyRules()) {
+            entries.add(isolated("policy-rule", declared.name(), () -> reconcilePolicyRule(declared)));
+        }
         for (DeclaredMarketplace declared : estate.marketplaces()) {
             entries.add(isolated("marketplace", declared.name(), () -> reconcileMarketplace(declared)));
         }
@@ -138,9 +142,6 @@ public class EstateReconciler {
         }
         for (DeclaredAuditSink declared : estate.auditSinks()) {
             entries.add(isolated("audit-sink", declared.name(), () -> reconcileSink(declared)));
-        }
-        for (DeclaredPolicyRule declared : estate.policyRules()) {
-            entries.add(isolated("policy-rule", declared.name(), () -> reconcilePolicyRule(declared)));
         }
         EstateReconciliation run = EstateReconciliation.of(trigger, entries);
         lastRun.set(run);
