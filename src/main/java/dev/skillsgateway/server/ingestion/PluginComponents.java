@@ -318,7 +318,7 @@ public final class PluginComponents {
      * {@link #read(Files, String, Manifest, String)} with a {@link Cache} shared by every plugin of the same
      * tree, for a caller that reads many plugins of one tree (GW_INGEST_0074).
      */
-    @Requirements({"GW_INGEST_0045", "GW_INGEST_0074", "GW_INGEST_0078"})
+    @Requirements({"GW_INGEST_0045", "GW_INGEST_0074", "GW_INGEST_0078", "GW_VETTING_0084"})
     public static Components read(Files files, String root, Manifest manifest, String entryPointer, Cache cache) {
         Reader reader = new Reader(files, root, cache);
         Manifest plugin = reader.json(join(root, PLUGIN_JSON), "hooks");
