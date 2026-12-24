@@ -3885,6 +3885,16 @@ requirements:
     categories: ["security", "functional-suitability"]
     revision: 0.6.0
 
+  - id: GW_FACADE_0045
+    title: Only approved commits are reachable from the facade
+    significance: shall
+    description: "The system shall serve, in place of an approved upstream commit, a commit of its own with the same tree, author, committer and message, without the upstream parents or signature, whose only parent is a commit it served before, so that no upstream commit that was not approved is reachable from a served reference; shall keep refs/snapshots/<upstream commit> naming it and record in the ledger the upstream commit; shall answer the revocation check for the served commit ID as for the upstream one; shall, when a snapshot is revoked, remove its served commit from the history of everything still served; and shall rewrite what was published before before it serves again."
+    rationale: "Copying the upstream ancestry made commits that were never approved, were rejected or were revoked fetchable by anyone who could clone."
+    references:
+      requirement_ids: ["GW_FACADE_0011", "GW_FACADE_0015", "GW_FACADE_0031"]
+    categories: ["security"]
+    revision: 0.11.0
+
   - id: GW_AUTH_0092
     title: MCP authentication and marketplace scope
     significance: shall

@@ -5,12 +5,14 @@ import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.RepositoryBuilder;
 
@@ -19,9 +21,11 @@ public class FilesystemGitStorage implements GitStorage {
     private static final String MAIN = "main";
     private static final String SNAPSHOT_REF_PREFIX = "refs/snapshots/";
     private static final String GIT_SUFFIX = ".git";
+    private static final int PUBLICATION_ATTEMPTS = 10;
 
     private final Path quarantineDir;
     private final Path publishedDir;
+    private volatile ServedCommitRecorder recorder = ServedCommitRecorder.NONE;
 
     public FilesystemGitStorage(SkillsGatewayProperties properties) throws IOException {
         this.quarantineDir = properties.dataDir().resolve("quarantine");
@@ -84,15 +88,45 @@ public class FilesystemGitStorage implements GitStorage {
             return false;
         }
         try (Repository repository = open(path)) {
-            // The pinned ref goes unconditionally: it is advertised on its own, so an approved
-            // snapshot stays fetchable by SHA even when it is not the tip.
-            deleteRef(repository, SNAPSHOT_REF_PREFIX + sha);
-            ObjectId tip = repository.resolve(Constants.R_HEADS + MAIN);
-            if (tip == null || !sha.equals(tip.name())) {
-                return false;
+            Map<String, ObjectId> edits = ServedCommits.without(repository, sha);
+            apply(repository, edits);
+            ServedCommits.record(recorder, marketplace, edits);
+            return edits.containsKey(Constants.R_HEADS + MAIN) && edits.get(Constants.R_HEADS + MAIN) == null;
+        }
+    }
+
+    @Override
+    @Requirements({"GW_FACADE_0045"})
+    public boolean rewriteUpstreamHistory(String marketplace) throws IOException {
+        Path path = publishedDir.resolve(marketplace + GIT_SUFFIX);
+        if (!Files.isDirectory(path)) {
+            return false;
+        }
+        try (Repository repository = open(path)) {
+            Map<String, ObjectId> edits = ServedCommits.withoutUpstreamHistory(repository);
+            apply(repository, edits);
+            ServedCommits.record(recorder, marketplace, edits);
+            for (Ref staged : repository.getRefDatabase().getRefsByPrefix(STAGING_REF_PREFIX)) {
+                if (!edits.isEmpty()) {
+                    deleteRef(repository, staged.getName());
+                }
             }
-            deleteRef(repository, Constants.R_HEADS + MAIN);
-            return true;
+            return !edits.isEmpty();
+        }
+    }
+
+    @Override
+    public void recordServedCommitsTo(ServedCommitRecorder recorder) {
+        this.recorder = recorder;
+    }
+
+    private static void apply(Repository repository, Map<String, ObjectId> edits) throws IOException {
+        for (Map.Entry<String, ObjectId> edit : edits.entrySet()) {
+            if (edit.getValue() == null) {
+                deleteRef(repository, edit.getKey());
+            } else {
+                RefTransitions.write(repository, edit.getKey(), edit.getValue());
+            }
         }
     }
 
@@ -100,7 +134,6 @@ public class FilesystemGitStorage implements GitStorage {
     @Requirements({"GW_FACADE_0015", "GW_FACADE_0011"})
     public boolean commitPublication(String marketplace, String sha) throws IOException {
         try (Repository published = openOrCreate(publishedDir.resolve(marketplace + GIT_SUFFIX))) {
-            ObjectId tip = ObjectId.fromString(sha);
             boolean startedTheServing = published.resolve(Constants.R_HEADS + MAIN) == null;
             String pinned = SNAPSHOT_REF_PREFIX + sha;
 
@@ -109,18 +142,39 @@ public class FilesystemGitStorage implements GitStorage {
             // half, and if the served tip then refuses to move it is removed again. The alternative
             // is what this change exists to delete -- a snapshot fetchable by name that the
             // marketplace does not resolve to.
-            RefTransitions.write(published, pinned, tip);
-            try {
-                RefTransitions.write(published, Constants.R_HEADS + MAIN, tip);
-            } catch (IOException refused) {
+            for (int attempt = 1; ; attempt++) {
+                ObjectId main = published.resolve(Constants.R_HEADS + MAIN);
+                Ref existing = published.exactRef(pinned);
+                // A snapshot published before keeps the commit it was served as, so its ID is stable.
+                ObjectId served = existing != null
+                        ? existing.getObjectId()
+                        : ServedCommits.compose(published, published, staged(published, sha), main, sha);
+                RefTransitions.write(published, pinned, served);
                 try {
-                    RefTransitions.delete(published, pinned);
-                } catch (IOException leftBehind) {
-                    // Both failures matter: the publication did not happen, and the estate is now
-                    // holding a reference nobody asked it to serve.
-                    refused.addSuppressed(leftBehind);
+                    if (!RefTransitions.compareAndSet(published, Constants.R_HEADS + MAIN, main, served)) {
+                        // Another publication moved the tip: compose on the new one.
+                        if (existing == null) {
+                            RefTransitions.delete(published, pinned);
+                        }
+                        if (attempt == PUBLICATION_ATTEMPTS) {
+                            // A lock nobody releases looks the same as a busy tip: give up.
+                            throw new IOException("could not move %s of %s: LOCK_FAILURE"
+                                    .formatted(Constants.R_HEADS + MAIN, marketplace));
+                        }
+                        continue;
+                    }
+                } catch (IOException refused) {
+                    try {
+                        RefTransitions.delete(published, pinned);
+                    } catch (IOException leftBehind) {
+                        // Both failures matter: the publication did not happen, and the estate is now
+                        // holding a reference nobody asked it to serve.
+                        refused.addSuppressed(leftBehind);
+                    }
+                    throw refused;
                 }
-                throw refused;
+                recorder.served(marketplace, sha, served.name());
+                break;
             }
             RefTransitions.delete(published, STAGING_REF_PREFIX + sha);
             return startedTheServing;
@@ -138,6 +192,14 @@ public class FilesystemGitStorage implements GitStorage {
      * Raising is the only honest answer: the caller records revocations on the ledger, and a ledger
      * entry that disagrees with what the facade serves is worse than a failed revocation.
      */
+    private static ObjectId staged(Repository published, String sha) throws IOException {
+        Ref staged = published.exactRef(STAGING_REF_PREFIX + sha);
+        if (staged == null) {
+            throw new IOException("snapshot %s was not staged".formatted(sha));
+        }
+        return staged.getObjectId();
+    }
+
     private static void deleteRef(Repository repository, String ref) throws IOException {
         RefTransitions.delete(repository, ref);
     }

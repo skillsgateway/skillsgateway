@@ -11,6 +11,7 @@ import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.storage.GitObjectTransfer;
 import dev.skillsgateway.server.storage.GitStorage;
 import dev.skillsgateway.server.storage.RefTransitions;
+import dev.skillsgateway.server.storage.ServedCommits;
 import dev.skillsgateway.server.storage.ServedContentChangedEvent;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -237,7 +238,8 @@ public class CatalogService {
                                 continue;
                             }
                             vendor(catalog, published, marketplace.name(), tip, subtrees, claims);
-                            constituents.add(new Constituent(marketplace.name(), tip.name()));
+                            constituents.add(
+                                    new Constituent(marketplace.name(), ServedCommits.upstreamOf(published, tip)));
                         }
                     }
 

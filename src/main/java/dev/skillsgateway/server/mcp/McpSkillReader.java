@@ -203,7 +203,7 @@ class McpSkillReader {
     }
 
     private void record(McpRequest request, McpSkillIndexes.Served served, String event, String detail) {
-        record(request, served.marketplace(), served.sha(), event, detail);
+        record(request, served.marketplace(), served.upstream(), event, detail);
     }
 
     private void record(McpRequest request, String marketplace, String sha, String event, String detail) {

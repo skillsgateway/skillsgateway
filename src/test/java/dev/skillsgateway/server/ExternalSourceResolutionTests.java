@@ -271,7 +271,7 @@ class ExternalSourceResolutionTests extends AbstractExternalSourceTest {
         Path clone = newWorkDir("clone");
         GitResult result = gitClone(facadeUrl(registered.marketplace().name(), newPat()), clone);
         assertThat(result.exitCode()).as(result.output()).isZero();
-        assertThat(headSha(clone)).isEqualTo(servedSha);
+        assertThat(approvedHeadSha(clone)).isEqualTo(servedSha);
     }
 
     @Test

@@ -54,3 +54,8 @@ CREATE TABLE principal_bindings (
     bound_at TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (principal, issuer)
 );
+
+-- The commit IDs the gateway served in place of the approved upstream commit (GW_FACADE_0045), oldest
+-- first, so that a client holding any of them can be told the snapshot's state. Filled for what is
+-- already published by the rewrite at the first start.
+ALTER TABLE snapshots ADD COLUMN served_shas TEXT[] NOT NULL DEFAULT '{}';

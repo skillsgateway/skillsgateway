@@ -178,6 +178,8 @@ class ForgeMirrorSweepTests extends AbstractGatewayTest {
         approve(id);
         assertThat(mirror.awaitQuiescence(Duration.ofSeconds(30))).isTrue();
         assertThat(mirrorRefs()).containsOnlyKeys(GitStorage.SERVED_REF, snapshotRef);
+        // The commit the gateway served in place of the upstream one (GW_FACADE_0045).
+        String served = mirrorRefs().get(GitStorage.SERVED_REF);
         assertThat(mirrorEvents()).contains(ForgeMirrorService.EVENT_UPDATED);
         // What the mirror-updated entry says it did, rather than merely that it happened (GW_FACADE_0028).
         assertThat(mirrorDetails(ForgeMirrorService.EVENT_UPDATED))
@@ -269,7 +271,7 @@ class ForgeMirrorSweepTests extends AbstractGatewayTest {
 
         // ---- Phase D: the administrator's own reconciliation (GW_FACADE_0027), against drift written to
         // the forge directly — which is the case no approval or revocation would ever notice.
-        seedOrphanOnMirror(sha);
+        seedOrphanOnMirror(served);
         assertThat(mirrorRefs()).containsKey(ORPHAN_REF);
 
         mockMvc.perform(post("/api/v1/mirror/reconcile").with(oidcLogin().idToken(token -> token.subject("mallory"))))
@@ -339,10 +341,10 @@ class ForgeMirrorSweepTests extends AbstractGatewayTest {
     }
 
     /** Drift nobody asked for: a reference written straight to the forge, inside served namespaces. */
-    private static void seedOrphanOnMirror(String sha) throws IOException {
+    private static void seedOrphanOnMirror(String served) throws IOException {
         try (Repository bare = openMirror()) {
             RefUpdate orphan = bare.updateRef(ORPHAN_REF);
-            orphan.setNewObjectId(ObjectId.fromString(sha));
+            orphan.setNewObjectId(ObjectId.fromString(served));
             orphan.setForceUpdate(true);
             assertThat(orphan.forceUpdate()).isIn(RefUpdate.Result.NEW, RefUpdate.Result.FORCED);
         }

@@ -2,18 +2,24 @@ package dev.skillsgateway.server.storage.objectstore;
 
 import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.storage.GitStorage;
+import dev.skillsgateway.server.storage.ServedCommitRecorder;
+import dev.skillsgateway.server.storage.ServedCommits;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import org.eclipse.jgit.internal.storage.dfs.DfsRepositoryDescription;
 import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 
 /**
@@ -45,6 +51,7 @@ public final class ObjectStoreGitStorage implements GitStorage, AutoCloseable {
     private final PackCache cache;
     private final Path scratch;
     private final ObjectStoreStatistics statistics;
+    private volatile ServedCommitRecorder recorder = ServedCommitRecorder.NONE;
     private volatile Instant probedAt;
 
     public ObjectStoreGitStorage(
@@ -161,25 +168,13 @@ public final class ObjectStoreGitStorage implements GitStorage, AutoCloseable {
         if (!manifests.exists()) {
             return false;
         }
-        String pinned = SNAPSHOT_REF_PREFIX + sha;
-        String description = "revocation of %s and of the served tip while it is still that snapshot, in %s"
-                .formatted(pinned, marketplace);
-        return manifests.transact(description, current -> {
-            Map<String, String> edits = new HashMap<>();
-            if (current.ref(pinned) != null) {
-                // The pinned reference is advertised in its own right, so it goes unconditionally:
-                // an approved snapshot stays fetchable by name even when it is not the tip.
-                edits.put(pinned, null);
-            }
-            boolean stoppedTheServing = sha.equals(current.ref(MAIN));
-            if (stoppedTheServing) {
-                edits.put(MAIN, null);
-            }
-            if (edits.isEmpty()) {
-                return ManifestStore.Step.unchanged(false);
-            }
-            return new ManifestStore.Step<>(current.withRefs(edits), stoppedTheServing);
-        });
+        String description = "revocation of %s and of the history built on it, in %s"
+                .formatted(SNAPSHOT_REF_PREFIX + sha, marketplace);
+        try (Repository repository = repository(Role.PUBLISHED, marketplace, manifests)) {
+            Edits edits = transact(manifests, repository, description, () -> ServedCommits.without(repository, sha));
+            ServedCommits.record(recorder, marketplace, edits.refs());
+            return edits.refs().containsKey(MAIN) && edits.refs().get(MAIN) == null;
+        }
     }
 
     @Override
@@ -192,19 +187,108 @@ public final class ObjectStoreGitStorage implements GitStorage, AutoCloseable {
                 .formatted(pinned, marketplace);
         // One transition, so the pinned reference and the served tip cannot be observed apart and a
         // lost compare-and-swap costs a retry rather than half a publication.
-        return manifests.transact(description, current -> {
-            boolean startedTheServing = current.ref(MAIN) == null;
-            Map<String, String> edits = new HashMap<>();
-            edits.put(pinned, sha);
-            edits.put(MAIN, sha);
-            if (current.ref(staged) != null) {
-                edits.put(staged, null);
-            }
-            return new ManifestStore.Step<>(current.withRefs(edits), startedTheServing);
-        });
+        try (Repository repository = openOrCreate(Role.PUBLISHED, marketplace)) {
+            Edits edits = transact(manifests, repository, description, () -> {
+                ObjectId main = repository.resolve(MAIN);
+                // A snapshot published before keeps the commit it was served as, so its ID is stable.
+                Ref existing = repository.exactRef(pinned);
+                ObjectId served;
+                if (existing != null) {
+                    served = existing.getObjectId();
+                } else {
+                    Ref stagedRef = repository.exactRef(staged);
+                    if (stagedRef == null) {
+                        throw new IOException("snapshot %s was not staged".formatted(sha));
+                    }
+                    served = ServedCommits.compose(repository, repository, stagedRef.getObjectId(), main, sha);
+                }
+                Map<String, ObjectId> refs = new LinkedHashMap<>();
+                refs.put(pinned, served);
+                refs.put(MAIN, served);
+                if (repository.exactRef(staged) != null) {
+                    refs.put(staged, null);
+                }
+                return refs;
+            });
+            ServedCommits.record(recorder, marketplace, edits.refs());
+            return edits.startedTheServing();
+        }
     }
 
-    /** The counters this backend keeps about its own contention and caching. */
+    @Override
+    @Requirements({"GW_FACADE_0045"})
+    public boolean rewriteUpstreamHistory(String marketplace) throws IOException {
+        ManifestStore manifests = manifests(Role.PUBLISHED, marketplace);
+        if (!manifests.exists()) {
+            return false;
+        }
+        String description = "removal of upstream history from " + marketplace;
+        try (Repository repository = repository(Role.PUBLISHED, marketplace, manifests)) {
+            Edits edits = transact(manifests, repository, description, () -> {
+                Map<String, ObjectId> refs = ServedCommits.withoutUpstreamHistory(repository);
+                if (!refs.isEmpty()) {
+                    for (Ref staged : repository.getRefDatabase().getRefsByPrefix(GitStorage.STAGING_REF_PREFIX)) {
+                        refs.put(staged.getName(), null);
+                    }
+                }
+                return refs;
+            });
+            ServedCommits.record(recorder, marketplace, edits.refs());
+            return !edits.refs().isEmpty();
+        }
+    }
+
+    @Override
+    public void recordServedCommitsTo(ServedCommitRecorder recorder) {
+        this.recorder = recorder;
+    }
+
+    private static final int PLAN_ATTEMPTS = 10;
+
+    private interface Planned {
+        Map<String, ObjectId> refs() throws IOException;
+    }
+
+    private record Edits(Map<String, ObjectId> refs, boolean startedTheServing) {}
+
+    /**
+     * Plans the reference edits from the repository as read, then applies them only if the manifest
+     * still holds the served tip and snapshot references the plan was made from; otherwise plans
+     * again. Planning writes objects, which is why it cannot happen inside the manifest transaction.
+     */
+    private Edits transact(ManifestStore manifests, Repository repository, String description, Planned planned)
+            throws IOException {
+        for (int attempt = 0; attempt < PLAN_ATTEMPTS; attempt++) {
+            repository.getRefDatabase().refresh();
+            Map<String, String> before = new HashMap<>();
+            Ref main = repository.exactRef(MAIN);
+            before.put(MAIN, main == null ? null : main.getObjectId().name());
+            for (Ref ref : repository.getRefDatabase().getRefsByPrefix(SNAPSHOT_REF_PREFIX)) {
+                before.put(ref.getName(), ref.getObjectId().name());
+            }
+            Map<String, ObjectId> refs = planned.refs();
+            Edits applied = manifests.transact(description, current -> {
+                for (Map.Entry<String, String> expected : before.entrySet()) {
+                    if (!Objects.equals(current.ref(expected.getKey()), expected.getValue())) {
+                        return ManifestStore.Step.unchanged(null);
+                    }
+                }
+                Edits edits = new Edits(refs, current.ref(MAIN) == null);
+                if (refs.isEmpty()) {
+                    return ManifestStore.Step.unchanged(edits);
+                }
+                Map<String, String> names = new HashMap<>();
+                refs.forEach((ref, id) -> names.put(ref, id == null ? null : id.name()));
+                return new ManifestStore.Step<>(current.withRefs(names), edits);
+            });
+            if (applied != null) {
+                repository.getRefDatabase().refresh();
+                return applied;
+            }
+        }
+        throw new IOException("could not complete the " + description + ": the references kept changing");
+    }
+
     public ObjectStoreStatistics statistics() {
         return statistics;
     }

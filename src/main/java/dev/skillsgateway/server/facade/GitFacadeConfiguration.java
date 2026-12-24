@@ -5,9 +5,11 @@ import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.persistence.MarketplaceName;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.storage.GitStorage;
+import dev.skillsgateway.server.storage.ServedCommits;
 import io.github.reqstool.annotations.Requirements;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.Comparator;
@@ -147,7 +149,7 @@ public class GitFacadeConfiguration {
             String sha;
             try {
                 ObjectId main = repository.resolve(SERVED_REF);
-                sha = main == null ? null : main.name();
+                sha = main == null ? null : ServedCommits.upstreamOf(repository, main);
             } catch (IOException e) {
                 throw new ServiceMayNotContinueException(e.getMessage(), e);
             }
@@ -195,8 +197,8 @@ public class GitFacadeConfiguration {
         if (tip != null && want.equals(tip.getObjectId())) {
             return SERVED_REF;
         }
-        // Exactly one snapshot reference can match, since an approval pins refs/snapshots/<sha> at
-        // <sha>; min() makes the answer independent of map ordering rather than of that invariant.
+        // Exactly one snapshot reference can match, since each serves a commit of its own, naming its
+        // snapshot; min() makes the answer independent of map ordering rather than of that invariant.
         return advertised.entrySet().stream()
                 .filter(entry -> entry.getKey().startsWith(GitStorage.SNAPSHOT_REF_PREFIX))
                 .filter(entry -> want.equals(entry.getValue().getObjectId()))
@@ -217,6 +219,14 @@ public class GitFacadeConfiguration {
             this.marketplace = marketplace;
         }
 
+        private String upstream(UploadPack up, ObjectId want) {
+            try {
+                return ServedCommits.upstreamOf(up.getRepository(), want);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+
         @Override
         public void onBeginNegotiateRound(UploadPack up, Collection<? extends ObjectId> wants, int cntOffered) {
             // only pack sends are audited
@@ -235,7 +245,8 @@ public class GitFacadeConfiguration {
             Map<String, Ref> advertised = up.getAdvertisedRefs();
             for (ObjectId want : wants) {
                 String ref = advertised == null ? null : wantedRef(advertised, want);
-                auditHook.record(source, principal, marketplace, "upload-pack", ref, want.name());
+                // The ledger names the approved commit (GW_FACADE_0045).
+                auditHook.record(source, principal, marketplace, "upload-pack", ref, upstream(up, want));
             }
         }
     }

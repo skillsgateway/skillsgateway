@@ -7,6 +7,7 @@ import dev.skillsgateway.server.persistence.Snapshot;
 import dev.skillsgateway.server.persistence.SnapshotNotFoundException;
 import dev.skillsgateway.server.persistence.SnapshotRepository;
 import dev.skillsgateway.server.storage.GitStorage;
+import dev.skillsgateway.server.storage.ServedCommits;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.ByteArrayOutputStream;
@@ -745,7 +746,7 @@ public class SnapshotPreviewService {
             }
             try (Repository repo = published.get()) {
                 ObjectId tip = repo.resolve("refs/heads/main");
-                return tip == null ? null : tip.name();
+                return tip == null ? null : ServedCommits.upstreamOf(repo, tip);
             }
         } catch (IOException e) {
             throw new UncheckedIOException("cannot resolve served tip of '%s'".formatted(marketplaceName), e);

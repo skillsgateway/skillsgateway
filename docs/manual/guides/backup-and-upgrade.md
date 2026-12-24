@@ -120,6 +120,15 @@ flag. That has two consequences for a rollout:
     Take the backup first all the same: a migration is not reversible by restarting
     the old image.
 
+!!! warning "The first start of 0.11.0 rewrites every published repository"
+
+    Before it accepts a request, the gateway replaces the upstream commits it was
+    serving with [its own](../reference/git-facade.md#the-served-commits-are-the-gateways-own),
+    which drops the upstream history. Take a backup first. If a repository cannot
+    be rewritten the start fails. Tell the people with clones to run
+    `git fetch` and `git reset --hard origin/main` once (or clone again). History
+    they already downloaded cannot be recalled.
+
 ### The procedure
 
 ```console

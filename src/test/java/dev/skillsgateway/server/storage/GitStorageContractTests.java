@@ -15,7 +15,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.eclipse.jgit.lib.CommitBuilder;
@@ -27,6 +30,8 @@ import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.TreeFormatter;
+import org.eclipse.jgit.revwalk.RevCommit;
+import org.eclipse.jgit.revwalk.RevWalk;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -219,9 +224,13 @@ class GitStorageContractTests {
                 .isTrue();
 
         try (Repository published = storage.published(marketplace)) {
-            assertThat(published.getObjectDatabase().has(tip))
-                    .as("the objects came across without either repository having a path")
-                    .isTrue();
+            try (RevWalk walk = new RevWalk(published)) {
+                RevCommit served = walk.parseCommit(published.resolve(MAIN));
+                assertThat(published.getObjectDatabase().has(served.getTree()))
+                        .as("the objects came across without either repository having a path")
+                        .isTrue();
+                assertThat(ServedCommits.upstreamOf(published, served)).isEqualTo(tip.name());
+            }
             assertThat(published.getRefDatabase().getRefsByPrefix("refs/").stream()
                             .map(Ref::getName)
                             .toList())
@@ -425,6 +434,97 @@ class GitStorageContractTests {
         }
     }
 
+    // --- approved commits only (GW_FACADE_0045) -------------------------------------------------
+
+    @ParameterizedTest
+    @MethodSource("backends")
+    @SVCs({"SVC_GW_FACADE_0053"})
+    void onlyApprovedCommitsAreReachableFromWhatIsServed(Backend backend) throws IOException {
+        String marketplace = marketplace();
+        GitStorage storage = backend.storage();
+        ObjectId unapproved;
+        ObjectId first;
+        ObjectId second;
+        try (Repository quarantine = storage.quarantine(marketplace)) {
+            unapproved = commit(quarantine, "rejected");
+            first = commit(quarantine, "approved first", unapproved);
+            second = commit(quarantine, "approved second", first);
+        }
+
+        storage.publish(marketplace, first.name());
+        ObjectId servedFirst = tipOf(storage, marketplace);
+        storage.publish(marketplace, second.name());
+
+        assertThat(history(storage, marketplace))
+                .as("the second descends from the first, and nothing else comes with them")
+                .containsExactly("approved second", "approved first");
+        try (Repository published = storage.published(marketplace)) {
+            assertThat(published.getObjectDatabase().has(unapproved)).isFalse();
+            assertThat(published.getObjectDatabase().has(first)).isFalse();
+            assertThat(published.resolve(SNAPSHOT_PREFIX + first.name())).isEqualTo(servedFirst);
+        }
+
+        assertThat(storage.unpublish(marketplace, first.name()))
+                .as("the tip is another snapshot, so the marketplace keeps serving")
+                .isFalse();
+
+        assertThat(history(storage, marketplace))
+                .as("the revoked commit leaves the history of what stays served")
+                .containsExactly("approved second");
+        try (Repository published = storage.published(marketplace)) {
+            assertThat(published.resolve(SNAPSHOT_PREFIX + second.name())).isEqualTo(published.resolve(MAIN));
+            assertThat(published.exactRef(SNAPSHOT_PREFIX + first.name())).isNull();
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("backends")
+    @SVCs({"SVC_GW_FACADE_0053"})
+    void whatWasPublishedWithUpstreamHistoryIsRewritten(Backend backend) throws IOException {
+        String marketplace = marketplace();
+        GitStorage storage = backend.storage();
+        Map<String, String> recorded = new HashMap<>();
+        storage.recordServedCommitsTo((name, upstream, served) -> recorded.put(upstream, served));
+        ObjectId first;
+        ObjectId second;
+        try (Repository published = storage.published(marketplace)) {
+            ObjectId unapproved = commit(published, "rejected");
+            first = commit(published, "approved first", unapproved);
+            second = commit(published, "approved second", first);
+            setRef(published, SNAPSHOT_PREFIX + first.name(), first);
+            setRef(published, SNAPSHOT_PREFIX + second.name(), second);
+            setRef(published, MAIN, second);
+        }
+
+        assertThat(storage.rewriteUpstreamHistory(marketplace)).isTrue();
+        ObjectId rewritten = tipOf(storage, marketplace);
+
+        assertThat(history(storage, marketplace)).containsExactly("approved second", "approved first");
+        assertThat(recorded).containsOnlyKeys(first.name(), second.name());
+        assertThat(recorded.get(second.name())).isEqualTo(rewritten.name());
+        assertThat(storage.rewriteUpstreamHistory(marketplace)).as("done once").isFalse();
+        assertThat(tipOf(storage, marketplace)).isEqualTo(rewritten);
+    }
+
+    private static ObjectId tipOf(GitStorage storage, String marketplace) throws IOException {
+        try (Repository published = storage.published(marketplace)) {
+            return published.resolve(MAIN);
+        }
+    }
+
+    private static List<String> history(GitStorage storage, String marketplace) throws IOException {
+        List<String> messages = new ArrayList<>();
+        try (Repository published = storage.published(marketplace);
+                RevWalk walk = new RevWalk(published)) {
+            walk.markStart(walk.parseCommit(published.resolve(MAIN)));
+            for (RevCommit commit : walk) {
+                walk.parseBody(commit);
+                messages.add(commit.getFullMessage());
+            }
+        }
+        return messages;
+    }
+
     // --- atomic ref transactions ----------------------------------------------------------------
 
     @ParameterizedTest
@@ -456,7 +556,7 @@ class GitStorageContractTests {
     }
 
     /** A distinct, real commit per message, so refs point at objects the repository actually has. */
-    private static ObjectId commit(Repository repository, String message) throws IOException {
+    private static ObjectId commit(Repository repository, String message, ObjectId... parents) throws IOException {
         try (ObjectInserter inserter = repository.newObjectInserter()) {
             ObjectId tree = inserter.insert(new TreeFormatter());
             PersonIdent who = new PersonIdent("Contract", "contract@example.invalid", Instant.EPOCH, ZoneOffset.UTC);
@@ -465,6 +565,7 @@ class GitStorageContractTests {
             builder.setAuthor(who);
             builder.setCommitter(who);
             builder.setMessage(message);
+            builder.setParentIds(parents);
             ObjectId commit = inserter.insert(builder);
             inserter.flush();
             return commit;

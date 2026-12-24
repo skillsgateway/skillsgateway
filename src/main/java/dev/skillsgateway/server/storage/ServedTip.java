@@ -42,8 +42,9 @@ public class ServedTip {
                 return Optional.empty();
             }
             try (Repository repository = serving.get()) {
-                return Optional.ofNullable(repository.resolve(GitStorage.SERVED_REF))
-                        .map(ObjectId::name);
+                ObjectId tip = repository.resolve(GitStorage.SERVED_REF);
+                // The approved commit, not the one served in its place (GW_FACADE_0045).
+                return tip == null ? Optional.empty() : Optional.of(ServedCommits.upstreamOf(repository, tip));
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);

@@ -9,6 +9,7 @@ import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.revwalk.RevWalk;
 
 /**
  * The storage seam between the gateway and its git repositories.
@@ -163,8 +164,14 @@ public interface GitStorage {
         ObjectId tip = ObjectId.fromString(sha);
         try (Repository quarantine = quarantine(marketplace);
                 Repository published = published(marketplace)) {
-            GitObjectTransfer.copy(quarantine, published, tip);
-            RefTransitions.write(published, STAGING_REF_PREFIX + sha, tip);
+            ObjectId tree;
+            try (RevWalk walk = new RevWalk(quarantine)) {
+                tree = walk.parseCommit(tip).getTree().copy();
+            }
+            // The tree alone: the upstream commit and its history stay in quarantine (GW_FACADE_0045).
+            GitObjectTransfer.copy(quarantine, published, tree);
+            RefTransitions.write(
+                    published, STAGING_REF_PREFIX + sha, ServedCommits.compose(quarantine, published, tip, null, sha));
         }
     }
 
@@ -180,4 +187,13 @@ public interface GitStorage {
      * @return true when this call is what started the marketplace serving
      */
     boolean commitPublication(String marketplace, String sha) throws IOException;
+
+    /**
+     * Rewrites what a marketplace published before the gateway served its own commits
+     * (GW_FACADE_0045), so no upstream history stays reachable. Does nothing once done.
+     */
+    boolean rewriteUpstreamHistory(String marketplace) throws IOException;
+
+    /** Who is told the commit IDs served in place of upstream ones. */
+    void recordServedCommitsTo(ServedCommitRecorder recorder);
 }

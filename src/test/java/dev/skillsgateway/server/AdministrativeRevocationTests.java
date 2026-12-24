@@ -250,11 +250,12 @@ class AdministrativeRevocationTests extends AbstractGatewayTest {
         Snapshot second = ingestionService.ingest(first.marketplace(), "alice");
         approve(second.id());
 
-        String servedBefore = headOfPublished(name);
+        String servedBefore = approvedHeadOfPublished(name);
         revocationService.revoke(
                 first.snapshot().id(), "the older one was bad too", RevocationService.ServeAfter.NOTHING, "root");
 
-        assertThat(headOfPublished(name))
+        // The same approved commit, served without the withdrawn one in its history (GW_FACADE_0045).
+        assertThat(approvedHeadOfPublished(name))
                 .as("the marketplace still serves what it served")
                 .isEqualTo(servedBefore);
     }
@@ -468,6 +469,13 @@ class AdministrativeRevocationTests extends AbstractGatewayTest {
     private String headOfPublished(String marketplace) throws IOException {
         try (var published = storage.publishedIfServing(marketplace).orElseThrow()) {
             return published.resolve("refs/heads/main").name();
+        }
+    }
+
+    private String approvedHeadOfPublished(String name) throws Exception {
+        try (org.eclipse.jgit.lib.Repository published = storage.published(name)) {
+            return dev.skillsgateway.server.storage.ServedCommits.upstreamOf(
+                    published, published.resolve("refs/heads/main"));
         }
     }
 }

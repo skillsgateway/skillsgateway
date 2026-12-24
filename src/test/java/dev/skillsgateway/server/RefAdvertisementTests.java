@@ -60,7 +60,7 @@ class RefAdvertisementTests extends AbstractGatewayTest {
 
         Path fresh = newWorkDir("fetch-by-name");
         Git.init().setDirectory(fresh.toFile()).setInitialBranch("main").call().close();
-        GitResult fetch = git(fresh, "fetch", url, approved.sha());
+        GitResult fetch = git(fresh, "fetch", url, "refs/snapshots/" + approved.sha());
         assertThat(fetch.exitCode()).as(fetch.output()).isZero();
 
         // The advertised set is stated, not sampled: anything new appearing here is a decision
@@ -96,7 +96,7 @@ class RefAdvertisementTests extends AbstractGatewayTest {
         String staging = GitStorage.STAGING_REF_PREFIX + approved.sha();
         try (Repository published = storage.published(name)) {
             RefUpdate leftover = published.updateRef(staging);
-            leftover.setNewObjectId(ObjectId.fromString(approved.sha()));
+            leftover.setNewObjectId(published.resolve(GitStorage.SERVED_REF));
             leftover.setForceUpdate(true);
             assertThat(leftover.forceUpdate()).isIn(RefUpdate.Result.NEW, RefUpdate.Result.FORCED);
         }

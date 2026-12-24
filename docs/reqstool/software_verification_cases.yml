@@ -5610,6 +5610,18 @@ cases:
       A body over 256 KiB is answered 413.
     revision: "0.7.0"
 
+  - id: SVC_GW_FACADE_0053
+    requirement_ids: ["GW_FACADE_0045"]
+    title: A clone holds approved commits only, before and after a revocation and an upgrade
+    verification: automated-test
+    description: |
+      On both storage backends: publishing a commit whose upstream history holds an unapproved commit
+      leaves neither that commit nor its parents in the published repository's reachable history; a
+      second publication descends from the first; revoking the first removes it from the second's
+      history; and a repository holding upstream history is rewritten so that it no longer does.
+      The served ID and the upstream one answer the revocation check alike.
+    revision: "0.11.0"
+
   - id: SVC_GW_INGEST_0083
     requirement_ids: ["GW_INGEST_0083"]
     title: A new upstream starts without the old one's exceptions

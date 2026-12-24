@@ -196,13 +196,13 @@ class StagingRefSweepTests extends AbstractGatewayTest {
         // there to be served.
         boolean startedServing = backend.storage().commitPublication(name, staged.name());
         assertThat(startedServing).isTrue();
+        ObjectId served = refs(backend.storage(), name).get(MAIN);
         assertThat(refs(backend.storage(), name))
-                .containsEntry(MAIN, staged)
-                .containsEntry(SNAPSHOT_REF_PREFIX + staged.name(), staged)
+                .containsEntry(SNAPSHOT_REF_PREFIX + staged.name(), served)
                 .doesNotContainKey(STAGING + staged.name());
         try (Repository published = backend.storage().published(name);
                 RevWalk walk = new RevWalk(published)) {
-            assertThat(walk.parseCommit(staged).getFullMessage())
+            assertThat(walk.parseCommit(served).getFullMessage())
                     .isEqualTo("objects transferred, transition not yet made");
         }
     }

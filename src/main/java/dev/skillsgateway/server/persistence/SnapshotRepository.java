@@ -163,6 +163,17 @@ public class SnapshotRepository {
                 .optional();
     }
 
+    /** Remembers a commit ID served in place of {@code sha} (GW_FACADE_0045). */
+    public void recordServedSha(String marketplace, String sha, String served) {
+        jdbc.sql("UPDATE snapshots SET served_shas = array_append(served_shas, :served)"
+                        + " WHERE sha = :sha AND NOT (:served = ANY(served_shas))"
+                        + " AND marketplace_id IN (SELECT id FROM marketplaces WHERE name = :marketplace)")
+                .param("served", served)
+                .param("sha", sha)
+                .param("marketplace", marketplace)
+                .update();
+    }
+
     public Optional<Snapshot> findByMarketplaceAndSha(long marketplaceId, String sha) {
         return jdbc.sql("SELECT * FROM snapshots WHERE marketplace_id = :marketplaceId AND sha = :sha")
                 .param("marketplaceId", marketplaceId)
@@ -672,14 +683,17 @@ public class SnapshotRepository {
         // One row per pair even when two marketplaces have held the name (GW_INGEST_0035): the live one
         // when it has approved the commit; otherwise the most recently removed one, whose withdrawal
         // tells a holder more than the successor's not-yet-decided row would; otherwise the live one.
-        var spec = jdbc.sql("SELECT DISTINCT ON (m.name, s.sha) m.name AS marketplace, s.sha AS sha,"
+        // A client holds the commit it was served, or the upstream one (GW_FACADE_0045): both match, and
+        // the answer names the one asked about.
+        var spec = jdbc.sql("SELECT DISTINCT ON (m.name, p.held) m.name AS marketplace, p.held AS sha,"
                 + " s.state AS state, s.revoked_at AS revoked_at, s.deleted_at AS deleted_at,"
                 + " (r.id IS NOT NULL) AS approved_over_reversed_revocation"
-                + " FROM snapshots s"
-                + " JOIN marketplaces m ON m.id = s.marketplace_id"
+                + " FROM (VALUES " + tuples + ") AS p(name, held)"
+                + " JOIN marketplaces m ON m.name = p.name"
+                + " JOIN snapshots s ON s.marketplace_id = m.id"
+                + " AND (s.sha = p.held OR p.held = ANY(s.served_shas))"
                 + " LEFT JOIN snapshot_revocation_reversals r ON r.snapshot_id = s.id"
-                + " WHERE (m.name, s.sha) IN (" + tuples + ")"
-                + " ORDER BY m.name, s.sha, (m.deleted_at IS NULL AND s.state = 'approved') DESC,"
+                + " ORDER BY m.name, p.held, (m.deleted_at IS NULL AND s.state = 'approved') DESC,"
                 // A removed marketplace's revocation is not hidden by another's held copy.
                 + " (s.state = 'revoked') DESC, (m.deleted_at IS NOT NULL) DESC, m.id DESC");
         for (int i = 0; i < pairs.size(); i++) {

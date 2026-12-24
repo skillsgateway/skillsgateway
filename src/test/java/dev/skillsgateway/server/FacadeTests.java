@@ -25,7 +25,7 @@ class FacadeTests extends AbstractGatewayTest {
         GitResult result = gitClone(facadeUrl(name, newPat()), dest);
 
         assertThat(result.exitCode()).as(result.output()).isZero();
-        assertThat(headSha(dest)).isEqualTo(registered.snapshot().sha());
+        assertThat(approvedHeadSha(dest)).isEqualTo(registered.snapshot().sha());
         assertThat(Files.readString(dest.resolve(MANIFEST_PATH)))
                 .isEqualTo(Files.readString(upstream.resolve(MANIFEST_PATH)));
     }
@@ -47,7 +47,7 @@ class FacadeTests extends AbstractGatewayTest {
         Path dest = newWorkDir("clone");
         GitResult result = gitClone(facadeUrl(name, newPat()), dest);
         assertThat(result.exitCode()).as(result.output()).isZero();
-        assertThat(headSha(dest)).isEqualTo(approved.sha());
+        assertThat(approvedHeadSha(dest)).isEqualTo(approved.sha());
     }
 
     @Test

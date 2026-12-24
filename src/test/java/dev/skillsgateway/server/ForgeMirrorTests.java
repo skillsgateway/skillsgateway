@@ -159,15 +159,17 @@ class ForgeMirrorTests extends AbstractGatewayTest {
         // The mirror holds the served set and nothing else, read back from the bare repository.
         assertThat(mirrorRefs())
                 .containsOnlyKeys(GitStorage.SERVED_REF, GitStorage.SNAPSHOT_REF_PREFIX + sha)
-                .containsValue(sha);
+                .doesNotContainValue(sha);
         assertThat(servedRefs()).isEqualTo(mirrorRefs());
+        // The commit the gateway served in place of the upstream one (GW_FACADE_0045).
+        String served = servedRefs().get(GitStorage.SERVED_REF);
 
         MirrorReport afterApproval = mirror.report();
         assertThat(afterApproval.enabled()).isTrue();
         assertThat(afterApproval.reachable()).isTrue();
         assertThat(afterApproval.inSync()).isTrue();
-        assertThat(afterApproval.servedTip()).isEqualTo(sha);
-        assertThat(afterApproval.mirrorTip()).isEqualTo(sha);
+        assertThat(afterApproval.servedTip()).isEqualTo(served);
+        assertThat(afterApproval.mirrorTip()).isEqualTo(served);
         assertThat(afterApproval.missingOnMirror()).isEmpty();
         assertThat(afterApproval.staleOnMirror()).isEmpty();
         assertThat(afterApproval.lastAttemptOutcome()).isEqualTo(MirrorReport.OK);
@@ -188,7 +190,7 @@ class ForgeMirrorTests extends AbstractGatewayTest {
             removal.setForceUpdate(true);
             assertThat(removal.delete()).isIn(RefUpdate.Result.FORCED, RefUpdate.Result.NEW);
             RefUpdate orphan = bare.updateRef(ORPHAN_REF);
-            orphan.setNewObjectId(ObjectId.fromString(sha));
+            orphan.setNewObjectId(ObjectId.fromString(served));
             orphan.setForceUpdate(true);
             assertThat(orphan.forceUpdate()).isIn(RefUpdate.Result.NEW, RefUpdate.Result.FORCED);
         }

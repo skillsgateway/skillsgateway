@@ -13,11 +13,13 @@ import dev.skillsgateway.server.persistence.StagingRefSightingRepository;
 import dev.skillsgateway.server.persistence.WebhookDeliveryRepository;
 import dev.skillsgateway.server.storage.GitStorage;
 import dev.skillsgateway.server.storage.RefTransitions;
+import dev.skillsgateway.server.storage.ServedCommits;
 import dev.skillsgateway.server.webhook.WebhookEvent;
 import dev.skillsgateway.server.webhook.WebhookService;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -512,13 +514,21 @@ public class RetentionService {
             }
             if (marketplaceId != null
                     && snapshotRepository
-                            .findByMarketplaceAndSha(marketplaceId, target.name())
+                            .findByMarketplaceAndSha(marketplaceId, upstreamOf(marketplace, target))
                             .isPresent()) {
                 continue;
             }
             abandoned.add(ref.getName());
         }
         return abandoned;
+    }
+
+    private String upstreamOf(String marketplace, ObjectId target) {
+        try (Repository repository = storage.published(marketplace)) {
+            return ServedCommits.upstreamOf(repository, target);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /**
