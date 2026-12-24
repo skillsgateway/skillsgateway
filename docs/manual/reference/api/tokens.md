@@ -474,7 +474,9 @@ actions to and what a role grant names.
 The cap is `skills-gateway.tokens.max-ttl` when set, and otherwise a built-in
 **1 year**; see [Configuration](../configuration.md). The cleartext is returned
 exactly once. A rotation keeps the grant exactly, so a credential that never
-expires still does not after it is rotated.
+expires still does not after it is rotated. Where `max-ttl` is set, a credential
+that never expires or that outlives the cap is not rotated (**409**): issue a new
+one.
 
 ### `GET /api/v1/tokens/machine`
 

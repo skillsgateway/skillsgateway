@@ -259,7 +259,7 @@ cookie is honoured, and none is set.
 | --- | --- |
 | `marketplace` | The name as it appears in the fetch URL, validated against `^[a-z0-9][a-z0-9_-]{0,62}$`. |
 | `sha` | A full 40-character commit id. An abbreviation is refused. |
-| `holdings` | At most **256** pairs per request. |
+| `holdings` | At most **256** pairs per request. A body over 256 KiB is answered **413** unread. |
 
 ### Response
 

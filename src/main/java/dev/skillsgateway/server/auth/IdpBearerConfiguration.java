@@ -1,7 +1,13 @@
 package dev.skillsgateway.server.auth;
 
+import com.nimbusds.jose.jwk.source.JWKSource;
+import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
+import com.nimbusds.jose.proc.SecurityContext;
+import com.nimbusds.jose.util.DefaultResourceRetriever;
 import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import io.github.reqstool.annotations.Requirements;
+import java.net.MalformedURLException;
+import java.net.URI;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -89,7 +95,9 @@ public class IdpBearerConfiguration {
                 "facade identity-provider bearer tokens are ENABLED: issuer '{}', audience '{}'",
                 issuer.trim(),
                 audience);
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
+        // Nimbus limits how often an unknown key id may refetch the set, and the retriever bounds each fetch.
+        NimbusJwtDecoder decoder =
+                NimbusJwtDecoder.withJwkSource(jwkSource(jwkSetUri)).build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 new JwtTimestampValidator(),
                 // The timestamp check passes a token that never expires.
@@ -97,6 +105,16 @@ public class IdpBearerConfiguration {
                 new JwtIssuerValidator(issuer.trim()),
                 audienceValidator(audience)));
         return decoder;
+    }
+
+    private static JWKSource<SecurityContext> jwkSource(String jwkSetUri) {
+        try {
+            return JWKSourceBuilder.create(
+                            URI.create(jwkSetUri).toURL(), new DefaultResourceRetriever(2_000, 2_000, 512 * 1024))
+                    .build();
+        } catch (MalformedURLException e) {
+            throw new IllegalStateException("jwk-set-uri is not a URL: " + jwkSetUri, e);
+        }
     }
 
     /**

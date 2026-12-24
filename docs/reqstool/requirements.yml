@@ -4070,3 +4070,19 @@ requirements:
     rationale: "The ledger and logs are evidence, and must neither leak nor lose entries."
     categories: ["security"]
     revision: 0.7.0
+
+  - id: GW_AUTH_0097
+    title: Machine credential rotation honours the lifetime cap
+    significance: shall
+    description: "Where a maximum token lifetime is configured, rotation of a machine credential that never expires or outlives it SHALL be refused."
+    rationale: "Rotation would otherwise carry an uncapped grant over for good."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_FACADE_0044
+    title: The held-content question is bounded before parsing
+    significance: shall
+    description: "A held-content request body over 256 KiB SHALL be refused before it is parsed."
+    rationale: "The pair limit applies only after the whole body has been read."
+    categories: ["security"]
+    revision: 0.7.0

@@ -481,7 +481,7 @@ public class ExecutableSurfaceVetter implements Vetter {
                 if (Thread.currentThread().isInterrupted()) {
                     throw new java.util.concurrent.CancellationException("vetting was cancelled");
                 }
-                if (roots.stream().noneMatch(root -> within(path, root))) {
+                if (!underAnyRoot(path, roots)) {
                     continue;
                 }
                 // A vendored manifest says nothing to install; a skill under such a name still runs.
@@ -881,6 +881,19 @@ public class ExecutableSurfaceVetter implements Vetter {
 
     private static boolean underAny(String path, Set<String> directories) {
         return directories.stream().anyMatch(directory -> path.startsWith(directory + "/"));
+    }
+
+    /** By the path's own directories, so the cost does not grow with the number of roots. */
+    private static boolean underAnyRoot(String path, Collection<String> roots) {
+        if (roots.contains("")) {
+            return true;
+        }
+        for (int slash = path.indexOf('/'); slash >= 0; slash = path.indexOf('/', slash + 1)) {
+            if (roots.contains(path.substring(0, slash))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean within(String path, String root) {

@@ -5593,3 +5593,19 @@ cases:
       WHEN it is submitted
       THEN it is refused
     revision: "0.7.0"
+
+  - id: SVC_GW_AUTH_0123
+    requirement_ids: ["GW_AUTH_0097"]
+    title: Machine credential rotation honours the lifetime cap
+    verification: automated-test
+    description: |
+      Rotating a never-expiring machine credential under a cap is refused and the credential is not revoked.
+    revision: "0.7.0"
+
+  - id: SVC_GW_FACADE_0052
+    requirement_ids: ["GW_FACADE_0044"]
+    title: The held-content question is bounded before parsing
+    verification: automated-test
+    description: |
+      A body over 256 KiB is answered 413.
+    revision: "0.7.0"

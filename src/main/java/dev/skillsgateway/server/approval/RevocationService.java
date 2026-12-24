@@ -210,7 +210,8 @@ public class RevocationService {
             // Serving nothing by choice, or because nothing approved was left to return to, is a
             // decision the startup reconciler must not undo (GW_APPROVAL_0033). A rollback whose
             // publication failed is not: the predecessor is still meant to be served.
-            if (stoppedServing && returnable.isEmpty()) {
+            // Another call may have taken the tip off already; the choice still has to be recorded.
+            if (returnable.isEmpty() && (stoppedServing || servesNothing(marketplace.name()))) {
                 marketplaceRepository.suspendServing(marketplace.id());
             }
             return new Withdrawal(revoked, stoppedServing, served);
@@ -238,6 +239,16 @@ public class RevocationService {
     }
 
     /** Takes the revoked snapshot off the wire, reporting a failure rather than raising it. */
+    /** Whether nothing is on the wire; a repository that cannot be read counts as still serving. */
+    private boolean servesNothing(String name) {
+        try (var served = storage.publishedIfServing(name).orElse(null)) {
+            return served == null;
+        } catch (IOException e) {
+            log.warn("could not read the published repository of '{}'", name, e);
+            return false;
+        }
+    }
+
     private boolean unpublish(Marketplace marketplace, Snapshot revoked, String administrator) {
         boolean stoppedServing = false;
         try {

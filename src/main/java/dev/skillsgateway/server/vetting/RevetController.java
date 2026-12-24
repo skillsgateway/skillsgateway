@@ -8,6 +8,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.Authentication;
@@ -32,6 +34,8 @@ public class RevetController {
 
     private final RevetService revetService;
     private final RoleService roleService;
+
+    private final Set<String> running = ConcurrentHashMap.newKeySet();
 
     public RevetController(RevetService revetService, RoleService roleService) {
         this.revetService = revetService;
@@ -74,9 +78,18 @@ public class RevetController {
                     + " operational answer to a vetter rule set or advisory feed that has just been updated.")
     @ApiResponse(responseCode = "200", description = "What the pass re-vetted and concluded")
     @ApiResponse(responseCode = "404", description = "Marketplace not found")
+    @ApiResponse(responseCode = "409", description = "A pass of this marketplace is already running")
     public RevetService.PassResult revetMarketplace(@PathVariable String name, Authentication authentication) {
         roleService.requireApprover(authentication, name);
-        return revetService.revetMarketplace(name, authentication.getName());
+        // A pass runs the whole chain over every approved snapshot, so requests must not stack up.
+        if (!running.add(name)) {
+            throw new IllegalStateException("a re-vetting pass of '%s' is already running".formatted(name));
+        }
+        try {
+            return revetService.revetMarketplace(name, authentication.getName());
+        } finally {
+            running.remove(name);
+        }
     }
 
     @GetMapping("/snapshots/{id}/fetchers")

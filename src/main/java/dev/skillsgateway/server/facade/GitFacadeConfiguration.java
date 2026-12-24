@@ -8,6 +8,7 @@ import dev.skillsgateway.server.storage.GitStorage;
 import io.github.reqstool.annotations.Requirements;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -27,6 +28,7 @@ import org.eclipse.jgit.transport.UploadPack;
 import org.springframework.boot.web.servlet.ServletRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.util.UriUtils;
 
 @Configuration
 public class GitFacadeConfiguration {
@@ -139,7 +141,9 @@ public class GitFacadeConfiguration {
         }
         Repository repository = serving.orElseThrow(() -> new RepositoryNotFoundException(name));
         request.setAttribute(MARKETPLACE_ATTRIBUTE, marketplace);
-        if (request.getRequestURI().endsWith("/info/refs")) {
+        // Decoded, as the request was routed: an encoded one must not escape the ledger.
+        String path = UriUtils.decode(request.getRequestURI(), StandardCharsets.UTF_8);
+        if (path.endsWith("/info/refs")) {
             String sha;
             try {
                 ObjectId main = repository.resolve(SERVED_REF);

@@ -6181,6 +6181,16 @@
               }
             },
             "description": "Marketplace not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "A pass of this marketplace is already running"
           }
         },
         "summary": "Re-vet every approved snapshot of a marketplace now",
