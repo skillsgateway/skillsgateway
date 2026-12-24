@@ -40,9 +40,10 @@ change a generated SVG's content without changing its `.mmd` first.
    `skills/diagram-design/SKILL.md` from that checkout:
 
    ```bash
-   git clone https://github.com/cathrynlavery/diagram-design.git /tmp/diagram-design
-   git -C /tmp/diagram-design checkout --detach 4b573616cbc0592c5d4d57ade0b22c3f72d36dcf
-   git -C /tmp/diagram-design rev-parse HEAD
+   d=$(mktemp -d)
+   git clone https://github.com/cathrynlavery/diagram-design.git "$d"
+   git -C "$d" checkout --detach 4b573616cbc0592c5d4d57ade0b22c3f72d36dcf
+   git -C "$d" rev-parse HEAD
    ```
 
    Stop if the printed commit differs. Do not install it from the marketplace,
