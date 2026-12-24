@@ -5563,3 +5563,13 @@ cases:
     description: |
       GIVEN a withdrawn snapshot\n      WHEN content is pushed, the gateway restarts or the catalog rebuild fails\n      THEN the withdrawn content is not served again
     revision: "0.7.0"
+
+  - id: SVC_GW_APPROVAL_0049
+    requirement_ids: ["GW_APPROVAL_0049"]
+    title: Automatic approval rests on a grant for the current upstream
+    verification: automated-test
+    description: |
+      GIVEN a marketplace with automatic approval
+      WHEN its URL changes, or a collision is only waived
+      THEN nothing is approved automatically
+    revision: "0.7.0"

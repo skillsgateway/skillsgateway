@@ -4046,3 +4046,11 @@ requirements:
     rationale: "A withdrawal made during an incident must not be undone or lost by a later push, restart, storage rollback or failed rebuild."
     categories: ["security"]
     revision: 0.7.0
+
+  - id: GW_APPROVAL_0049
+    title: Automatic approval rests on a grant for the current upstream
+    significance: shall
+    description: "The system shall turn automatic approval off and revoke its exemption when a marketplace's upstream URL changes, and shall not automatically approve a snapshot whose name-collision check relies on a waiver."
+    rationale: "A grant given for one upstream, or a waiver written by one person, must not publish content no second person accepted."
+    categories: ["security"]
+    revision: 0.7.0

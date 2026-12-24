@@ -156,6 +156,7 @@ class AutoApprovalServiceTests {
                 .thenReturn(mock(ApprovalService.Approved.class));
 
         service = new AutoApprovalService(
+                mock(NameCollisionGate.class),
                 properties,
                 marketplaces,
                 snapshots,

@@ -163,6 +163,11 @@ public class NameCollisionGate {
         return indexed ? compare(snapshot) : new Check(true, false, List.of());
     }
 
+    /** Whether a collision of this snapshot is accepted only because somebody waived it. */
+    public boolean reliesOnWaiver(Snapshot snapshot, Marketplace marketplace) {
+        return !evaluate(snapshot, marketplace).suppressions().isEmpty();
+    }
+
     /** {@link #evaluate}, raising the refusal when there is one. */
     @Requirements({"GW_APPROVAL_0019", "GW_APPROVAL_0020"})
     public Check require(Snapshot snapshot, Marketplace marketplace) {

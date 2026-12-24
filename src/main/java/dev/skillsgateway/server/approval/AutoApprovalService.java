@@ -54,6 +54,7 @@ public class AutoApprovalService {
     /** Stored as the skip reason in dry-run mode, so a repeated would-approve is not ledgered again. */
     static final String WOULD_APPROVE = "would-approve";
 
+    private final NameCollisionGate nameCollisionGate;
     private final SkillsGatewayProperties properties;
     private final MarketplaceRepository marketplaceRepository;
     private final SnapshotRepository snapshotRepository;
@@ -71,6 +72,7 @@ public class AutoApprovalService {
     private final AdminAuditLogger auditLogger;
 
     public AutoApprovalService(
+            NameCollisionGate nameCollisionGate,
             SkillsGatewayProperties properties,
             MarketplaceRepository marketplaceRepository,
             SnapshotRepository snapshotRepository,
@@ -86,6 +88,7 @@ public class AutoApprovalService {
             ApprovalService approvalService,
             ApprovalRecorder recorder,
             AdminAuditLogger auditLogger) {
+        this.nameCollisionGate = nameCollisionGate;
         this.properties = properties;
         this.marketplaceRepository = marketplaceRepository;
         this.snapshotRepository = snapshotRepository;
@@ -190,6 +193,12 @@ public class AutoApprovalService {
         AllowedBy stillAllowedBy = settingService.effectiveAllowedBy(marketplace);
         if (stillAllowedBy != allowedBy) {
             skip(snapshot, marketplace, "not-allowed: " + stillAllowedBy.wire());
+            return Outcome.SKIPPED;
+        }
+        // A waived collision is somebody's judgement, and under four-eyes enforce its author must not be the
+        // only person behind the publication: a person approves it (GW_APPROVAL_0049).
+        if (nameCollisionGate.reliesOnWaiver(snapshot, marketplace)) {
+            skip(snapshot, marketplace, "waived-name-collision");
             return Outcome.SKIPPED;
         }
         ApprovalService.Approved approved;

@@ -1,5 +1,6 @@
 package dev.skillsgateway.server.admin;
 
+import dev.skillsgateway.server.approval.AutoApprovalSettingService;
 import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.ingestion.ForgeMetadataService;
 import dev.skillsgateway.server.ingestion.UpstreamCredentials;
@@ -60,6 +61,7 @@ public class MarketplaceRegistrationService {
         REPORT
     }
 
+    private final AutoApprovalSettingService autoApprovalSettingService;
     private final MarketplaceRepository marketplaceRepository;
     private final SkillsGatewayProperties properties;
     private final ForgeMetadataService forgeMetadataService;
@@ -71,6 +73,7 @@ public class MarketplaceRegistrationService {
     private final UpstreamCredentials upstreamCredentials;
 
     public MarketplaceRegistrationService(
+            AutoApprovalSettingService autoApprovalSettingService,
             MarketplaceRepository marketplaceRepository,
             SkillsGatewayProperties properties,
             ForgeMetadataService forgeMetadataService,
@@ -80,6 +83,7 @@ public class MarketplaceRegistrationService {
             SnapshotRepository snapshotRepository,
             UpstreamGit upstreamGit,
             UpstreamCredentials upstreamCredentials) {
+        this.autoApprovalSettingService = autoApprovalSettingService;
         this.marketplaceRepository = marketplaceRepository;
         this.properties = properties;
         this.forgeMetadataService = forgeMetadataService;
@@ -181,6 +185,7 @@ public class MarketplaceRegistrationService {
             throw snapshotExists(name);
         }
         Marketplace changed = marketplaceRepository.findById(current.id()).orElseThrow();
+        autoApprovalSettingService.turnOffAfterUrlChange(changed, actor);
         auditLogger.record(
                 actor,
                 changed,

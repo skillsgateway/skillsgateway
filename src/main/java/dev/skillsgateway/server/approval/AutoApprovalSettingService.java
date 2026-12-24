@@ -228,6 +228,18 @@ public class AutoApprovalSettingService {
         return true;
     }
 
+    /** A grant and an exemption were given for one upstream, so neither follows the marketplace to another. */
+    @Transactional
+    public void turnOffAfterUrlChange(Marketplace marketplace, String actor) {
+        repository.lock(marketplace.id());
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        repository.findOpen(marketplace.id()).ifPresent(exemption -> revoke(marketplace, exemption, actor, now));
+        if (repository.find(marketplace.id()).enabled()) {
+            repository.save(marketplace.id(), new StoredSetting(false, actor, now, "the upstream URL changed", null));
+            auditLogger.record(actor, marketplace, EVENT_CHANGED, null, "enabled=false (the upstream URL changed)");
+        }
+    }
+
     /** A setting declared in the estate, applied as the reconciler. */
     @Transactional
     @Requirements({"GW_ESTATE_0006", "GW_APPROVAL_0044.4"})
