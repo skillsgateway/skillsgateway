@@ -168,6 +168,7 @@ public class MarketplaceRegistrationService {
      */
     @Requirements({
         "GW_INGEST_0066",
+        "GW_INGEST_0083",
         "GW_INGEST_0005",
         "GW_INGEST_0029",
         "GW_INGEST_0040",

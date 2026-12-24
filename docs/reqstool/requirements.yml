@@ -4086,3 +4086,11 @@ requirements:
     rationale: "The pair limit applies only after the whole body has been read."
     categories: ["security"]
     revision: 0.7.0
+
+  - id: GW_INGEST_0083
+    title: A new upstream starts without the old one's exceptions
+    significance: shall
+    description: "When a marketplace URL is changed, its active waivers SHALL be revoked and its disabled vetter toggles removed."
+    rationale: "What was accepted or switched off for one upstream says nothing about another."
+    categories: ["security"]
+    revision: 0.7.0

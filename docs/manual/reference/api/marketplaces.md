@@ -163,6 +163,10 @@ keeps from approving its content. The ledger records
 `marketplace-url-changed` with the previous and the new URL. A URL identical to
 the stored one is answered `200` as it stands, and nothing is recorded.
 
+The change also revokes the marketplace's active waivers and removes its
+switched-off vetters: what was accepted for the old upstream says nothing about
+the new one.
+
 | Status | Cause |
 | --- | --- |
 | 200 | Changed, or already the URL given. |

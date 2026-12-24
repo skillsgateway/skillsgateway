@@ -5609,3 +5609,11 @@ cases:
     description: |
       A body over 256 KiB is answered 413.
     revision: "0.7.0"
+
+  - id: SVC_GW_INGEST_0083
+    requirement_ids: ["GW_INGEST_0083"]
+    title: A new upstream starts without the old one's exceptions
+    verification: automated-test
+    description: |
+      After a URL change the marketplace has no disabled vetter toggle.
+    revision: "0.7.0"

@@ -51,6 +51,9 @@ class MarketplaceUrlChangeTests extends AbstractGatewayTest {
     @Autowired
     private FourEyesGate fourEyesGate;
 
+    @Autowired
+    private org.springframework.jdbc.core.simple.JdbcClient jdbcClient;
+
     @BeforeAll
     static void startForge() throws Exception {
         forge = new GitHttpFixture();
@@ -60,6 +63,28 @@ class MarketplaceUrlChangeTests extends AbstractGatewayTest {
     @AfterAll
     static void stopForge() {
         forge.close();
+    }
+
+    @Test
+    @SVCs({"SVC_GW_INGEST_0083"})
+    void a_vetter_switched_off_for_the_old_upstream_runs_again_on_the_new_one() throws Exception {
+        String name = uniqueName("toggled");
+        typoed(name);
+        mockMvc.perform(put("/api/v1/vetting/vetters/{vetter}/toggle", "secret-scan")
+                        .with(root)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":false,\"marketplace\":\"" + name + "\",\"reason\":\"noisy\"}"))
+                .andExpect(status().isOk());
+
+        change(name, forge.baseUrl() + "/acme/skills.git", root).andExpect(status().isOk());
+
+        assertThat(jdbcClient
+                        .sql("SELECT count(*) FROM vetter_toggles t JOIN marketplaces m ON m.id = t.marketplace_id"
+                                + " WHERE m.name = :name AND NOT t.enabled")
+                        .param("name", name)
+                        .query(Long.class)
+                        .single())
+                .isZero();
     }
 
     /** A marketplace registered with a typo, as a declared registration with an unreadable upstream is. */
