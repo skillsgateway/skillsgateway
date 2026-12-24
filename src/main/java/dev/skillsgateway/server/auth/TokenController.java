@@ -11,11 +11,15 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,6 +40,9 @@ public class TokenController {
 
     private final TokenService tokenService;
     private final AdminAuditLogger auditLogger;
+
+    @Autowired
+    private MarketplaceReach marketplaceReach;
 
     public TokenController(TokenService tokenService, AdminAuditLogger auditLogger) {
         this.tokenService = tokenService;
@@ -162,7 +169,8 @@ public class TokenController {
         TokenService.IssuedToken issued = tokenService.createSessionCredential(
                 authentication.getName(),
                 request == null ? null : request.name(),
-                request == null || request.scopes() == null ? List.of() : request.scopes());
+                withinReach(
+                        authentication, request == null || request.scopes() == null ? List.of() : request.scopes()));
         auditSession(authentication, issued);
         return ResponseEntity.status(HttpStatus.CREATED).body(issued);
     }
@@ -193,7 +201,7 @@ public class TokenController {
         TokenService.IssuedToken issued = tokenService.create(
                 authentication.getName(),
                 request.name(),
-                request.scopes() == null ? List.of() : request.scopes(),
+                withinReach(authentication, request.scopes() == null ? List.of() : request.scopes()),
                 request.expiresAt());
         audit(authentication, "token-created", issued.id(), issued.name(), issued.scopes());
         return ResponseEntity.status(HttpStatus.CREATED).body(issued);
@@ -211,6 +219,23 @@ public class TokenController {
         return tokenService.list(authentication.getName()).stream()
                 .map(TokenController::view)
                 .toList();
+    }
+
+    /** Refuses names the caller's claims do not reach, and spells out an unscoped request. */
+    private List<String> withinReach(Authentication authentication, List<String> scopes) {
+        if (!(authentication.getPrincipal() instanceof OidcUser user)) {
+            return scopes;
+        }
+        Optional<Set<String>> reach = marketplaceReach.reachOf(user.getClaims());
+        if (reach.isEmpty()) {
+            return scopes;
+        }
+        List<String> effective = scopes.isEmpty() ? List.copyOf(reach.get()) : scopes;
+        if (effective.isEmpty() || !reach.get().containsAll(effective)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "your sign-in does not reach every marketplace this token would read");
+        }
+        return effective;
     }
 
     @PostMapping("/{id}/rotate")
@@ -257,7 +282,11 @@ public class TokenController {
     @ApiResponse(responseCode = "422", description = "Unknown scope")
     public ResponseEntity<TokenView> updateScopes(
             @PathVariable long id, @RequestBody UpdateTokenScopesRequest request, Authentication authentication) {
-        List<String> scopes = requestedScopes(request);
+        List<String> requested = requestedScopes(request);
+        List<String> scopes = withinReach(authentication, requested == null ? List.of() : requested);
+        if (scopes.isEmpty()) {
+            scopes = requested;
+        }
         return tokenService
                 .updateScopes(id, authentication.getName(), scopes)
                 .map(token -> ResponseEntity.ok(view(token)))

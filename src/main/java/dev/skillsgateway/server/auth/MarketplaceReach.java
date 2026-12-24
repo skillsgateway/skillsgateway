@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +54,8 @@ public class MarketplaceReach {
     /** Claim value to the marketplaces it may read; empty means the table is not in force. */
     private final Map<String, Set<String>> table;
 
+    private final boolean inForce;
+
     @Autowired
     public MarketplaceReach(SkillsGatewayProperties properties) {
         this(properties.facade().idpBearer(), properties.roles().claim());
@@ -81,11 +84,27 @@ public class MarketplaceReach {
 
     /** The rule on its own, for a caller that has no properties tree. */
     public MarketplaceReach(IdpBearer idpBearer, String claim) {
+        this.inForce = idpBearer.enabled();
         this.claim = claim;
         this.table = validated(idpBearer.marketplaces());
     }
 
     /** Whether this authentication may read this marketplace, or the virtual catalog by its name. */
+    /**
+     * What the table allows the holder of these claims, or empty when no table is in force. A token
+     * such a person mints must not reach further than their own sign-in would.
+     */
+    public Optional<Set<String>> reachOf(Map<String, Object> claims) {
+        if (!inForce || table.isEmpty()) {
+            return Optional.empty();
+        }
+        Set<String> reach = new TreeSet<>();
+        for (String value : ClaimValues.of(claims, claim)) {
+            reach.addAll(table.getOrDefault(value, Set.of()));
+        }
+        return Optional.of(reach);
+    }
+
     @Requirements({"GW_AUTH_0006", "GW_AUTH_0094"})
     public boolean permits(Authentication authentication, String marketplace) {
         if (authentication == null) {

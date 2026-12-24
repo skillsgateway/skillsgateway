@@ -25,6 +25,15 @@ public class WebhookSubscriberRepository {
                 .update();
     }
 
+    /** As {@link #attribute}, for the delivery channel of an audit sink. */
+    public void attributeSink(long sinkId, long tokenId) {
+        jdbc.sql("UPDATE webhook_subscribers SET created_by_token = :token"
+                        + " WHERE id = (SELECT subscriber_id FROM audit_sinks WHERE id = :sink)")
+                .param("token", tokenId)
+                .param("sink", sinkId)
+                .update();
+    }
+
     /** Disables what a credential registered, and returns their names. */
     public List<String> disableRegisteredBy(long tokenId) {
         return jdbc.sql("UPDATE webhook_subscribers SET enabled = FALSE"

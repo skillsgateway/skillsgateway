@@ -1,9 +1,11 @@
 package dev.skillsgateway.server.audit;
 
 import dev.skillsgateway.server.admin.AdminAuditLogger;
+import dev.skillsgateway.server.auth.MachineApiAuthentication;
 import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.persistence.AuditSink;
 import dev.skillsgateway.server.persistence.FetchLogRepository;
+import dev.skillsgateway.server.persistence.WebhookSubscriberRepository;
 import dev.skillsgateway.server.roles.RoleService;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,6 +15,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -50,6 +53,9 @@ public class AuditController {
     private final SkillsGatewayProperties properties;
     private final AdminAuditLogger auditLogger;
     private final RoleService roleService;
+
+    @Autowired
+    private WebhookSubscriberRepository subscribers;
 
     public AuditController(
             AuditExportService exportService,
@@ -214,6 +220,9 @@ public class AuditController {
         roleService.requireAdmin(authentication);
         AuditExportService.CreatedSink created = exportService.registerSink(
                 request.name(), request.url(), request.after(), request.batchSize(), null, authentication.getName());
+        if (authentication instanceof MachineApiAuthentication machine) {
+            subscribers.attributeSink(created.id(), machine.token().id());
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
