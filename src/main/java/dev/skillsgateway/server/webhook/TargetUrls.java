@@ -1,5 +1,6 @@
 package dev.skillsgateway.server.webhook;
 
+import io.github.reqstool.annotations.Requirements;
 import java.net.URI;
 import java.net.URISyntaxException;
 import org.springframework.http.HttpStatus;
@@ -11,6 +12,7 @@ public final class TargetUrls {
     private TargetUrls() {}
 
     /** A credential in the URL would be shown to readers of the subscriber and the ledger. */
+    @Requirements({"GW_AUDIT_0012"})
     public static void requireNoUserinfo(String url) {
         int authority = url.indexOf("://");
         if (authority >= 0) {

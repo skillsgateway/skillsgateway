@@ -238,3 +238,9 @@ silently skipped entry.
 
 The rest of the exporter tuning — poll interval, batch size, page-size caps — is
 in [Configuration](../reference/configuration.md#audit-export).
+
+## What is refused
+
+A sink or webhook URL that embeds a credential (`user:password@`) is refused. A
+cursor past the ledger's head is refused. An export stops before an entry that has
+not yet settled, even if later ones have.

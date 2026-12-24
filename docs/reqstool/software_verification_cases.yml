@@ -5583,3 +5583,13 @@ cases:
       WHEN a reviewer looks at the snapshot
       THEN nothing new is hidden or reported unchanged
     revision: "0.7.0"
+
+  - id: SVC_GW_AUDIT_0012
+    requirement_ids: ["GW_AUDIT_0012"]
+    title: Targets, ledger and reads do not mislead
+    verification: automated-test
+    description: |
+      GIVEN a target with a credential or a position past the head
+      WHEN it is submitted
+      THEN it is refused
+    revision: "0.7.0"

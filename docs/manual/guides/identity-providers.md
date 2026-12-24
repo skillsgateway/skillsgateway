@@ -298,3 +298,5 @@ WARN … SignInFailureHandler : browser sign-in failed: registration=idp error=a
 Add yourself to `skills-gateway.roles.admins` and restart: that is configuration
 rather than a stored grant, so it cannot be revoked through the API
 and nothing is lost. Fix the mappings or the `admins` list, then re-enable.
+
+A bearer token without an `exp` claim is refused.

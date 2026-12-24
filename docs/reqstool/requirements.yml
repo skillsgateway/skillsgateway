@@ -4062,3 +4062,11 @@ requirements:
     rationale: "A reviewer can only judge what the portal shows."
     categories: ["security"]
     revision: 0.7.0
+
+  - id: GW_AUDIT_0012
+    title: Targets, ledger and reads do not mislead
+    significance: shall
+    description: "The system shall refuse a delivery target that embeds a credential and a ledger position past the head, shall name delivery targets on the ledger, shall export no entry past one that has not settled, shall keep upstream text and credentials out of logs, and shall refuse a bearer token that never expires."
+    rationale: "The ledger and logs are evidence, and must neither leak nor lose entries."
+    categories: ["security"]
+    revision: 0.7.0
