@@ -195,7 +195,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The tag, not the branch: the artifacts must carry the released version.
-          ref: refs/tags/${{ needs.prepare.outputs.version }}
+          ref: ${{ needs.prepare.outputs.version }}
           # Nisse derives the Maven version from git history; shallow clones make
           # it compute the WRONG version rather than fail.
           fetch-depth: 0
