@@ -247,20 +247,63 @@ public class NameCollisionGate {
             Finding finding =
                     new Finding(RULE_ID, Severity.HIGH, plugin.location(), message(plugin.name(), incumbents));
             collisions.add(new Collision(
-                    plugin.name(), plugin.location(), incumbents, finding, covering(waivers, finding, snapshot, now)));
+                    plugin.name(),
+                    plugin.location(),
+                    incumbents,
+                    finding,
+                    covering(waivers, finding, snapshot, now, plugin.name(), incumbents)));
         }
         return new Check(true, true, collisions);
     }
 
-    private static WaiverEvaluation.Suppression covering(
-            List<Waiver> waivers, Finding finding, Snapshot snapshot, Instant now) {
+    private WaiverEvaluation.Suppression covering(
+            List<Waiver> waivers,
+            Finding finding,
+            Snapshot snapshot,
+            Instant now,
+            String pluginName,
+            List<Incumbent> incumbents) {
         for (Waiver waiver : waivers) {
-            if (waiver.covers(finding, snapshot.sha(), now)) {
+            if (waiver.covers(finding, snapshot.sha(), now) && accepted(waiver.id(), pluginName, incumbents)) {
                 return new WaiverEvaluation.Suppression(
                         SOURCE, finding.id(), finding.location(), waiver.id(), waiver.approvedBy(), waiver.expiresAt());
             }
         }
         return null;
+    }
+
+    /** A waiver accepted the pairs that existed when it was made, not ones that arrived since. */
+    private boolean accepted(long waiverId, String pluginName, List<Incumbent> incumbents) {
+        String stored = jdbc.sql("SELECT coalesce(accepted_collisions, '') FROM vetting_waivers"
+                        + " WHERE id = :id AND accepted_collisions IS NOT NULL")
+                .param("id", waiverId)
+                .query(String.class)
+                .optional()
+                .orElse(null);
+        if (stored == null) {
+            return true;
+        }
+        Set<String> pairs = new HashSet<>(stored.lines().toList());
+        return incumbents.stream().allMatch(other -> pairs.contains(pluginName + "\t" + other.marketplace()));
+    }
+
+    /** Every colliding pair of a snapshot, one per line, for a waiver to record. */
+    public static String pairs(SnapshotFactsRepository facts, long snapshotId, long marketplaceId) {
+        List<SnapshotFactsRepository.EstateName> estate = facts.approvedEstate(snapshotId);
+        StringBuilder pairs = new StringBuilder();
+        for (SnapshotFactsRepository.PluginName plugin : facts.pluginNames(snapshotId)) {
+            Set<String> keys = NameNormalizer.keys(plugin.name());
+            for (SnapshotFactsRepository.EstateName other : estate) {
+                if (other.marketplaceId() != marketplaceId
+                        && NameNormalizer.keys(other.name()).stream().anyMatch(keys::contains)) {
+                    pairs.append(plugin.name())
+                            .append('\t')
+                            .append(other.marketplace())
+                            .append('\n');
+                }
+            }
+        }
+        return pairs.toString();
     }
 
     private static String message(String pluginName, List<Incumbent> incumbents) {

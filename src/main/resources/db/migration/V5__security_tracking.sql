@@ -15,3 +15,7 @@ CREATE TABLE catalog_constituents (
     PRIMARY KEY (catalog_sha, marketplace_id)
 );
 CREATE INDEX idx_catalog_constituents_commit ON catalog_constituents (marketplace_id, sha);
+
+-- Which colliding plugin names a name-collision waiver accepted; NULL for waivers made before this
+-- column, which keep covering whatever they covered.
+ALTER TABLE vetting_waivers ADD COLUMN accepted_collisions TEXT;

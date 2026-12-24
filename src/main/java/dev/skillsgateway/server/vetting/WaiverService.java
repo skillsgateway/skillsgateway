@@ -1,17 +1,21 @@
 package dev.skillsgateway.server.vetting;
 
 import dev.skillsgateway.server.admin.AdminAuditLogger;
+import dev.skillsgateway.server.approval.NameCollisionGate;
 import dev.skillsgateway.server.persistence.Marketplace;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.persistence.Snapshot;
 import dev.skillsgateway.server.persistence.SnapshotNotFoundException;
 import dev.skillsgateway.server.persistence.SnapshotRepository;
+import dev.skillsgateway.server.policy.SnapshotFactsRepository;
 import io.github.reqstool.annotations.Requirements;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
@@ -49,6 +53,12 @@ public class WaiverService {
     private final MarketplaceRepository marketplaceRepository;
     private final AdminAuditLogger auditLogger;
     private final ApplicationEventPublisher events;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @Autowired
+    private SnapshotFactsRepository factsRepository;
 
     public WaiverService(
             WaiverRepository waiverRepository,
@@ -158,6 +168,12 @@ public class WaiverService {
                 expiresAt,
                 content,
                 line);
+        if (NameCollisionGate.RULE_ID.equals(waiver.ruleId())) {
+            jdbc.sql("UPDATE vetting_waivers SET accepted_collisions = :pairs WHERE id = :id")
+                    .param("pairs", NameCollisionGate.pairs(factsRepository, snapshotId, snapshot.marketplaceId()))
+                    .param("id", waiver.id())
+                    .update();
+        }
         auditLogger.record(
                 approver,
                 marketplace.name(),
