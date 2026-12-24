@@ -192,6 +192,9 @@ It names principals, not teams: the gateway knows who authenticated, and mapping
 a principal to a team is the identity provider's knowledge. Direct per-team
 notification is a follow-on; what exists today is the list an operator acts on.
 
+When a quarantine leaves a marketplace serving nothing, it stays that way until an
+approval publishes again.
+
 ## Getting a revoked snapshot back
 
 There is no un-revoke. The route back is the ordinary

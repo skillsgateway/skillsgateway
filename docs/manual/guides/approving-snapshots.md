@@ -219,6 +219,16 @@ evidence in place: the chain runs, the new run is recorded, the snapshot stays
 held, and nothing is published or retracted. Then read the verdicts again —
 they may have changed, which is the point.
 
+### What counts against a clear result
+
+Hidden characters are reported, and names that differ only by them are the same
+name. Commands a client runs by itself are read wherever they are declared;
+a component the gateway cannot read is reported, not ignored. A source path with
+a backslash and `metadata.pluginRoot` are rejected.
+
+Content past a size bound is refused: previews answer 422, a policy expression
+may be 4,096 characters, and very long files diff as replaced.
+
 ## What to look for
 
 The threats that matter here are the ones no scanner catches:
@@ -457,6 +467,11 @@ only ever takes content off the wire, so a second reviewer buys no safety and
 costs time during an incident. The stated reason is the accountability, and it
 is mandatory.
 
+Withdrawing also turns the marketplace's [automatic approval](#automatic-approval)
+off, so the next push waits for a person. An estate declaration does not turn it on
+again; an administrator does, through the API. If the virtual catalog cannot be
+rebuilt after a withdrawal, it serves nothing until a rebuild succeeds.
+
 ### You must say what the marketplace serves afterwards
 
 `serveAfter` has no default, and a request without it is refused. Neither
@@ -643,6 +658,10 @@ whoever deploys the gateway and cannot be changed from the portal. An
 administrator turns automatic approval on for each marketplace, and it takes
 effect only while the gateway's mode is not `off`. The decision and its accepted risk are
 [ADR 0023 — Automatic approval of internal marketplaces](https://github.com/skillsgateway/skillsgateway/blob/main/docs/decisions/0023-automatic-approval-of-internal-marketplaces.md).
+
+Changing a marketplace's URL turns automatic approval off and revokes its
+exemption. A snapshot whose plugin-name collision is only waived, or that holds
+instruction files the vetters could not read, waits for a person.
 
 ### Which marketplaces qualify
 

@@ -42,7 +42,7 @@ public final class BoundedTree {
     private BoundedTree() {}
 
     /** Every non-tree entry of {@code tree}, in tree order, or {@link TooLarge} past the bound. */
-    @Requirements({"GW_INGEST_0072", "GW_INGEST_0080"})
+    @Requirements({"GW_INGEST_0072", "GW_INGEST_0080", "GW_INGEST_0081"})
     public static List<Entry> files(Repository repository, RevTree tree) throws IOException {
         List<Entry> files = new ArrayList<>();
         int visited = 0;
