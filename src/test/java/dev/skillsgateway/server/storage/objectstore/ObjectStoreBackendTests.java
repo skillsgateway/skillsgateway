@@ -365,6 +365,36 @@ class ObjectStoreBackendTests {
         }
     }
 
+    // a pack no manifest names is tombstoned, not deleted at once, and a live pack is left alone
+    @Test
+    @SVCs({"SVC_GW_FACADE_0011"})
+    void anOrphanedPackIsTombstonedAndTheLiveOnesAreNot() throws Exception {
+        String marketplace = marketplace();
+        String prefix = ObjectStoreTestSupport.isolatedPrefix("orphan");
+        ObjectStoreClient client = ObjectStoreTestSupport.client();
+        ObjectStoreGitStorage storage = ObjectStoreTestSupport.storage(client, prefix);
+        String orphan = prefix + "published/" + marketplace + "/objects/pack-orphan-insert.pack";
+
+        try (Repository published = storage.published(marketplace)) {
+            setRef(published, MAIN, commit(published, "approved"));
+            client.put(orphan, new byte[] {1});
+
+            new ObjectStoreMaintenance(Duration.ZERO).compact((ObjectStoreRepository) published);
+            new ObjectStoreMaintenance(Duration.ZERO).deleteExpiredPacks((ObjectStoreRepository) published);
+
+            RepositoryManifest after = manifest(client, prefix, "published", marketplace);
+            assertThat(after.tombstones()).containsKey("pack-orphan-insert");
+            assertThat(after.tombstones().keySet())
+                    .doesNotContainAnyElementsOf(after.packs().stream()
+                            .map(RepositoryManifest.PackEntry::name)
+                            .toList());
+            assertThat(client.exists(orphan))
+                    .as("an upload still on its way to being committed must survive")
+                    .isTrue();
+            assertThat(advertised(published)).isNotEmpty();
+        }
+    }
+
     // write-ahead entries the manifest has absorbed are collected
     @Test
     @SVCs({"SVC_GW_FACADE_0011"})

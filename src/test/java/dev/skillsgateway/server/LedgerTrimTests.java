@@ -58,6 +58,9 @@ class LedgerTrimTests extends AbstractGatewayTest {
     private JdbcClient jdbc;
 
     @Autowired
+    private dev.skillsgateway.server.persistence.WebhookDeliveryRepository webhookDeliveryRepository;
+
+    @Autowired
     private dev.skillsgateway.server.observability.LedgerMetrics ledgerMetrics;
 
     @BeforeEach
@@ -182,6 +185,30 @@ class LedgerTrimTests extends AbstractGatewayTest {
                 .as("past the laggard, so still its only copy")
                 .isTrue();
         assertThat(survives(third)).isTrue();
+    }
+
+    /** A batch that was queued but not delivered is not yet a copy anywhere else. */
+    @Test
+    @SVCs({"SVC_GW_RETENTION_0009"})
+    void an_undelivered_batch_and_a_skipped_range_hold_the_watermark() {
+        long first = oldRead("upload-pack");
+        long second = oldRead("upload-pack");
+        String name = sink("undelivered", first - 1, true);
+        var sink = auditSinkRepository.findByName(name).orElseThrow();
+        webhookDeliveryRepository.enqueueAuditBatch(sink.subscriberId(), "audit.export", "{}", first - 1);
+        auditSinkRepository.advanceCursor(sink.id(), second, first - 1);
+
+        retentionService.trimLedger(RetentionService.POLICY_ACTOR);
+        assertThat(survives(first)).isTrue();
+
+        jdbc.sql("UPDATE webhook_deliveries SET state = 'delivered' WHERE subscriber_id = :id")
+                .param("id", sink.subscriberId())
+                .update();
+        auditSinkRepository.updateCursor(sink.id(), first);
+        auditSinkRepository.updateCursor(sink.id(), second + 1000);
+        retentionService.trimLedger(RetentionService.POLICY_ACTOR);
+        assertThat(survives(first)).as("delivered, and behind the skip").isFalse();
+        assertThat(survives(second)).as("skipped over, so sent nowhere").isTrue();
     }
 
     /** A sink an operator switched off is not a consumer, so it pins nothing. */
