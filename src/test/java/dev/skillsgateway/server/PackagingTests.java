@@ -529,14 +529,18 @@ class PackagingTests {
         // workflow_call `github.event_name` is the CALLER's event
         // (workflow_dispatch), so publication keys off `inputs.version` alone --
         // a main push, a schedule and a bare dispatch all leave it empty.
-        for (String step : List.of("Log in to GHCR", "Push the multi-arch image", "Attest SBOM")) {
-            assertThat(stepCondition(wf, "image", step))
-                    .as("%s is gated to the release workflow only", step)
-                    .isEqualTo("inputs.version != ''");
-        }
+        assertThat(job(wf, "publish").get("if"))
+                .as("publication is gated to the release workflow only")
+                .isEqualTo("inputs.version != ''");
+        assertThat(section(job(wf, "image"), "permissions"))
+                .as("the job that runs the build and its dependencies holds no publishing right")
+                .containsOnly(Map.entry("contents", "read"));
+        assertThat(stepNames(wf, "publish"))
+                .as("the publishing job runs no build")
+                .doesNotContain("Build the jar");
 
         // Permissions publishing and attestation require.
-        Map<String, Object> perms = section(job(wf, "image"), "permissions");
+        Map<String, Object> perms = section(job(wf, "publish"), "permissions");
         assertThat(perms).containsEntry("packages", "write");
         assertThat(perms).containsEntry("id-token", "write");
         assertThat(perms).containsEntry("attestations", "write");
@@ -544,8 +548,8 @@ class PackagingTests {
         // The digest is surfaced, and the SBOM attested against the pushed image
         // after the push rather than against something built alongside it.
         assertThat(body).contains("GITHUB_STEP_SUMMARY");
-        assertThat(stepNames(wf, "image")).containsSubsequence("Push the multi-arch image", "Attest SBOM");
-        Map<String, Object> attest = step(wf, "image", "Attest SBOM");
+        assertThat(stepNames(wf, "publish")).containsSubsequence("Push the multi-arch image", "Attest SBOM");
+        Map<String, Object> attest = step(wf, "publish", "Attest SBOM");
         assertThat(String.valueOf(attest.get("uses"))).startsWith("actions/attest@");
         assertThat(section(attest, "with"))
                 .containsEntry("sbom-path", "target/classes/META-INF/sbom/application.cdx.json")
@@ -558,7 +562,7 @@ class PackagingTests {
                 .as("the image job is no longer a matrix over runners")
                 .isNull();
         String pushRun =
-                String.valueOf(step(wf, "image", "Push the multi-arch image").get("run"));
+                String.valueOf(step(wf, "publish", "Push the multi-arch image").get("run"));
         assertThat(pushRun)
                 .as("both platforms come out of the same build")
                 .contains("--platform linux/amd64,linux/arm64");
@@ -576,11 +580,13 @@ class PackagingTests {
                 .as("there is no second, un-gated publishing job")
                 .doesNotContain("imagetools create");
 
-        // The published image is the smoke-tested one: the smoke test runs before
-        // anything is pushed, in the same job, so a broken image cannot be
-        // published by a job that merely depended on a green one.
+        // What is published is what was smoke-tested: the publishing job waits for that job and
+        // packages the jar it built.
+        assertThat(job(wf, "publish").get("needs")).isEqualTo("image");
         assertThat(stepNames(wf, "image"))
-                .containsSubsequence("Build container image", "Smoke test container", "Push the multi-arch image");
+                .containsSubsequence("Build container image", "Smoke test container", "Upload the jar for publication");
+        assertThat(stepNames(wf, "publish"))
+                .containsSubsequence("Download the smoke-tested jar", "Push the multi-arch image");
     }
 
     @Test
