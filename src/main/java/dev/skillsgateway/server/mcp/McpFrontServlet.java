@@ -53,11 +53,15 @@ class McpFrontServlet extends HttpServlet {
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
-        request.setAttribute(
-                ATTRIBUTE,
-                new McpRequest(
-                        route.get(), SecurityContextHolder.getContext().getAuthentication(), request.getRemoteAddr()));
-        transport.service(new AtTransportPath(request), new StatusOnlyErrors(response));
+        McpRequest mcp = new McpRequest(
+                route.get(), SecurityContextHolder.getContext().getAuthentication(), request.getRemoteAddr());
+        request.setAttribute(ATTRIBUTE, mcp);
+        try {
+            transport.service(new AtTransportPath(request), new StatusOnlyErrors(response));
+        } finally {
+            // What was read stays counted until it has been written out.
+            mcp.held().forEach(McpReadBudget.Lease::close);
+        }
     }
 
     /**
