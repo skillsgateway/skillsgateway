@@ -182,12 +182,13 @@ class ContentDiffTests extends AbstractGatewayTest {
         Registered registered = registerAndIngest(uniqueName("diffdup"), upstream);
         approve(registered.snapshot().id());
 
-        writeSkill(upstream, "plugins/review/skills/added", "SKILL.md", "# Added\n");
+        // Same name and content as the one the other entry already had.
+        writeSkill(upstream, "plugins/hello/skills/summarize", "SKILL.md", "# Summarize\n");
         commit(upstream, "add a skill");
         long next =
                 ingestionService.ingest(registered.marketplace(), "diff-test").id();
 
-        assertThat(this.<String>values(diff(next), "$.plugins[*].skills[?(@.name == 'added')].status"))
+        assertThat(this.<String>values(diff(next), "$.plugins[*].skills[?(@.name == 'summarize')].status"))
                 .isNotEmpty()
                 .doesNotContain("unchanged");
         // The catalog is shared by every suite: a marketplace left claiming one name twice would
