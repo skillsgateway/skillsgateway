@@ -95,6 +95,9 @@ class TreeBoundTests extends AbstractGatewayTest {
         }
     }
 
+    @Autowired
+    private dev.skillsgateway.server.preview.SnapshotPreviewService previewService;
+
     @Test
     @SVCs({"SVC_GW_INGEST_0072"})
     void a_tree_with_too_many_paths_rejects_the_snapshot_quickly() throws Exception {
@@ -120,6 +123,10 @@ class TreeBoundTests extends AbstractGatewayTest {
             assertThatThrownBy(() -> contentService.content(snapshot.id()))
                     .rootCause()
                     .hasMessageContaining("entries");
+            assertThatThrownBy(() -> previewService.files(snapshot.id(), null, 0))
+                    .hasStackTraceContaining("entries");
+            assertThatThrownBy(() -> previewService.diff(snapshot.id(), null, 0))
+                    .hasStackTraceContaining("entries");
             factsService.record(
                     snapshot,
                     marketplaceRepository.findById(snapshot.marketplaceId()).orElseThrow());
