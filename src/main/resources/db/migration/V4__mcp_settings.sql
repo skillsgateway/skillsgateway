@@ -39,3 +39,9 @@ CREATE INDEX idx_catalog_constituents_commit ON catalog_constituents (marketplac
 -- Which colliding plugin names a name-collision waiver accepted; NULL for waivers made before this
 -- column, which keep covering whatever they covered.
 ALTER TABLE vetting_waivers ADD COLUMN accepted_collisions TEXT;
+
+-- The ledger trim counts what a sink has been delivered, not what was queued for it: how far the
+-- sink's batches run without a skip, and where each queued batch starts.
+ALTER TABLE audit_sinks ADD COLUMN exported_position BIGINT NOT NULL DEFAULT 0;
+UPDATE audit_sinks SET exported_position = cursor_position;
+ALTER TABLE webhook_deliveries ADD COLUMN audit_after BIGINT;

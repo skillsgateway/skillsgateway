@@ -20,8 +20,8 @@ public class AuditSinkRepository {
     public AuditSink create(String name, String kind, long subscriberId, long cursorPosition, int batchSize) {
         OffsetDateTime now = OffsetDateTime.now();
         return jdbc.sql("INSERT INTO audit_sinks"
-                        + " (name, kind, subscriber_id, cursor_position, batch_size, enabled, created_at, updated_at)"
-                        + " VALUES (:name, :kind::audit_sink_kind, :subscriberId, :cursor, :batchSize, TRUE, :now, :now)"
+                        + " (name, kind, subscriber_id, cursor_position, exported_position, batch_size, enabled, created_at, updated_at)"
+                        + " VALUES (:name, :kind::audit_sink_kind, :subscriberId, :cursor, :cursor, :batchSize, TRUE, :now, :now)"
                         + " RETURNING *")
                 .param("name", name)
                 .param("kind", kind)
@@ -50,9 +50,12 @@ public class AuditSinkRepository {
      * is stuck", so they stay distinct all the way out to the log line.
      */
     public Optional<Watermark> lowestEnabledCursor() {
-        return jdbc.sql("SELECT name, cursor_position FROM audit_sinks WHERE enabled"
-                        + " ORDER BY cursor_position, id LIMIT 1")
-                .query((rs, rowNum) -> new Watermark(rs.getString("name"), rs.getLong("cursor_position")))
+        return jdbc.sql("SELECT s.name, LEAST(s.cursor_position, s.exported_position, COALESCE("
+                        + " (SELECT MIN(d.audit_after) FROM webhook_deliveries d"
+                        + "   WHERE d.subscriber_id = s.subscriber_id AND d.state <> 'delivered'),"
+                        + " s.cursor_position)) AS position FROM audit_sinks s WHERE s.enabled"
+                        + " ORDER BY position, s.id LIMIT 1")
+                .query((rs, rowNum) -> new Watermark(rs.getString("name"), rs.getLong("position")))
                 .optional();
     }
 
@@ -100,7 +103,10 @@ public class AuditSinkRepository {
      * smaller claim.
      */
     public Optional<AuditSink> advanceCursor(long id, long cursorPosition, long expected) {
-        return jdbc.sql("UPDATE audit_sinks SET cursor_position = :cursor, updated_at = :now"
+        return jdbc.sql("UPDATE audit_sinks SET cursor_position = :cursor, updated_at = :now,"
+                        // Stays behind a skip until a replay has gone back over it.
+                        + " exported_position = CASE WHEN exported_position >= :expected THEN :cursor"
+                        + "   ELSE exported_position END"
                         + " WHERE id = :id AND cursor_position = :expected RETURNING *")
                 .param("cursor", cursorPosition)
                 .param("now", OffsetDateTime.now())
@@ -116,7 +122,15 @@ public class AuditSinkRepository {
      * against. Advancing after an export goes through {@link #advanceCursor(long, long, long)}.
      */
     public Optional<AuditSink> updateCursor(long id, long cursorPosition) {
-        return jdbc.sql("UPDATE audit_sinks SET cursor_position = :cursor, updated_at = :now"
+        // A rewind sends again what it passes, so the batches that failed past it no longer count; a
+        // skip forward was sent nowhere, so the exported position does not follow it.
+        jdbc.sql("DELETE FROM webhook_deliveries WHERE state = 'failed' AND audit_after >= :cursor"
+                        + " AND subscriber_id = (SELECT subscriber_id FROM audit_sinks WHERE id = :id)")
+                .param("cursor", cursorPosition)
+                .param("id", id)
+                .update();
+        return jdbc.sql("UPDATE audit_sinks SET cursor_position = :cursor, updated_at = :now,"
+                        + " exported_position = LEAST(exported_position, :cursor)"
                         + " WHERE id = :id RETURNING *")
                 .param("cursor", cursorPosition)
                 .param("now", OffsetDateTime.now())

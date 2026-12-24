@@ -30,6 +30,16 @@ public class WebhookDeliveryRepository {
                 .single();
     }
 
+    /** As {@link #enqueue}, for an audit batch of the entries after {@code after}. */
+    public WebhookDelivery enqueueAuditBatch(long subscriberId, String event, String payload, long after) {
+        WebhookDelivery delivery = enqueue(subscriberId, event, payload);
+        jdbc.sql("UPDATE webhook_deliveries SET audit_after = :after WHERE id = :id")
+                .param("after", after)
+                .param("id", delivery.id())
+                .update();
+        return delivery;
+    }
+
     /** Ids of deliveries whose next attempt is due; claiming them is a separate atomic step. */
     public List<Long> dueIds(int limit) {
         return jdbc.sql("SELECT id FROM webhook_deliveries WHERE state = 'pending' AND next_attempt_at <= :now"
@@ -115,7 +125,9 @@ public class WebhookDeliveryRepository {
      */
     public int deleteSettledBefore(Instant cutoff, int limit) {
         return jdbc.sql("DELETE FROM webhook_deliveries WHERE id IN (SELECT id FROM webhook_deliveries"
-                        + " WHERE state IN ('delivered', 'failed') AND updated_at < :cutoff ORDER BY id LIMIT :limit)")
+                        // A failed audit batch is what keeps the ledger trim behind it.
+                        + " WHERE (state = 'delivered' OR (state = 'failed' AND audit_after IS NULL))"
+                        + " AND updated_at < :cutoff ORDER BY id LIMIT :limit)")
                 .param("cutoff", cutoff.atOffset(ZoneOffset.UTC))
                 .param("limit", limit)
                 .update();

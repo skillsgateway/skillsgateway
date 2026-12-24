@@ -2,8 +2,10 @@ package dev.skillsgateway.server.storage.objectstore;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.eclipse.jgit.internal.storage.dfs.DfsGarbageCollector;
 import org.eclipse.jgit.internal.storage.pack.PackExt;
 import org.eclipse.jgit.lib.NullProgressMonitor;
@@ -26,6 +28,8 @@ import org.eclipse.jgit.lib.NullProgressMonitor;
  */
 public final class ObjectStoreMaintenance {
 
+    private static final Duration ORPHAN_GRACE = Duration.ofHours(24);
+
     private final Duration packGrace;
 
     public ObjectStoreMaintenance(Duration packGrace) {
@@ -38,6 +42,38 @@ public final class ObjectStoreMaintenance {
         repository.getRefDatabase().refresh();
         foldWriteAheadLog(repository);
         deleteExpiredPacks(repository);
+        entombOrphans(repository);
+    }
+
+    /**
+     * Packs a crashed or losing writer left behind are named by no manifest. They are tombstoned
+     * rather than deleted, so an upload still on its way to being committed keeps {@link #ORPHAN_GRACE}
+     * to get there; committing a pack removes its tombstone.
+     */
+    void entombOrphans(ObjectStoreRepository repository) throws IOException {
+        ManifestStore manifests = repository.manifests();
+        String prefix = repository.getObjectDatabase().objectPrefix();
+        Set<String> stored = new HashSet<>();
+        for (String key : repository.getObjectDatabase().client().list(prefix)) {
+            String file = key.substring(prefix.length());
+            int dot = file.lastIndexOf('.');
+            if (file.startsWith("pack-") && dot > 0) {
+                stored.add(file.substring(0, dot));
+            }
+        }
+        RepositoryManifest current = manifests.current().manifest();
+        stored.removeAll(
+                current.packs().stream().map(RepositoryManifest.PackEntry::name).toList());
+        stored.removeAll(current.tombstones().keySet());
+        if (stored.isEmpty()) {
+            return;
+        }
+        // Dated so that the pack grace runs out when the orphan grace does.
+        long buried = System.currentTimeMillis()
+                + Math.max(ORPHAN_GRACE.minus(packGrace).toMillis(), 0);
+        manifests.transact(
+                "tombstoning %d orphaned pack(s)".formatted(stored.size()),
+                manifest -> new ManifestStore.Step<>(manifest.withOrphans(stored, buried), null));
     }
 
     /**

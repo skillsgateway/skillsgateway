@@ -367,8 +367,8 @@ public class AuditExportService {
                 to,
                 entries.size(),
                 entries);
-        WebhookDelivery delivery =
-                deliveryRepository.enqueue(sink.subscriberId(), WebhookEvent.AUDIT_EXPORT, serialize(batch));
+        WebhookDelivery delivery = deliveryRepository.enqueueAuditBatch(
+                sink.subscriberId(), WebhookEvent.AUDIT_EXPORT, serialize(batch), sink.cursorPosition());
         // Enqueue first, advance second: a crash in between costs a duplicate, never a gap. The
         // advance is conditional so it cannot overwrite a cursor this pass did not read — an
         // operator's replay rewind is the case that matters, and a lost advance there means the

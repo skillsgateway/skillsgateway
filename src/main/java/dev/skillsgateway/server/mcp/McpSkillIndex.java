@@ -57,6 +57,11 @@ public final class McpSkillIndex {
     /** A skill and the path within it that a URI named. */
     public record Located(Skill skill, String relative) {}
 
+    /** What one commit's index may hold: each costs a read and a digest of every distinct file. */
+    static final int MAX_SKILLS = 1000;
+
+    static final long MAX_DIGESTED_BYTES = 256L * 1024 * 1024;
+
     private final Map<String, Skill> skills;
     private final List<McpWithheldSkill> withheld;
     /** The most segments any skill's path has: no longer prefix of a URI can name a skill. */
@@ -107,12 +112,27 @@ public final class McpSkillIndex {
             List<McpWithheldSkill> withheld = new ArrayList<>();
             // Skills that share a blob share its digest, so a tree of repeats is read once.
             Map<ObjectId, SkillFile> digested = new HashMap<>();
+            long digestedBytes = 0;
             for (SkillLayout.Skill candidate : discovered.skills()) {
                 SortedMap<String, BoundedTree.Entry> own = discovered.filesOf(candidate);
                 switch (McpSkillPolicy.check(reader, candidate, own, accepted.navigableKeySet())) {
                     case McpSkillPolicy.Withheld(String reason) ->
                         withheld.add(new McpWithheldSkill(candidate.name(), reason));
                     case McpSkillPolicy.Accepted(Map<String, Object> frontmatter) -> {
+                        long added = 0;
+                        for (ObjectId blob : own.values().stream()
+                                .map(BoundedTree.Entry::id)
+                                .distinct()
+                                .toList()) {
+                            if (!digested.containsKey(blob)) {
+                                added += reader.getObjectSize(blob, Constants.OBJ_BLOB);
+                            }
+                        }
+                        if (accepted.size() >= MAX_SKILLS || digestedBytes + added > MAX_DIGESTED_BYTES) {
+                            withheld.add(new McpWithheldSkill(candidate.name(), McpWithheldSkill.INDEX_LIMIT));
+                            continue;
+                        }
+                        digestedBytes += added;
                         int prefix = candidate.directory().length() + 1;
                         SortedMap<String, SkillFile> files = new TreeMap<>();
                         for (Map.Entry<String, BoundedTree.Entry> file : own.entrySet()) {

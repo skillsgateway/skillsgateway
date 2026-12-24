@@ -258,6 +258,24 @@ public class RetentionService {
     }
 
     /**
+     * Replaced packs and write-ahead entries pile up without any purge, so a backend that collects
+     * only when asked has every repository visited. Deletes nothing a manifest still names, which is
+     * why it runs whether or not retention is on.
+     */
+    public void collectUnprompted() {
+        if (!storage.needsUnpromptedCollection()) {
+            return;
+        }
+        for (GitStorage.Role role : GitStorage.Role.values()) {
+            try {
+                storage.marketplaces(role).forEach(marketplace -> collectGarbage(role, marketplace));
+            } catch (IOException e) {
+                log.warn("could not list the {} repositories to collect", role, e);
+            }
+        }
+    }
+
+    /**
      * Permanently removes every soft-deleted snapshot whose restore window has elapsed: the pinned
      * quarantine ref goes with JGit, the repository is garbage-collected once per affected
      * marketplace so the objects the deleted tip made unreachable are reclaimed, and the record is
@@ -296,16 +314,7 @@ public class RetentionService {
             ledger(actor, snapshot, "snapshot-purged");
         }
         touched.forEach(marketplace -> collectGarbage(GitStorage.Role.QUARANTINE, marketplace));
-        // Replaced packs and write-ahead entries pile up without any purge, so every repository is visited.
-        if (storage.needsUnpromptedCollection()) {
-            for (GitStorage.Role role : GitStorage.Role.values()) {
-                try {
-                    storage.marketplaces(role).forEach(marketplace -> collectGarbage(role, marketplace));
-                } catch (IOException e) {
-                    log.warn("could not list the {} repositories to collect", role, e);
-                }
-            }
-        }
+        collectUnprompted();
         // The other thing this pass reclaims, on the other side of the estate (GW_FACADE_0019). Its own
         // failures are its own: a sweep that cannot read the published side must not turn a
         // completed purge into a failed compaction pass.

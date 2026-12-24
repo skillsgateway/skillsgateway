@@ -169,6 +169,14 @@ public record RepositoryManifest(
     }
 
     /** This manifest with the named tombstones forgotten, their objects having been deleted. */
+    /** Tombstones the names no live pack and no tombstone carries. */
+    public RepositoryManifest withOrphans(java.util.Set<String> names, long buriedAt) {
+        Map<String, Long> graves = new HashMap<>(tombstones);
+        java.util.Set<String> live = packs.stream().map(PackEntry::name).collect(java.util.stream.Collectors.toSet());
+        names.stream().filter(name -> !live.contains(name)).forEach(name -> graves.putIfAbsent(name, buriedAt));
+        return new RepositoryManifest(version, sequence + 1, refs, packs, Map.copyOf(graves), null);
+    }
+
     public RepositoryManifest withoutTombstones(List<String> names) {
         Map<String, Long> graves = new HashMap<>(tombstones);
         names.forEach(graves::remove);
