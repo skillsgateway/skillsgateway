@@ -5,6 +5,7 @@ import dev.skillsgateway.server.approval.VettingOverrideRepository;
 import dev.skillsgateway.server.persistence.Snapshot;
 import dev.skillsgateway.server.persistence.SnapshotNotFoundException;
 import dev.skillsgateway.server.persistence.SnapshotRepository;
+import dev.skillsgateway.server.roles.RoleService;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -13,6 +14,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1")
 public class VettingController {
 
+    private final RoleService roleService;
     private final VettingService vettingService;
     private final WaiverService waiverService;
     private final SnapshotRepository snapshotRepository;
@@ -36,7 +40,9 @@ public class VettingController {
             VettingService vettingService,
             WaiverService waiverService,
             SnapshotRepository snapshotRepository,
-            VettingOverrideRepository overrideRepository) {
+            VettingOverrideRepository overrideRepository,
+            RoleService roleService) {
+        this.roleService = roleService;
         this.vettingService = vettingService;
         this.waiverService = waiverService;
         this.snapshotRepository = snapshotRepository;
@@ -120,7 +126,7 @@ public class VettingController {
                     + " against reports a blocked outcome and no run.")
     @ApiResponse(responseCode = "200", description = "The latest chain run and the configured chain")
     @ApiResponse(responseCode = "404", description = "Snapshot not found")
-    public VettingView vetting(@PathVariable long id) {
+    public VettingView vetting(@PathVariable long id, Authentication authentication) {
         Snapshot snapshot = snapshotRepository.findById(id).orElseThrow(() -> new SnapshotNotFoundException(id));
         List<VetterView> vetters = vettingService.vetters(snapshot.marketplaceId()).stream()
                 .map(vetter -> new VetterView(
@@ -151,6 +157,12 @@ public class VettingController {
         // Derived here, like the effective outcome above, rather than read from a column: a stored
         // marker would be wrong the moment the chain changed again (GW_VETTING_0038).
         ChainStaleness staleness = vettingService.chainStaleness(snapshot);
+        // The chain's settings are administration; only those who decide on the snapshot see them.
+        try {
+            roleService.requireApproverOfSnapshot(authentication, id);
+        } catch (AccessDeniedException e) {
+            staleness = new ChainStaleness(staleness.state(), null, null);
+        }
         return new VettingView(
                 id,
                 effect.outcome(),

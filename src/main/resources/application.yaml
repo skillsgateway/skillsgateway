@@ -13,6 +13,9 @@ server:
         # authorization request unfound. Lax still withholds it on every cross-site POST, which is
         # the vector (GW_AUTH_0030).
         same-site: lax
+        # Secure by default: behind a proxy the request scheme is not always trusted. Browsers still
+        # accept it on http://localhost; a plain-http deployment elsewhere sets the variable to false.
+        secure: ${SKILLS_GATEWAY_COOKIE_SECURE:true}
 
 spring:
   application:

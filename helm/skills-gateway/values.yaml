@@ -175,6 +175,11 @@ persistence:
 # operator can read and change.
 forwardHeadersStrategy: web-server
 
+# A regular expression of the proxy addresses whose forwarded headers are believed. Empty keeps the
+# server's default, which trusts every private address: set it to the ingress controller's pod CIDR
+# where other workloads can reach the pod, and have the proxy overwrite X-Forwarded-For.
+trustedProxies: ""
+
 # Ingress for the web portal and the git smart-HTTP facade.
 #
 # TLS is effectively mandatory in production: the facade authenticates git

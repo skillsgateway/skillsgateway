@@ -373,6 +373,11 @@ public class MarketplaceRegistrationService {
      */
     @Requirements({"GW_INGEST_0054"})
     private static void requireNoUserinfo(String url) {
+        if (url.indexOf('?') >= 0 || url.indexOf('#') >= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "a clone URL takes no query or fragment: whatever it carries is shown to every session");
+        }
         boolean userinfo;
         try {
             userinfo = new URI(url).getRawUserInfo() != null;

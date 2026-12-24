@@ -238,7 +238,11 @@ public class WebhookController {
             @RequestParam(required = false, defaultValue = "" + DEFAULT_DELIVERY_LIMIT) int limit,
             Authentication authentication) {
         roleService.requireAuditor(authentication);
-        return webhookService.listDeliveries(Math.clamp(limit, 1, MAX_DELIVERY_LIMIT));
+        // An export delivery's body is a page of the ledger, which this listing is not the way to read.
+        return webhookService.listDeliveries(Math.clamp(limit, 1, MAX_DELIVERY_LIMIT)).stream()
+                .map(delivery ->
+                        WebhookEvent.AUDIT_EXPORT.equals(delivery.event()) ? delivery.withoutPayload() : delivery)
+                .toList();
     }
 
     private static SubscriberView view(WebhookSubscriber subscriber, String auditSink) {

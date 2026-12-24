@@ -91,6 +91,10 @@ spec:
             {{- end }}
             - name: SERVER_REQUEST_HEADER_FORWARDED_STRATEGY
               value: {{ include "skills-gateway.forwardHeadersStrategy" . | quote }}
+            {{- if .Values.trustedProxies }}
+            - name: SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES
+              value: {{ .Values.trustedProxies | quote }}
+            {{- end }}
             # JGit's own filesystem-timestamp-resolution cache falls back to
             # $HOME/.config/jgit when XDG_CONFIG_HOME is unset, and neither is
             # otherwise set for this pod -- so under the read-only root

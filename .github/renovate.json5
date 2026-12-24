@@ -15,6 +15,13 @@
   // appends rather than replaces.
   addLabels: ["dependencies"],
 
+  // A release gets a week to be found bad before it can automerge; security fixes do not wait.
+  minimumReleaseAge: "7 days",
+  internalChecksFilter: "strict",
+  vulnerabilityAlerts: {
+    minimumReleaseAge: null,
+  },
+
   // frontend-maven-plugin pins node and pnpm in pom.xml; the wrapper manager
   // keeps ./mvnw itself current.
   "maven-wrapper": {

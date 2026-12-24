@@ -239,6 +239,7 @@
         }
       }
     },
+    "trustedProxies": { "type": "string" },
     "forwardHeadersStrategy": {
       "description": "native is the name of web-server before Spring Boot 4.2, still accepted.",
       "type": "string",
