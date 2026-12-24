@@ -134,6 +134,11 @@ public class WebhookDispatcher {
 
     /** Exponential backoff {@code base * 2^(attempts-1)}, capped, until the attempt budget is spent. */
     private void reschedule(WebhookDelivery delivery, int attempts, Integer status, String error) {
+        // The receiver shapes this text, and the database refuses NUL.
+        if (error != null) {
+            error = error.replace('\0', ' ');
+            error = error.length() > 1_000 ? error.substring(0, 1_000) : error;
+        }
         if (attempts >= properties.maxAttempts()) {
             log.warn("webhook delivery {} failed after {} attempts: {}", delivery.id(), attempts, error);
             deliveryRepository.markFailed(delivery.id(), attempts, status, error);

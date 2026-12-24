@@ -192,6 +192,11 @@ public class UpstreamGit {
             if (access.secret() != null) {
                 secrets.add(access.secret());
             }
+            if (access.header() != null) {
+                // As sent: the Base64 form of the credential (GW_INGEST_0052).
+                secrets.add(access.header());
+                secrets.add(access.header().replaceFirst("^(?i)(basic|bearer|token) ", ""));
+            }
         }
         return UpstreamFailure.of(failure).scrub(secrets);
     }

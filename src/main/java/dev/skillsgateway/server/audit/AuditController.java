@@ -238,10 +238,11 @@ public class AuditController {
     @ApiResponse(responseCode = "404", description = "Sink not found")
     public ResponseEntity<Void> deleteSink(@PathVariable long id, Authentication authentication) {
         roleService.requireAdmin(authentication);
+        String deleted = exportService.describe(id);
         if (!exportService.deleteSink(id)) {
             return ResponseEntity.notFound().build();
         }
-        auditLogger.record(authentication.getName(), NO_MARKETPLACE, "audit-sink-deleted", null);
+        auditLogger.record(authentication.getName(), NO_MARKETPLACE, "audit-sink-deleted", null, deleted);
         return ResponseEntity.noContent().build();
     }
 

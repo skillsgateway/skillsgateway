@@ -281,6 +281,8 @@ public class CatalogService {
             List<Constituent> constituents = commit.getFullMessage()
                     .lines()
                     .map(String::strip)
+                    // Constituents come first; a plugin name further down cannot add one.
+                    .takeWhile(line -> !line.startsWith(COLLISION_LINE))
                     .filter(line -> line.matches("^[a-z0-9][a-z0-9_-]* [0-9a-f]{40}$"))
                     .map(line -> {
                         String[] parts = line.split(" ");

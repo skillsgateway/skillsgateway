@@ -162,7 +162,11 @@ public record UpstreamFailure(String reason, String nextStep, String rootCause) 
             root = root.getCause();
         }
         String message = root.getMessage();
-        return redact(message == null || message.isBlank() ? root.getClass().getSimpleName() : message);
+        String text =
+                redact(message == null || message.isBlank() ? root.getClass().getSimpleName() : message);
+        // The upstream writes this: no line breaks into the log or ledger, and no unbounded text.
+        text = text.replaceAll("\\p{Cntrl}", " ");
+        return text.length() > 500 ? text.substring(0, 500) : text;
     }
 
     /** Depth-first over causes and suppressed errors, each visited once. */

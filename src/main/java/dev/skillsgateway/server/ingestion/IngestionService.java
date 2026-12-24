@@ -229,7 +229,6 @@ public class IngestionService {
                 : UpstreamFailure.unclassified(e);
         String reason = failure.describe();
         log.warn("ingestion of marketplace '{}' failed: {}", marketplace.name(), reason);
-        log.debug("ingestion of marketplace '{}' failed", marketplace.name(), e);
         marketplaceRepository.recordIngest(
                 marketplace.id(), attempt, Marketplace.INGEST_FAILED, reason, failureJson(failure), null);
         auditLogger.record(actor, marketplace, EVENT_INGEST_FAILED, null, reason);

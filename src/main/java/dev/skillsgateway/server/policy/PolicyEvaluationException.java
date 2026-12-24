@@ -9,10 +9,15 @@ package dev.skillsgateway.server.policy;
 public class PolicyEvaluationException extends RuntimeException {
 
     public PolicyEvaluationException(String message) {
-        super(message);
+        super(printable(message));
     }
 
     public PolicyEvaluationException(String message, Throwable cause) {
-        super(message, cause);
+        super(printable(message), cause);
+    }
+
+    /** Messages quote upstream paths and YAML, and reach the plain-text log. */
+    private static String printable(String message) {
+        return message == null ? null : message.replaceAll("\\p{Cntrl}", " ");
     }
 }

@@ -279,13 +279,28 @@ public class WebhookService {
                     HttpStatus.UNPROCESSABLE_CONTENT, "name must match " + SUBSCRIBER_NAME.pattern());
         }
         requireAllowlistedScheme(url);
+        TargetUrls.requireNoUserinfo(url);
         List<String> normalizedEvents = normalizeEvents(events);
         if (findSubscriber(name).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "subscriber '%s' already exists".formatted(name));
         }
         CreatedSubscriber created = createSubscriber(name, url, normalizedEvents, suppliedSecret);
-        auditLogger.record(actor, NO_MARKETPLACE, "webhook-subscriber-created", null);
+        auditLogger.record(
+                actor,
+                NO_MARKETPLACE,
+                "webhook-subscriber-created",
+                null,
+                "name=%s host=%s events=%s".formatted(name, TargetUrls.host(url), normalizedEvents));
         return created;
+    }
+
+    /** A subscriber as the ledger names it. */
+    public String describe(long id) {
+        return subscriberRepository
+                .findById(id)
+                .map(subscriber ->
+                        "id=%d name=%s host=%s".formatted(id, subscriber.name(), TargetUrls.host(subscriber.url())))
+                .orElse("id=" + id);
     }
 
     /**

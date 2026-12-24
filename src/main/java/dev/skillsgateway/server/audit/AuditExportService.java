@@ -9,6 +9,7 @@ import dev.skillsgateway.server.persistence.FetchLogRepository;
 import dev.skillsgateway.server.persistence.WebhookDelivery;
 import dev.skillsgateway.server.persistence.WebhookDeliveryRepository;
 import dev.skillsgateway.server.persistence.WebhookSubscriberRepository;
+import dev.skillsgateway.server.webhook.TargetUrls;
 import dev.skillsgateway.server.webhook.WebhookEvent;
 import dev.skillsgateway.server.webhook.WebhookService;
 import io.github.reqstool.annotations.Requirements;
@@ -183,10 +184,18 @@ public class AuditExportService {
         if (findSinkByName(name).isPresent() || channelNameTaken(name)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "sink '%s' already exists".formatted(name));
         }
+        TargetUrls.requireNoUserinfo(url);
+        requireWithinLedger(after == null ? 0 : after);
         int clampedBatchSize =
                 Math.clamp(batchSize == null ? properties.batchSize() : batchSize, 1, properties.maxPageSize());
         CreatedSink created = createWebhookSink(name, url, after == null ? 0 : after, clampedBatchSize, secret);
-        auditLogger.record(actor, NO_MARKETPLACE, "audit-sink-created", null);
+        auditLogger.record(
+                actor,
+                NO_MARKETPLACE,
+                "audit-sink-created",
+                null,
+                "id=%d name=%s host=%s after=%d"
+                        .formatted(created.id(), name, TargetUrls.host(url), after == null ? 0 : after));
         return created;
     }
 
@@ -259,7 +268,24 @@ public class AuditExportService {
      */
     @Requirements({"GW_AUDIT_0005"})
     public Optional<AuditSink> resetCursor(long id, long cursorPosition) {
+        requireWithinLedger(cursorPosition);
         return sinkRepository.updateCursor(id, Math.max(cursorPosition, 0));
+    }
+
+    /** Past the head, entries not yet written would be skipped, and the trim would take them as sent. */
+    private void requireWithinLedger(long position) {
+        if (position > ledgerHead()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "the position is past the ledger's head, %d".formatted(ledgerHead()));
+        }
+    }
+
+    /** A sink as the ledger names it. */
+    public String describe(long id) {
+        return sinkRepository
+                .findById(id)
+                .map(sink -> "id=%d name=%s host=%s".formatted(id, sink.name(), TargetUrls.host(sinkUrl(sink))))
+                .orElse("id=" + id);
     }
 
     /** Highest ledger sequence written so far — what a sink's cursor is compared against. */

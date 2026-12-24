@@ -219,10 +219,11 @@ public class WebhookController {
     @Requirements({"GW_WEBHOOK_0011"})
     public ResponseEntity<Void> delete(@PathVariable long id, Authentication authentication) {
         roleService.requireAdmin(authentication);
+        String deleted = webhookService.describe(id);
         if (!webhookService.deleteSubscriber(id)) {
             return ResponseEntity.notFound().build();
         }
-        auditLogger.record(authentication.getName(), NO_MARKETPLACE, "webhook-subscriber-deleted", null);
+        auditLogger.record(authentication.getName(), NO_MARKETPLACE, "webhook-subscriber-deleted", null, deleted);
         return ResponseEntity.noContent().build();
     }
 
