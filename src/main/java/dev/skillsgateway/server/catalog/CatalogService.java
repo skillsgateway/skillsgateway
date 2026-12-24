@@ -155,6 +155,41 @@ public class CatalogService {
     }
 
     /**
+     * The rebuild after content was withdrawn. The catalog it could not replace still holds that
+     * content, so on a failure it stops being served until a rebuild succeeds (GW_APPROVAL_0048).
+     */
+    public void rebuildAfterWithdrawal() {
+        if (!properties.enabled()) {
+            return;
+        }
+        try {
+            rebuild();
+        } catch (IOException | RuntimeException e) {
+            log.error(
+                    "virtual catalog rebuild after a withdrawal failed; the catalog serves nothing until"
+                            + " POST /api/catalog/rebuild succeeds",
+                    e);
+            stopServing();
+        }
+    }
+
+    private void stopServing() {
+        try {
+            Optional<Repository> serving = storage.publishedIfServing(properties.name());
+            if (serving.isPresent()) {
+                try (Repository catalog = serving.get()) {
+                    ObjectId tip = catalog.resolve(MAIN);
+                    if (tip != null) {
+                        storage.unpublish(properties.name(), tip.name());
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            log.error("the virtual catalog could not be taken off the wire either", e);
+        }
+    }
+
+    /**
      * Synthesizes one parentless catalog commit from what every marketplace is serving right now
      * and moves the catalog's {@code main} to it (GW_FACADE_0003). Serialized on this instance. Across
      * instances the move is conditional on the revision the rebuild started from (GW_FACADE_0035), and a

@@ -420,6 +420,10 @@ public class RevetService {
             auditLogger.record(actor, marketplace, EVENT_REVOKED, snapshot.sha(), violation);
             try {
                 boolean stoppedServing = storage.unpublish(marketplace, snapshot.sha());
+                if (stoppedServing) {
+                    // Serve nothing until an approval publishes again (GW_APPROVAL_0048).
+                    marketplaceRepository.suspendServing(snapshot.marketplaceId());
+                }
                 auditLogger.record(
                         actor,
                         marketplace,
@@ -453,7 +457,7 @@ public class RevetService {
         }
         // The published set just shrank; the catalog re-derives so the retracted content leaves it
         // too (GW_FACADE_0004). Never fails the revocation that triggered it.
-        catalogService.rebuildQuietly();
+        catalogService.rebuildAfterWithdrawal();
         // Announced unconditionally, including on the unpublish failure above (GW_FACADE_0022): the
         // reconciliation the mirror runs is over what is served now, so it repairs a mirror the
         // failure would otherwise have left holding the revoked snapshot. Nothing here waits for

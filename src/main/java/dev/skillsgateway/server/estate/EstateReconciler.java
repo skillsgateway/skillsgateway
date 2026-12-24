@@ -313,6 +313,15 @@ public class EstateReconciler {
         if (converged) {
             return Optional.empty();
         }
+        // A withdrawal turned it off: a restart must not undo that (GW_APPROVAL_0048).
+        if (declared.enabled()
+                && !stored.enabled()
+                && stored.reason() != null
+                && stored.reason().startsWith("withdrawn: ")) {
+            throw validationFailure(("automatic approval of '%s' was turned off by a withdrawal; an administrator"
+                            + " turns it on again through the API")
+                    .formatted(name));
+        }
         asEntryFailure(() -> settingService.setDeclared(name, declared));
         if (declared.enabled()) {
             autoApprovalService.attemptNewest(name, "auto-approval-declared");

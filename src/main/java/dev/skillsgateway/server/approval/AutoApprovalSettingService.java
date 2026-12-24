@@ -164,6 +164,11 @@ public class AutoApprovalSettingService {
         return view(marketplace, Instant.now());
     }
 
+    /** Whether automatic approval is turned on, whatever allows or refuses it. */
+    public boolean enabled(String name) {
+        return repository.find(find(name).id()).enabled();
+    }
+
     /** What would allow an attempt right now, without writing anything. */
     @Requirements({"GW_APPROVAL_0044.1", "GW_APPROVAL_0044.3", "GW_APPROVAL_0044.4"})
     public AllowedBy effectiveAllowedBy(Marketplace marketplace) {

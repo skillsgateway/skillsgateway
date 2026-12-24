@@ -67,6 +67,7 @@ public class RevocationService {
     /** A rollback target that was withdrawn before it could be returned to service (GW_APPROVAL_0032). */
     public static final String EVENT_ROLLBACK_UNAVAILABLE = "snapshot-rollback-unavailable";
 
+    private final AutoApprovalSettingService autoApprovalSettingService;
     private final GitStorage storage;
     private final PublicationLock publicationLock;
     private final SnapshotRepository snapshotRepository;
@@ -77,6 +78,7 @@ public class RevocationService {
     private final ApplicationEventPublisher events;
 
     public RevocationService(
+            AutoApprovalSettingService autoApprovalSettingService,
             GitStorage storage,
             SnapshotRepository snapshotRepository,
             MarketplaceRepository marketplaceRepository,
@@ -85,6 +87,7 @@ public class RevocationService {
             WebhookService webhookService,
             ApplicationEventPublisher events,
             PublicationLock publicationLock) {
+        this.autoApprovalSettingService = autoApprovalSettingService;
         this.storage = storage;
         this.publicationLock = publicationLock;
         this.snapshotRepository = snapshotRepository;
@@ -159,6 +162,7 @@ public class RevocationService {
         if (reason == null || reason.isBlank()) {
             throw new MissingRevocationReasonException(snapshotId);
         }
+        ApprovalService.requireStorable(reason);
         Snapshot current =
                 snapshotRepository.findById(snapshotId).orElseThrow(() -> new SnapshotNotFoundException(snapshotId));
         if (!Snapshot.APPROVED.equals(current.state())) {
@@ -188,6 +192,10 @@ public class RevocationService {
                     .revoke(snapshotId, administrator, reason, Snapshot.REVOKED_ADMINISTRATIVELY)
                     .orElseThrow(() -> new NotApprovedException(snapshotId, Snapshot.REVOKED));
             auditLogger.record(administrator, marketplace, EVENT_REVOKED, revoked.sha(), reason);
+            // Left on, the next push would publish the withdrawn content again with nobody deciding
+            // (GW_APPROVAL_0048).
+            autoApprovalSettingService.turnOffAfterWithdrawal(
+                    marketplace.name(), administrator, "withdrawn: " + reason);
             boolean stoppedServing = unpublish(marketplace, revoked, administrator);
             // Re-read inside the lock (GW_APPROVAL_0032): the target was chosen before it, and another
             // administrator may have withdrawn it since.
@@ -212,7 +220,7 @@ public class RevocationService {
         boolean stoppedServing = withdrawal.stoppedServing();
         Optional<Snapshot> served = withdrawal.served();
 
-        catalogService.rebuildQuietly();
+        catalogService.rebuildAfterWithdrawal();
         events.publishEvent(new ServedContentChangedEvent(marketplace.name(), EVENT_REVOKED));
         webhookService.emit(
                 WebhookEvent.SNAPSHOT_REVOKED,

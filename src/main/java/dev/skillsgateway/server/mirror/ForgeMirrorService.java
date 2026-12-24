@@ -600,7 +600,12 @@ public class ForgeMirrorService {
      */
     @Requirements({"GW_FACADE_0025"})
     private void requireCredible(Map<String, ObjectId> served) {
-        if (served.containsKey(GitStorage.SERVED_REF)) {
+        if (served.containsKey(GitStorage.SERVED_REF)
+                // A withdrawal chose to serve nothing, so an empty tip is the truth (GW_APPROVAL_0048).
+                || marketplaces
+                        .findByName(target.marketplace())
+                        .map(marketplace -> marketplaces.servingSuspended(marketplace.id()))
+                        .orElse(false)) {
             return;
         }
         int approved = liveApprovedSnapshots();

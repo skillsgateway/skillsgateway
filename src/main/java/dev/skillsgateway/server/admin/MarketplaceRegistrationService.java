@@ -214,7 +214,7 @@ public class MarketplaceRegistrationService {
                 marketplace,
                 EVENT_UPSTREAM_UNREACHABLE,
                 null,
-                unreadable.failure().describe());
+                unreadable.failure().describe().replace('\0', '\uFFFD'));
         return Stream.concat(
                         warnings.stream(),
                         Stream.of(

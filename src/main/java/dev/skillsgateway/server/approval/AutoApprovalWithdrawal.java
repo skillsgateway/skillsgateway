@@ -113,6 +113,9 @@ public class AutoApprovalWithdrawal {
                 }
             }
         }
+        // Read first: each withdrawal below turns its marketplace's automatic approval off.
+        Set<String> automatic =
+                names.values().stream().filter(settingService::enabled).collect(Collectors.toSet());
         List<Withdrawn> withdrawn = new ArrayList<>();
         for (Snapshot snapshot : doomed) {
             ServeAfter choice = served(snapshot, names) ? request.serveAfter() : ServeAfter.NOTHING;
@@ -128,15 +131,14 @@ public class AutoApprovalWithdrawal {
                     .orElse(null);
             withdrawn.add(new Withdrawn(revoked.snapshot(), nowServing));
         }
-        List<String> turnedOff = new ArrayList<>();
-        for (String name : withdrawn.stream()
+        List<String> turnedOff = withdrawn.stream()
                 .map(w -> names.get(w.snapshot().marketplaceId()))
                 .distinct()
-                .toList()) {
-            if (settingService.turnOffAfterWithdrawal(name, administrator, "withdrawn: " + request.reason())) {
-                turnedOff.add(name);
-            }
-        }
+                .filter(automatic::contains)
+                .toList();
+        // A marketplace whose snapshots were all withdrawn meanwhile is not left on either.
+        automatic.forEach(
+                name -> settingService.turnOffAfterWithdrawal(name, administrator, "withdrawn: " + request.reason()));
         return new WithdrawResponse(withdrawn, turnedOff);
     }
 

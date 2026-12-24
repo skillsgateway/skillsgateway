@@ -182,7 +182,8 @@ public class ForgeMetadataService {
             return null;
         }
         JsonNode node = body.at(pointer);
-        return node.isString() ? node.asString("") : null;
+        // The database refuses NUL, and this text comes from the upstream's host (GW_APPROVAL_0048).
+        return node.isString() ? node.asString("").replace('\0', '\uFFFD') : null;
     }
 
     private static Instant parseInstant(String value) {

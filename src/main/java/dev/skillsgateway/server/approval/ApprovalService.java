@@ -28,7 +28,9 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class ApprovalService {
@@ -241,6 +243,8 @@ public class ApprovalService {
     }
 
     private Approved doApprove(long snapshotId, String reviewer, ApprovalOverride overrideRequest) {
+        // The database cannot store it, and the override's record is written after publication (GW_APPROVAL_0048).
+        requireStorable(overrideRequest.reason());
         // The state machine comes first: a snapshot that is neither held nor revoked is unapprovable
         // for a reason that has nothing to do with vetting, and saying "vetting blocked it" would
         // be wrong.
@@ -390,6 +394,12 @@ public class ApprovalService {
         // fails leaves it landed.
         events.publishEvent(new ServedContentChangedEvent(marketplace.name(), "snapshot-approved"));
         return new Approved(decided, applied, ingestionAge, conflicts, overrideRecord, reversalRecord, staleness);
+    }
+
+    static void requireStorable(String reason) {
+        if (reason != null && reason.indexOf(0) >= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "a reason may not contain a NUL character");
+        }
     }
 
     /**

@@ -100,7 +100,16 @@ public class PublicationReconciler implements SmartInitializingSingleton {
         for (Marketplace marketplace : marketplaces) {
             if (marketplaceRepository.servingSuspended(marketplace.id())) {
                 // An administrator withdrew it and chose to serve nothing (GW_APPROVAL_0033): approved and
-                // unserved is the intended state here, not a lost publication.
+                // unserved is the intended state here, not a lost publication. Withdrawn content served
+                // anyway, as after a storage rollback, comes off the wire (GW_APPROVAL_0048).
+                for (String sha : servedShas(marketplace.name()).orElse(Set.of())) {
+                    if (snapshotRepository
+                            .findByMarketplaceAndSha(marketplace.id(), sha)
+                            .filter(snapshot -> Snapshot.REVOKED.equals(snapshot.state()))
+                            .isPresent()) {
+                        unpublishRevoked(marketplace.name(), sha);
+                    }
+                }
                 continue;
             }
             List<Snapshot> approved = snapshotRepository.approvedByMarketplace(marketplace.id());
@@ -149,6 +158,15 @@ public class PublicationReconciler implements SmartInitializingSingleton {
                     result.servedNotApproved().size());
         }
         return result;
+    }
+
+    private void unpublishRevoked(String marketplace, String sha) {
+        try {
+            storage.unpublish(marketplace, sha);
+            report(marketplace, "publication-revoked-unpublished", sha);
+        } catch (IOException | RuntimeException e) {
+            log.error("could not take the revoked {} off '{}'", sha, marketplace, e);
+        }
     }
 
     /**

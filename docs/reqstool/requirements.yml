@@ -4038,3 +4038,11 @@ requirements:
     rationale: "Content far smaller than the work it causes must not stop the gateway or its sweeps for other marketplaces."
     categories: ["security"]
     revision: 0.7.0
+
+  - id: GW_APPROVAL_0048
+    title: Withdrawn content stays withdrawn
+    significance: shall
+    description: "The system shall turn automatic approval off when a person withdraws a snapshot and shall not let the estate declaration turn it on again, shall record that a re-vetting quarantine left a marketplace serving nothing, shall remove at reconciliation a revoked commit served by a marketplace that serves nothing by choice, shall stop serving a catalog it cannot rebuild after a withdrawal, shall let the mirror follow a marketplace that serves nothing by choice, and shall refuse or replace characters that would stop a decision or startup from being recorded."
+    rationale: "A withdrawal made during an incident must not be undone or lost by a later push, restart, storage rollback or failed rebuild."
+    categories: ["security"]
+    revision: 0.7.0
