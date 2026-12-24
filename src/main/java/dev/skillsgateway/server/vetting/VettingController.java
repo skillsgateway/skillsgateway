@@ -14,13 +14,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The reviewer's evidence: what the vetting chain concluded about a snapshot, why, and which of
@@ -160,7 +160,7 @@ public class VettingController {
         // The chain's settings are administration; only those who decide on the snapshot see them.
         try {
             roleService.requireApproverOfSnapshot(authentication, id);
-        } catch (AccessDeniedException e) {
+        } catch (ResponseStatusException e) {
             staleness = new ChainStaleness(staleness.state(), null, null);
         }
         return new VettingView(
