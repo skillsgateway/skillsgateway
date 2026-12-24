@@ -28,8 +28,26 @@
     enabled: true,
   },
 
+  // docs/requirements.txt is compiled from requirements.in, with hashes.
+  "pip-compile": {
+    enabled: true,
+    managerFilePatterns: ["/^docs/requirements\\.txt$/"],
+  },
+  "pip_requirements": {
+    ignorePaths: ["docs/requirements.txt"],
+  },
+
   // The Node that frontend-maven-plugin downloads has no manager of its own.
   customManagers: [
+    // The helper images the two Docker setup actions would otherwise take by tag.
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/workflows/container-image\\.yml$/"],
+      matchStrings: [
+        "image[:=] ?(?<depName>[a-z./]+/(?:binfmt|buildkit)):(?<currentValue>[a-z0-9.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
+      ],
+      datasourceTemplate: "docker",
+    },
     {
       customType: "regex",
       managerFilePatterns: ["/^pom\\.xml$/"],

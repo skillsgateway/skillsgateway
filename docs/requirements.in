@@ -1,0 +1,11 @@
+# Documentation toolchain. Keep pinned so local builds and CI agree.
+# requirements.txt is compiled from this file, with a hash for every package:
+#
+#   uv pip compile --universal --generate-hashes -o docs/requirements.txt docs/requirements.in
+#   pip install -r docs/requirements.txt
+#   mkdocs build --strict
+mkdocs-material==9.8.3
+mike==2.2.0
+mkdocs-print-site-plugin==3.0.1
+# Only the pull request preview uses it; listed here so that its hash is pinned too.
+htmlark==1.0.0
