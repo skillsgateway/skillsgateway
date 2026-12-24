@@ -259,6 +259,18 @@ public final class ObjectStoreGitStorage implements GitStorage, AutoCloseable {
         return prefix + role.path() + "/" + marketplace + "/";
     }
 
+    @Override
+    public void collectGarbage(Role role, String marketplace) throws IOException {
+        try (Repository repository = open(role, marketplace)) {
+            new ObjectStoreMaintenance(packGrace()).compact((ObjectStoreRepository) repository);
+        }
+    }
+
+    @Override
+    public boolean needsUnpromptedCollection() {
+        return true;
+    }
+
     /** How long a pack nothing references is kept before its objects may be deleted. */
     Duration packGrace() {
         return cacheSettings.packGrace();

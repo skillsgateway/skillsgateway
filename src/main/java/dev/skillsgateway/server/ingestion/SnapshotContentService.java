@@ -400,7 +400,7 @@ public class SnapshotContentService {
                     ? side(
                             repo,
                             walk.parseCommit(ObjectId.fromString(baseline.get().sha())))
-                    : new Side(List.of(), Map.of());
+                    : new Side(List.of(), Map.of(), Map.of());
             return compare(snapshot, baseline.orElse(null), current, base);
         } catch (IOException e) {
             throw new IngestionException(
@@ -409,7 +409,7 @@ public class SnapshotContentService {
     }
 
     /** One commit's inventory, with the tree object of every skill directory keyed plugin/skill. */
-    private record Side(List<PluginContent> plugins, Map<String, ObjectId> skillTrees) {}
+    private record Side(List<PluginContent> plugins, Map<String, ObjectId> skillTrees, Map<String, JsonNode> entries) {}
 
     private static Side side(Repository repo, RevCommit commit) throws IOException {
         List<PluginContent> plugins = plugins(repo, commit, false);
@@ -436,7 +436,20 @@ public class SnapshotContentService {
                 }
             }
         }
-        return new Side(plugins, Map.copyOf(trees));
+        return new Side(plugins, Map.copyOf(trees), entries(repo, commit));
+    }
+
+    private static Map<String, JsonNode> entries(Repository repo, RevCommit commit) throws IOException {
+        byte[] bytes = readFile(repo, commit, PluginComponents.MANIFEST_PATH);
+        Map<String, JsonNode> entries = new HashMap<>();
+        if (bytes != null) {
+            for (JsonNode entry : PluginComponents.Manifest.parse(PluginComponents.MANIFEST_PATH, bytes)
+                    .root()
+                    .path("plugins")) {
+                entries.put(entry.path("name").asString(""), entry);
+            }
+        }
+        return entries;
     }
 
     private static boolean repeated(List<PluginContent> plugins, String name) {
@@ -473,6 +486,12 @@ public class SnapshotContentService {
                 }
             }
             String status = previous == null ? ADDED : pluginStatus(plugin, previous, skills);
+            // The whole entry, so added hooks or servers count; names repeated in a manifest keep the last.
+            if (UNCHANGED.equals(status)
+                    && !Objects.equals(
+                            current.entries().get(plugin.name()), base.entries().get(plugin.name()))) {
+                status = CHANGED;
+            }
             plugins.add(
                     new PluginDiff(plugin.name(), plugin.description(), plugin.source(), status, List.copyOf(skills)));
             count(counts, skills);

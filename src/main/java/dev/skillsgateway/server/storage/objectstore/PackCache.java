@@ -11,6 +11,7 @@ import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -38,6 +39,8 @@ public final class PackCache {
     /** Files an open channel is reading, which eviction must not delete out from under it. */
     private final Set<Path> inUse = ConcurrentHashMap.newKeySet();
 
+    private final Map<String, Object> downloads = new ConcurrentHashMap<>();
+
     PackCache(Path root, long maxBytes, ObjectStoreStatistics statistics) throws IOException {
         this.root = root;
         this.maxBytes = maxBytes;
@@ -52,6 +55,13 @@ public final class PackCache {
      * @param cacheName a name unique to that key within the cache
      */
     Path localCopy(ObjectStoreClient store, String objectKey, String cacheName) throws IOException {
+        // One download per name: concurrent readers of a large pack would each fill the disk with it.
+        synchronized (downloads.computeIfAbsent(cacheName, name -> new Object())) {
+            return download(store, objectKey, cacheName);
+        }
+    }
+
+    private Path download(ObjectStoreClient store, String objectKey, String cacheName) throws IOException {
         Path cached = root.resolve(cacheName);
         if (Files.isRegularFile(cached)) {
             statistics.packCacheHit();
@@ -72,7 +82,8 @@ public final class PackCache {
             Files.deleteIfExists(staging);
         }
         statistics.packDownloaded();
-        evictDownToBudget();
+        // Never the one about to be handed out, even when it alone is over the budget.
+        evictDownToBudget(cached);
         return cached;
     }
 
@@ -85,7 +96,7 @@ public final class PackCache {
             Files.deleteIfExists(file);
             return;
         }
-        evictDownToBudget();
+        evictDownToBudget(null);
     }
 
     /** Mark a cached file as being read, so eviction leaves it alone. */
@@ -106,7 +117,7 @@ public final class PackCache {
         }
     }
 
-    private synchronized void evictDownToBudget() throws IOException {
+    private synchronized void evictDownToBudget(Path keep) throws IOException {
         List<Path> files = new ArrayList<>();
         long total = 0;
         try (var stream = Files.list(root)) {
@@ -123,7 +134,7 @@ public final class PackCache {
             if (total <= maxBytes) {
                 return;
             }
-            if (inUse.contains(file)) {
+            if (inUse.contains(file) || file.equals(keep)) {
                 continue;
             }
             long size = Files.size(file);

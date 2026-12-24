@@ -575,6 +575,16 @@ public class SnapshotRepository {
                 .list();
     }
 
+    /** Takes a kept record out of the purge queue once its content is gone (GW_RETENTION_0008). */
+    public boolean markReclaimed(long id) {
+        return jdbc.sql("UPDATE snapshots SET purge_after = NULL WHERE id = :id AND deleted_at IS NOT NULL"
+                                + " AND revoked_kind = :administrative::snapshot_revocation_kind")
+                        .param("id", id)
+                        .param("administrative", Snapshot.REVOKED_ADMINISTRATIVELY)
+                        .update()
+                > 0;
+    }
+
     /**
      * Permanent removal of the record; the caller has already removed the git storage.
      *

@@ -326,12 +326,16 @@ public class AutoApprovalService {
                 eligible ? vetting.disabledVetters() : List.of());
     }
 
+    private final SurfaceComparisonCache comparisons = new SurfaceComparisonCache();
+
     private String surface(Marketplace marketplace, String baselineSha, String sha) {
         try (Repository quarantine = storage.quarantine(marketplace.name())) {
-            SurfaceComparison.Result result = SurfaceComparison.compare(
-                    quarantine,
-                    baselineSha == null ? null : ObjectId.fromString(baselineSha),
-                    ObjectId.fromString(sha));
+            SurfaceComparison.Result result = comparisons.get(
+                    marketplace.name() + ' ' + baselineSha + ' ' + sha,
+                    () -> SurfaceComparison.compare(
+                            quarantine,
+                            baselineSha == null ? null : ObjectId.fromString(baselineSha),
+                            ObjectId.fromString(sha)));
             return result.unchanged() ? null : "surface-changed: " + result.reason();
         } catch (IOException | RuntimeException e) {
             log.warn("Surface of {} at {} could not be compared; it stays held", marketplace.name(), sha, e);

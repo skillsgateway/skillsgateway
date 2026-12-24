@@ -310,6 +310,16 @@ public final class PluginComponents {
      * @param entryPointer JSON pointer of the plugin's entry in {@code manifest}, e.g. {@code /plugins/0}
      */
     @Requirements({"GW_INGEST_0045"})
+    /** Only the skill files {@link #read} would list, without building any other component. */
+    static List<String> skillFiles(Files files, String root, Manifest manifest, String entryPointer, Cache cache) {
+        Reader reader = new Reader(files, root, cache);
+        Manifest plugin = reader.json(join(root, PLUGIN_JSON), "hooks");
+        JsonNode entry = manifest == null || entryPointer == null
+                ? null
+                : manifest.root().at(entryPointer);
+        return List.copyOf(reader.skillFiles(plugin, entry == null || entry.isMissingNode() ? null : entry));
+    }
+
     public static Components read(Files files, String root, Manifest manifest, String entryPointer) {
         return read(files, root, manifest, entryPointer, new Cache());
     }

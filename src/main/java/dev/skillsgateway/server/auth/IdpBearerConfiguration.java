@@ -103,8 +103,14 @@ public class IdpBearerConfiguration {
                 // The timestamp check passes a token that never expires.
                 new JwtClaimValidator<Object>("exp", expiry -> expiry != null),
                 new JwtIssuerValidator(issuer.trim()),
+                OidcIdTokenValidation.notAGatewayActor(principalClaim(registration)),
                 audienceValidator(audience)));
         return decoder;
+    }
+
+    private static String principalClaim(ClientRegistration registration) {
+        String claim = registration.getProviderDetails().getUserInfoEndpoint().getUserNameAttributeName();
+        return claim == null ? "sub" : claim;
     }
 
     private static JWKSource<SecurityContext> jwkSource(String jwkSetUri) {

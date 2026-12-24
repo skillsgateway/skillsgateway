@@ -1,9 +1,12 @@
 package dev.skillsgateway.server.storage;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Repository;
 
@@ -78,6 +81,19 @@ public interface GitStorage {
     Set<String> marketplaces(Role role) throws IOException;
 
     /** Open (creating if absent) the repository a role holds for a marketplace. */
+    /** Drops what no reference reaches. */
+    default void collectGarbage(Role role, String marketplace) throws IOException, GitAPIException {
+        try (Repository repository = open(role, marketplace);
+                Git git = new Git(repository)) {
+            git.gc().setExpire(Instant.now()).setPrunePreserved(true).call();
+        }
+    }
+
+    /** Whether storage accumulates garbage that only a pass over every repository removes. */
+    default boolean needsUnpromptedCollection() {
+        return false;
+    }
+
     default Repository open(Role role, String marketplace) throws IOException {
         return switch (role) {
             case QUARANTINE -> quarantine(marketplace);

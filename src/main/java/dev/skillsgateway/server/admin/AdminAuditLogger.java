@@ -49,7 +49,7 @@ public class AdminAuditLogger {
      * <p>The constants are referenced rather than re-spelled, so renaming one is a compile error
      * here rather than a silently mistyped entry.
      */
-    private static final Set<String> SYSTEM_ACTORS = Set.of(
+    public static final Set<String> SYSTEM_ACTORS = Set.of(
             EstateReconciler.ACTOR,
             SyncService.SCHEDULER_ACTOR,
             SyncService.WEBHOOK_ACTOR,

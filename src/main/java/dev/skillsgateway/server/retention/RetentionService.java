@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Ref;
@@ -286,6 +285,10 @@ public class RetentionService {
                 continue;
             }
             if (!snapshotRepository.purge(snapshot.id())) {
+                // A record that is kept still had its pin removed, so its objects are collected once.
+                if (snapshotRepository.markReclaimed(snapshot.id())) {
+                    touched.add(marketplace);
+                }
                 continue;
             }
             purged++;
@@ -293,6 +296,16 @@ public class RetentionService {
             ledger(actor, snapshot, "snapshot-purged");
         }
         touched.forEach(marketplace -> collectGarbage(GitStorage.Role.QUARANTINE, marketplace));
+        // Replaced packs and write-ahead entries pile up without any purge, so every repository is visited.
+        if (storage.needsUnpromptedCollection()) {
+            for (GitStorage.Role role : GitStorage.Role.values()) {
+                try {
+                    storage.marketplaces(role).forEach(marketplace -> collectGarbage(role, marketplace));
+                } catch (IOException e) {
+                    log.warn("could not list the {} repositories to collect", role, e);
+                }
+            }
+        }
         // The other thing this pass reclaims, on the other side of the estate (GW_FACADE_0019). Its own
         // failures are its own: a sweep that cannot read the published side must not turn a
         // completed purge into a failed compaction pass.
@@ -552,9 +565,8 @@ public class RetentionService {
 
     /** Once per marketplace per pass; the expiry is now, so the objects go now, not in two weeks. */
     private void collectGarbage(GitStorage.Role role, String marketplace) {
-        try (Repository repository = storage.open(role, marketplace);
-                Git git = new Git(repository)) {
-            git.gc().setExpire(Instant.now()).setPrunePreserved(true).call();
+        try {
+            storage.collectGarbage(role, marketplace);
         } catch (IOException | GitAPIException e) {
             // The refs are gone, so the space is reclaimable; the next gc (this pass or JGit's own
             // auto-gc) will take it. Failing the pass here would strand later purges behind it.
