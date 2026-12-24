@@ -72,6 +72,8 @@ public class ExecutableSurfaceVetter implements Vetter {
 
     private static final Pattern PATH = Pattern.compile("[\\w.@+-]+(?:/[\\w.@+-]+)*");
     private static final Pattern PLUGIN_ROOT = Pattern.compile("^\\$(?:\\{CLAUDE_PLUGIN_ROOT}|CLAUDE_PLUGIN_ROOT)/");
+    private static final Pattern EXPLICIT_SCRIPT = Pattern.compile(
+            "(?<![\\w./}-])(?:\\./|\\$\\{?CLAUDE_PLUGIN_ROOT}?/)([\\w.@+/-]+\\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|ps1|rb|pl|php))(?![\\w/])");
     private static final Pattern VARIABLE_PREFIX = Pattern.compile("^\\$(?:\\{\\w+}|\\w+)/");
     private static final Pattern SCRIPT =
             Pattern.compile(".*\\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|ps1|cmd|bat|rb|pl|php)$");
@@ -642,6 +644,9 @@ public class ExecutableSurfaceVetter implements Vetter {
             for (String path : references(text, root, base)) {
                 queue.add(new Launched(path, 1));
             }
+            if (server == null) {
+                unresolved(text, root, base, location);
+            }
             while (!queue.isEmpty()) {
                 Launched next = queue.poll();
                 List<String> key = List.of(String.valueOf(server), root, next.path());
@@ -678,6 +683,24 @@ public class ExecutableSurfaceVetter implements Vetter {
                                 "names further files past the depth that is followed, which no rule read"));
                         break;
                     }
+                }
+            }
+        }
+
+        /** A hook that names a script by an explicit relative path which the snapshot does not hold. */
+        private void unresolved(String text, String root, String base, String location) {
+            Matcher named = EXPLICIT_SCRIPT.matcher(InterruptibleText.of(text));
+            while (named.find()) {
+                String name = named.group(1);
+                if (references(named.group(), root, base).isEmpty()
+                        && references(text, root, base).stream()
+                                .noneMatch(found -> found.endsWith(name.substring(name.lastIndexOf('/'))))) {
+                    add(new Finding(
+                            "hook-target-unscanned",
+                            Severity.MEDIUM,
+                            location,
+                            "a hook runs '%s', which is not in the snapshot, so no rule read it"
+                                    .formatted(named.group())));
                 }
             }
         }

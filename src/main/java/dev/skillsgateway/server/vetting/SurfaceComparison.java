@@ -377,6 +377,7 @@ public final class SurfaceComparison {
             return Read.failed(files.oversize().getFirst() + " is over the scan size limit");
         }
         Set<String> readPaths = new LinkedHashSet<>(files.readPaths());
+        followLaunched(files, roots.keySet(), launchTargets);
         if (manifest != null) {
             readPaths.add(MANIFEST_PATH);
         }
@@ -464,6 +465,32 @@ public final class SurfaceComparison {
             return list.size() <= 1_000 && list.stream().allMatch(item -> item instanceof String);
         }
         return declared instanceof String;
+    }
+
+    /** Adds what launched files name in turn, as far as the executable-surface vetter follows them. */
+    private static void followLaunched(RecordingFiles files, Set<String> roots, Set<String> launchTargets)
+            throws IOException {
+        Set<String> next = new LinkedHashSet<>(launchTargets);
+        for (int depth = 1; depth < ExecutableSurfaceVetter.MAX_DEPTH && !next.isEmpty(); depth++) {
+            Set<String> found = new LinkedHashSet<>();
+            for (String launched : next) {
+                byte[] content = files.paths().contains(launched) ? files.read(launched) : null;
+                if (content == null) {
+                    continue;
+                }
+                String text = new String(content, StandardCharsets.UTF_8);
+                String directory = launched.contains("/") ? launched.substring(0, launched.lastIndexOf('/')) : "";
+                found.addAll(targets(files.paths(), directory, text));
+                for (String root : roots) {
+                    if (root.isEmpty() || launched.startsWith(root + "/")) {
+                        found.addAll(targets(files.paths(), root, text));
+                    }
+                }
+            }
+            found.removeAll(launchTargets);
+            launchTargets.addAll(found);
+            next = found;
+        }
     }
 
     /** The plugin files a command line names: what a declaration would run if the file changed. */

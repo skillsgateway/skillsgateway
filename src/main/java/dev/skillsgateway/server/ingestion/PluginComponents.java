@@ -912,6 +912,18 @@ public final class PluginComponents {
                     cache.lowered.putIfAbsent(path.toLowerCase(java.util.Locale.ROOT), path);
                 }
             }
+            for (String directory : List.of("commands", "agents", "skills", "hooks")) {
+                String expected = join(root, directory) + "/";
+                for (Map.Entry<String, String> cased : cache.lowered.entrySet()) {
+                    if (cased.getKey().startsWith(expected.toLowerCase(java.util.Locale.ROOT))
+                            && !cased.getValue().startsWith(expected)) {
+                        problems.add(new Problem(
+                                cased.getValue(),
+                                "differs from '%s/' only in case, so it was not read".formatted(directory)));
+                        break;
+                    }
+                }
+            }
             for (String known : List.of(
                     PLUGIN_JSON,
                     "hooks/hooks.json",
