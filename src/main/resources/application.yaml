@@ -17,6 +17,11 @@ server:
 spring:
   application:
     name: skills-gateway
+  task:
+    scheduling:
+      pool:
+        # One thread per sweep, so a slow upstream stops its own sweep and no other (GW_INGEST_0081).
+        size: 12
   session:
     jdbc:
       # The tables are in V1__init.sql (GW_AUTH_0053); Flyway is the only writer of the schema.

@@ -5547,3 +5547,11 @@ cases:
     description: |
       GIVEN each such component\n      WHEN the snapshot is vetted and compared\n      THEN it is scanned or reported
     revision: "0.7.0"
+
+  - id: SVC_GW_INGEST_0081
+    requirement_ids: ["GW_INGEST_0081"]
+    title: Reads of hostile content stay bounded
+    verification: automated-test
+    description: |
+      GIVEN oversized content for each reader\n      WHEN it is read\n      THEN the read is bounded or refused
+    revision: "0.7.0"

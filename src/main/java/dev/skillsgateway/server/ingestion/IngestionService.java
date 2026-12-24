@@ -378,6 +378,9 @@ public class IngestionService {
         if (shape != null) {
             return new Served(upstreamSha, shape);
         }
+        if (manifestSize(repo, upstreamSha) > PluginComponents.MAX_DECLARATION_BYTES) {
+            return new Served(upstreamSha, MANIFEST_PATH + " is larger than the gateway reads");
+        }
         byte[] manifestBytes = manifestBytes(repo, upstreamSha);
         if (manifestBytes == null) {
             return new Served(upstreamSha, "missing " + MANIFEST_PATH);
@@ -468,6 +471,14 @@ public class IngestionService {
             return JSON.writeValueAsString(failure);
         } catch (JacksonException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    private static long manifestSize(Repository repo, ObjectId sha) throws IOException {
+        try (RevWalk walk = new RevWalk(repo);
+                TreeWalk tree = TreeWalk.forPath(
+                        repo, MANIFEST_PATH, walk.parseCommit(sha).getTree())) {
+            return tree == null ? 0 : repo.open(tree.getObjectId(0)).getSize();
         }
     }
 

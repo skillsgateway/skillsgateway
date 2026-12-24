@@ -43,6 +43,7 @@ import org.yaml.snakeyaml.representer.Representer;
 public final class SkillFrontmatter {
 
     private static final String DELIMITER = "---";
+    private static final int MAX_TOOL_CHARACTERS = 16 * 1024;
     private static final String TOOLS_KEY = "allowed-tools";
 
     /** Refuses an alias bomb ("billion laughs"): SnakeYAML's own default, restated so it stays. */
@@ -162,6 +163,16 @@ public final class SkillFrontmatter {
         Object declared = parsed.fields().get(TOOLS_KEY);
         if (declared == null) {
             return List.of();
+        }
+        // Aliases repeat one long string as many tools as the list is long (GW_INGEST_0081).
+        long characters = declared instanceof List<?> items
+                ? items.stream()
+                        .mapToLong(item -> item instanceof String text ? text.length() : 1)
+                        .sum()
+                : declared instanceof String text ? text.length() : 0;
+        if (characters > MAX_TOOL_CHARACTERS) {
+            throw new PolicyEvaluationException(
+                    "%s is longer than %d characters".formatted(TOOLS_KEY, MAX_TOOL_CHARACTERS));
         }
         if (declared instanceof List<?> list) {
             List<String> tools = new ArrayList<>(list.size());

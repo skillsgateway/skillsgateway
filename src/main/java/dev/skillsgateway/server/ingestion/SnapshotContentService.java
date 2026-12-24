@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.ObjectLoader;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
@@ -412,14 +413,26 @@ public class SnapshotContentService {
 
     private static Side side(Repository repo, RevCommit commit) throws IOException {
         List<PluginContent> plugins = plugins(repo, commit, false);
-        Map<String, ObjectId> trees = new HashMap<>();
+        Map<String, List<String>> wanted = new HashMap<>();
         for (PluginContent plugin : plugins) {
             for (SkillInfo skill : plugin.skills()) {
                 String directory = skill.path().substring(0, skill.path().lastIndexOf('/'));
-                try (TreeWalk tree = TreeWalk.forPath(repo, directory, commit.getTree())) {
-                    if (tree != null) {
-                        trees.put(key(plugin.name(), skill.name()), tree.getObjectId(0));
+                wanted.computeIfAbsent(directory, key -> new ArrayList<>()).add(key(plugin.name(), skill.name()));
+            }
+        }
+        // One walk for every skill's tree, rather than a lookup from the root for each (GW_INGEST_0081).
+        Map<String, ObjectId> trees = new HashMap<>();
+        try (TreeWalk tree = new TreeWalk(repo)) {
+            tree.addTree(commit.getTree());
+            tree.setRecursive(false);
+            while (!wanted.isEmpty() && tree.next()) {
+                if (tree.isSubtree()) {
+                    List<String> keys = wanted.remove(tree.getPathString());
+                    if (keys != null) {
+                        ObjectId id = tree.getObjectId(0);
+                        keys.forEach(key -> trees.put(key, id));
                     }
+                    tree.enterSubtree();
                 }
             }
         }
@@ -610,7 +623,11 @@ public class SnapshotContentService {
             if (tree == null) {
                 return null;
             }
-            return repo.open(tree.getObjectId(0)).getBytes();
+            ObjectLoader loader = repo.open(tree.getObjectId(0));
+            if (loader.getSize() > PluginComponents.MAX_DECLARATION_BYTES) {
+                throw new IOException(path + " is larger than the gateway reads");
+            }
+            return loader.getBytes();
         }
     }
 }

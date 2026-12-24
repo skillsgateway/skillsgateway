@@ -29,6 +29,8 @@ public final class CelPolicy {
     /** Aggregate comprehension budget per evaluation; beyond it, evaluation errors — and denies. */
     static final int MAX_COMPREHENSION_ITERATIONS = 100_000;
 
+    private static final int MAX_EXPRESSION = 4_096;
+
     private static final CelOptions OPTIONS = CelOptions.current()
             .comprehensionMaxIterations(MAX_COMPREHENSION_ITERATIONS)
             .build();
@@ -61,6 +63,10 @@ public final class CelPolicy {
      * write-time gate that keeps a non-compiling rule from ever being stored (GW_APPROVAL_0006).
      */
     public static Compiled compile(String expression) {
+        if (expression.length() > MAX_EXPRESSION) {
+            throw new PolicyExpressionException(
+                    "expression is longer than %d characters".formatted(MAX_EXPRESSION), null);
+        }
         try {
             return new Compiled(expression, COMPILER.compile(expression).getAst());
         } catch (CelValidationException e) {

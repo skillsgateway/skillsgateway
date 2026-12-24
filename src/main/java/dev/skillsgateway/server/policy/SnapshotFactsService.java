@@ -53,6 +53,8 @@ public class SnapshotFactsService {
     /** Fail-closed inventory bound: beyond it facts cannot be trusted, so they cannot be built. */
     static final int MAX_FILES = 20_000;
 
+    private static final long MAX_TOOL_CHARACTERS = 4L * 1024 * 1024;
+
     /** A SKILL.md larger than this cannot have its frontmatter trusted; facts fail, gate denies. */
     static final int MAX_SKILL_MD_BYTES = 256 * 1024;
 
@@ -261,6 +263,7 @@ public class SnapshotFactsService {
                 RevWalk walk = new RevWalk(repo)) {
             RevCommit commit = walk.parseCommit(ObjectId.fromString(snapshot.sha()));
             List<Map<String, Object>> files = files(repo, commit);
+            long toolCharacters = 0;
             for (SnapshotContentService.PluginContent plugin : content.plugins()) {
                 Map<String, Object> pluginFacts = new HashMap<>();
                 pluginFacts.put("name", Objects.toString(plugin.name(), ""));
@@ -276,7 +279,13 @@ public class SnapshotFactsService {
                     skillFacts.put("name", skill.name());
                     skillFacts.put("path", skill.path());
                     skillFacts.put("plugin", Objects.toString(plugin.name(), ""));
-                    skillFacts.put("tools", SkillFrontmatter.tools(skillMarkdown(repo, commit, skill.path())));
+                    List<String> tools = SkillFrontmatter.tools(skillMarkdown(repo, commit, skill.path()));
+                    toolCharacters += tools.stream().mapToLong(String::length).sum();
+                    if (toolCharacters > MAX_TOOL_CHARACTERS) {
+                        throw new PolicyEvaluationException("the skills' tool lists add up to more than %d characters"
+                                .formatted(MAX_TOOL_CHARACTERS));
+                    }
+                    skillFacts.put("tools", tools);
                     skills.add(skillFacts);
                 }
             }

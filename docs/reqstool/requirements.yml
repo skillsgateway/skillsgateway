@@ -4030,3 +4030,11 @@ requirements:
     rationale: "A surface the gateway silently skips reaches a developer's machine with a verdict that says nothing is there."
     categories: ["security"]
     revision: 0.7.0
+
+  - id: GW_INGEST_0081
+    title: Reads of hostile content stay bounded
+    significance: shall
+    description: "The system shall bound the time and memory spent measuring, locating, listing, diffing, converting and evaluating snapshot content, shall reuse an object-store health result, and shall run each scheduled sweep on its own thread."
+    rationale: "Content far smaller than the work it causes must not stop the gateway or its sweeps for other marketplaces."
+    categories: ["security"]
+    revision: 0.7.0

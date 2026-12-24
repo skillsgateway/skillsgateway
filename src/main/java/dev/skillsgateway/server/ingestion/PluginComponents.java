@@ -987,15 +987,25 @@ public final class PluginComponents {
             List<Hook> found = new ArrayList<>();
             List<Hook> located = new ArrayList<>();
             events(events, declaredBy, pointer -> path, found);
+            // Only the frontmatter is searched, and each command text once (GW_INGEST_0081).
+            int end = 1;
+            while (end < lines.length && !lines[end].strip().equals("---")) {
+                end++;
+            }
+            String[] head = java.util.Arrays.copyOf(lines, end);
+            Map<String, Integer> linesOf = new HashMap<>();
             for (Hook hook : found) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new java.util.concurrent.CancellationException("reading was cancelled");
+                }
                 String needle = hook.runs();
                 int line = -1;
                 if (needle != null && !needle.isBlank()) {
-                    String head = needle.split(" ", 2)[0];
-                    line = lineOf(lines, n -> lines[n].contains(needle) ? n : -1);
-                    if (line < 0) {
-                        line = lineOf(lines, n -> lines[n].contains(head) ? n : -1);
-                    }
+                    line = linesOf.computeIfAbsent(needle, wanted -> {
+                        String first = wanted.split(" ", 2)[0];
+                        int at = lineOf(head, n -> head[n].contains(wanted) ? n : -1);
+                        return at >= 0 ? at : lineOf(head, n -> head[n].contains(first) ? n : -1);
+                    });
                 }
                 int at = line > 0 ? line : hooksKey;
                 located.add(new Hook(

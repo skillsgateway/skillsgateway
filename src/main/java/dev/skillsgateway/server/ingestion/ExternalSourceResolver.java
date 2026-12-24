@@ -257,6 +257,10 @@ public class ExternalSourceResolver {
             while (walk.next()) {
                 objects++;
                 depth = Math.max(depth, walk.getDepth() + 1);
+                // Past these no budget admits the source, and a few objects can name any number of paths.
+                if (objects > BoundedTree.MAX_ENTRIES || depth > BoundedTree.MAX_DEPTH) {
+                    break;
+                }
                 if (walk.isSubtree()) {
                     walk.enterSubtree();
                     continue;

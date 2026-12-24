@@ -7,6 +7,8 @@ import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.stereotype.Component;
@@ -55,7 +57,7 @@ public class GitStorageHealthIndicator implements HealthIndicator {
                 .withDetail("region", settings.region())
                 .withDetail("conditionalWrites", objectStore.probedAt() == null ? "unproved" : "verified at startup");
         try {
-            objectStore.checkReachable();
+            checkReachable(objectStore);
             return health.build();
         } catch (IOException e) {
             return Health.down(e)
@@ -63,6 +65,22 @@ public class GitStorageHealthIndicator implements HealthIndicator {
                     .withDetail("bucket", settings.bucket())
                     .build();
         }
+    }
+
+    private static final Duration REUSE = Duration.ofSeconds(30);
+
+    private Instant reachableAt = Instant.MIN;
+
+    /**
+     * The check lists the whole prefix and the endpoint needs no sign-in, so one success answers the
+     * probes of the next half minute, and concurrent ones wait for it (GW_INGEST_0081).
+     */
+    private synchronized void checkReachable(ObjectStoreGitStorage objectStore) throws IOException {
+        if (Instant.now().isBefore(reachableAt.plus(REUSE))) {
+            return;
+        }
+        objectStore.checkReachable();
+        reachableAt = Instant.now();
     }
 
     private Health filesystemHealth() {
