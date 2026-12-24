@@ -194,8 +194,7 @@ public class RevocationService {
             auditLogger.record(administrator, marketplace, EVENT_REVOKED, revoked.sha(), reason);
             // Left on, the next push would publish the withdrawn content again with nobody deciding
             // (GW_APPROVAL_0048).
-            autoApprovalSettingService.turnOffAfterWithdrawal(
-                    marketplace.name(), administrator, "withdrawn: " + reason);
+            autoApprovalSettingService.turnOffAfterWithdrawal(marketplace, administrator, "withdrawn: " + reason);
             boolean stoppedServing = unpublish(marketplace, revoked, administrator);
             // Re-read inside the lock (GW_APPROVAL_0032): the target was chosen before it, and another
             // administrator may have withdrawn it since.

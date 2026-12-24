@@ -181,6 +181,10 @@ final class ContentRules {
         if (instructions.isEmpty()) {
             return List.of(all);
         }
+        // Where every unread file is an instruction file, the one entry says so itself.
+        if (instructions.size() == paths.size()) {
+            return List.of(new Finding("instructions-not-scanned", all.severity(), all.location(), all.message()));
+        }
         return List.of(
                 all,
                 new Finding(

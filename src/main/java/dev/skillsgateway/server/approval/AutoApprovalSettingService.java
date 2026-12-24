@@ -214,7 +214,12 @@ public class AutoApprovalSettingService {
     @Transactional
     @Requirements({"GW_APPROVAL_0044.14"})
     public boolean turnOffAfterWithdrawal(String name, String actor, String reason) {
-        Marketplace marketplace = find(name);
+        return turnOffAfterWithdrawal(find(name), actor, reason);
+    }
+
+    /** As above, for a marketplace already in hand: one being removed can no longer be found by name. */
+    @Transactional
+    public boolean turnOffAfterWithdrawal(Marketplace marketplace, String actor, String reason) {
         repository.lock(marketplace.id());
         if (!repository.find(marketplace.id()).enabled()) {
             return false;

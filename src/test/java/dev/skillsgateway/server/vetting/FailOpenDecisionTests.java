@@ -56,7 +56,7 @@ class FailOpenDecisionTests {
                 .containsExactly("file-not-scanned");
         assertThat(ContentRules.notScanned(List.of("a.md"), "binary"))
                 .extracting(Finding::id)
-                .containsExactly("file-not-scanned", "instructions-not-scanned");
+                .containsExactly("instructions-not-scanned");
     }
 
     @Test
