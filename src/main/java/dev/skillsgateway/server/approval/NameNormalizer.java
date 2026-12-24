@@ -62,9 +62,14 @@ public final class NameNormalizer {
                 .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
                 .toString();
         Set<String> keys = new LinkedHashSet<>();
-        keys.add(stripSeparators(settle(base)));
-        keys.add(stripSeparators(settle(fold(base))));
+        keys.add(lookalikes(stripSeparators(settle(base))));
+        keys.add(lookalikes(stripSeparators(settle(fold(base)))));
         return Set.copyOf(keys);
+    }
+
+    /** A capital I, a lower-case l and a digit one read alike in many fonts. */
+    private static String lookalikes(String key) {
+        return key.replace('i', 'l').replace('1', 'l');
     }
 
     /** Skeleton then fold, repeated until the text stops changing. */

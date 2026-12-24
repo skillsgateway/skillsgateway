@@ -296,6 +296,7 @@ public class ExecutableSurfaceVetter implements Vetter {
                     continue;
                 }
                 servers++;
+                bundle(server);
                 server(root, server, Server.MCP);
             }
             for (McpCommand server : components.lspCommands()) {
@@ -342,6 +343,19 @@ public class ExecutableSurfaceVetter implements Vetter {
             }
             roots.putAll(PluginComponents.entriesByRoot(manifest, ManifestPolicy.MAX_PLUGINS));
             return manifest;
+        }
+
+        /** A bundle holds the server's code, which no rule opens; one at a URL is fetched after pinning. */
+        private void bundle(McpCommand server) {
+            String declared = server.command();
+            if (declared.endsWith(".mcpb") || declared.endsWith(".dxt")) {
+                boolean remote = declared.startsWith("http://") || declared.startsWith("https://");
+                add(new Finding(
+                        remote ? MCP_FETCH_EXEC : "server-target-unscanned",
+                        remote ? Severity.HIGH : Severity.MEDIUM,
+                        server.location(),
+                        "server bundle '%s' is %s".formatted(declared, remote ? "fetched at run time" : "not opened")));
+            }
         }
 
         @Requirements({"GW_VETTING_0047"})
@@ -639,6 +653,14 @@ public class ExecutableSurfaceVetter implements Vetter {
         private String serverLaunchedText(Launched launched, Server server) throws IOException {
             String text = ContentRules.text(files.read(launched.path()));
             if (text == null) {
+                // A compiled binary is ordinary; a script nobody could read is not.
+                if (launched.path().matches("(?i).*\\.(sh|bash|py|js|mjs|cjs|ts|rb|ps1)$")) {
+                    add(new Finding(
+                            "server-target-unscanned",
+                            Severity.MEDIUM,
+                            launched.path(),
+                            "a server runs this script, which could not be read, so no rule did"));
+                }
                 return null;
             }
             for (RuntimeFetch.Match match : RuntimeFetch.scan(text, true)) {

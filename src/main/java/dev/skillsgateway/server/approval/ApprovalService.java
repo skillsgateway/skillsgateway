@@ -25,9 +25,12 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -55,6 +58,10 @@ public class ApprovalService {
     private final ApplicationEventPublisher events;
     private final NameCollisionGate nameCollisionGate;
     private final PublicationLock publicationLock;
+
+    @Autowired
+    @Lazy
+    private AutoApprovalSettingService autoApprovalSettings;
 
     public ApprovalService(
             GitStorage storage,
@@ -326,6 +333,7 @@ public class ApprovalService {
         } catch (IOException | RuntimeException stageFailed) {
             throw new ApprovalException("publish failed for snapshot %d".formatted(snapshotId), stageFailed);
         }
+        AtomicReference<List<WaiverEvaluation.Suppression>> atDecision = new AtomicReference<>(applied);
         Snapshot decided;
         try {
             // Then the decision and the served references together, under the marketplace's
@@ -336,7 +344,14 @@ public class ApprovalService {
             List<WaiverEvaluation.Suppression> judged = applied;
             decided = publicationLock.holding(marketplace.id(), () -> {
                 Snapshot transitioned = nameCollisionGate.guarded(current, () -> {
-                    requireStillClear(current, marketplace, reviewer, overridden, judged);
+                    // Withdrawn while this approval waited: nothing is published automatically any more.
+                    if (AutoApprovalService.ACTOR.equals(reviewer)
+                            && autoApprovalSettings != null
+                            && !autoApprovalSettings.enabled(marketplace.name())) {
+                        throw new IllegalStateException(
+                                "automatic approval was turned off for '%s'".formatted(marketplace.name()));
+                    }
+                    atDecision.set(requireStillClear(current, marketplace, reviewer, overridden, judged));
                     return snapshotRepository.decide(current, Snapshot.APPROVED, reviewer);
                 });
                 try {
@@ -354,6 +369,7 @@ public class ApprovalService {
         } catch (PublicationRefused refused) {
             throw new ApprovalException("publish failed for snapshot %d".formatted(snapshotId), refused.getCause());
         }
+        applied = atDecision.get();
         String sha = decided.sha();
         // The override marker is written only once the publication has actually landed (GW_VETTING_0028):
         // the snapshot is now served over a vetting failure, so the standing marker that says so
@@ -626,7 +642,7 @@ public class ApprovalService {
     }
 
     /** A waiver may be revoked, expire or appear while the approval waits for the lock. */
-    private void requireStillClear(
+    private List<WaiverEvaluation.Suppression> requireStillClear(
             Snapshot current,
             Marketplace marketplace,
             String reviewer,
@@ -641,6 +657,7 @@ public class ApprovalService {
         if (!judged.containsAll(now)) {
             requireFourEyes(current, marketplace, now, reviewer);
         }
+        return now;
     }
 
     /**

@@ -587,11 +587,13 @@ public class FetchLogRepository {
                         + "    OR (f.event <> 'upload-pack' AND NOT " + mcpDelivery("f") + ")"
                         + "    OR (f.event = 'upload-pack' AND EXISTS (SELECT 1 FROM fetch_log n"
                         + "     WHERE n.event = 'upload-pack' AND n.principal = f.principal"
-                        + "     AND n.marketplace = f.marketplace AND n.sha IS NOT NULL AND n.id > f.id))"
+                        + "     AND n.marketplace = f.marketplace AND n.sha IS NOT NULL AND n.id > f.id"
+                        + "     AND n.marketplace_id IS NOT DISTINCT FROM f.marketplace_id))"
                         + "    OR (" + mcpDelivery("f") + " AND EXISTS (SELECT 1 FROM fetch_log n"
                         + "     WHERE " + mcpDelivery("n")
                         + "     AND n.principal = f.principal AND n.marketplace = f.marketplace"
-                        + "     AND n.sha = f.sha AND n.id > f.id)))"
+                        + "     AND n.sha = f.sha AND n.id > f.id"
+                        + "     AND n.marketplace_id IS NOT DISTINCT FROM f.marketplace_id)))"
                         + "  ORDER BY f.id LIMIT :limit)")
                 .param("events", TRIMMABLE_EVENTS.toArray(String[]::new))
                 .param("cutoff", OffsetDateTime.ofInstant(cutoff, ZoneOffset.UTC))

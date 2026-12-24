@@ -1,11 +1,15 @@
 package dev.skillsgateway.server.ingestion;
 
 import io.github.reqstool.annotations.Requirements;
+import java.io.FilterInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.Proxy;
 import java.net.URI;
 import java.net.URL;
+import java.time.Duration;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.eclipse.jgit.transport.http.HttpConnection;
 import org.eclipse.jgit.transport.http.HttpConnectionFactory;
@@ -19,6 +23,11 @@ import org.eclipse.jgit.transport.http.JDKHttpConnectionFactory;
 public final class UpstreamOriginFactory implements HttpConnectionFactory {
 
     private static final JDKHttpConnectionFactory JDK = new JDKHttpConnectionFactory();
+    private static final long MAX_RECEIVED_BYTES = 2L * 1024 * 1024 * 1024;
+    private static final Duration MAX_DURATION = Duration.ofMinutes(15);
+
+    private final long started = System.nanoTime();
+    private final AtomicLong received = new AtomicLong();
 
     private final String registeredUrl;
     private final String scheme;
@@ -42,6 +51,34 @@ public final class UpstreamOriginFactory implements HttpConnectionFactory {
         this.repositoryPath = origin == null ? null : repositoryPath(origin.getPath());
         this.credentialed = credentialed;
         this.movedTo = movedTo;
+    }
+
+    /** One listing or fetch may not outlast the deadline or outgrow the ceiling, however it trickles. */
+    private InputStream bounded(InputStream in) {
+        return new FilterInputStream(in) {
+            @Override
+            public int read() throws IOException {
+                int value = super.read();
+                charge(value < 0 ? 0 : 1);
+                return value;
+            }
+
+            @Override
+            public int read(byte[] buffer, int offset, int length) throws IOException {
+                int read = super.read(buffer, offset, length);
+                charge(Math.max(0, read));
+                return read;
+            }
+        };
+    }
+
+    private void charge(int bytes) throws IOException {
+        if (received.addAndGet(bytes) > MAX_RECEIVED_BYTES) {
+            throw new IOException("the upstream sent more than " + MAX_RECEIVED_BYTES + " bytes");
+        }
+        if (System.nanoTime() - started > MAX_DURATION.toNanos()) {
+            throw new IOException("the upstream took longer than " + MAX_DURATION);
+        }
     }
 
     @Override
@@ -74,7 +111,7 @@ public final class UpstreamOriginFactory implements HttpConnectionFactory {
             connection = proxy == null ? JDK.create(url) : JDK.create(url, proxy);
         }
         connection.setInstanceFollowRedirects(false);
-        return new NoFollow(connection);
+        return new NoFollow(connection, this);
     }
 
     /** The registered path without a trailing separator or {@code .git}: the repository's name on the forge. */
@@ -104,8 +141,16 @@ public final class UpstreamOriginFactory implements HttpConnectionFactory {
 
     private static final class NoFollow extends ForwardingHttpConnection {
 
-        private NoFollow(HttpConnection delegate) {
+        private final UpstreamOriginFactory budget;
+
+        private NoFollow(HttpConnection delegate, UpstreamOriginFactory budget) {
             super(delegate);
+            this.budget = budget;
+        }
+
+        @Override
+        public InputStream getInputStream() throws IOException {
+            return budget.bounded(super.getInputStream());
         }
 
         @Override

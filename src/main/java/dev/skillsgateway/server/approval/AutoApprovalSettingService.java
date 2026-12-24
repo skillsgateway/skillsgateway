@@ -410,7 +410,18 @@ public class AutoApprovalSettingService {
         if (internalSources.isInternal(marketplace.url())) {
             return AllowedBy.INTERNAL_SOURCE;
         }
-        return active.isPresent() ? AllowedBy.EXEMPTION : AllowedBy.NONE;
+        if (active.isEmpty()) {
+            return AllowedBy.NONE;
+        }
+        // The exemption is a grant too: who opened it must not be the registrant either, unless a
+        // different administrator then turned the setting on.
+        String opener = active.get().createdBy();
+        if (fourEyesGate.enforcing()
+                && !fourEyesGate.grantConflicts(marketplace, opener).isEmpty()
+                && (opener.equals(stored.setBy()) || EstateReconciler.ACTOR.equals(stored.setBy()))) {
+            return AllowedBy.AWAITING_SECOND_ADMINISTRATOR;
+        }
+        return AllowedBy.EXEMPTION;
     }
 
     private static void validateOn(String reason, Instant expiresAt, Instant now) {

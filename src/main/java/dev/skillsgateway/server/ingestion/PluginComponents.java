@@ -766,6 +766,7 @@ public final class PluginComponents {
                 } else {
                     // A bundle (.mcpb, .dxt) or a bundle URL: one server, named by its file.
                     add(out, baseName(declared), doc.locate(pointer));
+                    commands.add(new McpCommand(baseName(declared), doc.locate(pointer), declared, List.of()));
                 }
             } else if (value.isObject()) {
                 mcpServers(value, doc, pointer, out, commands);

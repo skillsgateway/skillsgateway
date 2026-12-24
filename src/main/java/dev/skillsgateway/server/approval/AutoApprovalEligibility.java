@@ -80,6 +80,7 @@ public final class AutoApprovalEligibility {
     static final Set<String> UNREAD_SURFACE = Set.of(
             "hook-config-unreadable",
             "hook-target-unscanned",
+            "server-target-unscanned",
             "too-many-plugin-roots",
             "instructions-not-scanned",
             "skill-not-scanned");

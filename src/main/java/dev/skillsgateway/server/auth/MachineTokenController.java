@@ -2,6 +2,7 @@ package dev.skillsgateway.server.auth;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import dev.skillsgateway.server.admin.AdminAuditLogger;
+import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.persistence.AccessToken;
 import dev.skillsgateway.server.roles.RoleService;
 import io.github.reqstool.annotations.Requirements;
@@ -11,6 +12,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Provisioning and administration of machine API credentials (GW_AUTH_0020, GW_AUTH_0024).
@@ -50,6 +53,9 @@ public class MachineTokenController {
     private final TokenService tokenService;
     private final RoleService roleService;
     private final AdminAuditLogger auditLogger;
+
+    @Autowired
+    private SkillsGatewayProperties properties;
 
     public MachineTokenController(TokenService tokenService, RoleService roleService, AdminAuditLogger auditLogger) {
         this.tokenService = tokenService;
@@ -142,6 +148,11 @@ public class MachineTokenController {
     public ResponseEntity<TokenService.IssuedToken> create(
             @RequestBody CreateMachineCredentialRequest request, Authentication authentication) {
         roleService.requireAdmin(authentication);
+        // A credential named after an administrator would act, and be recorded, as that person.
+        if (request.principal() != null && properties.roles().admins().contains(request.principal())) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_CONTENT, "the principal is a configured administrator");
+        }
         TokenService.IssuedToken issued = tokenService.createMachineCredential(
                 request.principal(),
                 request.name(),

@@ -9,13 +9,13 @@ import org.springframework.context.annotation.Configuration;
 public class SyncConfig {
 
     /**
-     * Single thread on purpose (GW_INGEST_0012): a forge expects its delivery answered in seconds, while
-     * an upstream fetch can take longer, so triggers are queued rather than run in the request —
-     * and one thread means queued triggers for the same marketplace serialize instead of racing.
+     * A forge expects its delivery answered in seconds, while an upstream fetch can take longer, so
+     * triggers are queued rather than run in the request (GW_INGEST_0012). A few threads, so one slow
+     * upstream does not hold up the rest; ingestion itself takes one marketplace at a time.
      */
     @Bean(destroyMethod = "shutdownNow")
     public ExecutorService syncWebhookExecutor() {
-        return Executors.newSingleThreadExecutor(runnable -> {
+        return Executors.newFixedThreadPool(4, runnable -> {
             Thread thread = new Thread(runnable, "sync-webhook-ingest");
             thread.setDaemon(true);
             return thread;

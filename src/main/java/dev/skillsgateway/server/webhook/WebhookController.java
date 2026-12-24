@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -82,7 +83,16 @@ public class WebhookController {
                     description = "The audit export sink this subscriber is the delivery channel of; absent for a"
                             + " lifecycle subscriber. Such a subscriber is removed only with its sink.",
                     nullable = true)
-            String auditSink) {}
+            String auditSink) {
+
+        /** The receiver's scheme and host only: the rest of a URL can be its credential. */
+        SubscriberView masked() {
+            int authority = url.indexOf("://");
+            int path = url.indexOf('/', authority + 3);
+            String shown = authority < 0 || path < 0 ? url : url.substring(0, path) + "/…";
+            return new SubscriberView(id, name, shown, events, enabled, createdAt, auditSink);
+        }
+    }
 
     @PostMapping
     @Tag(name = "Webhooks")
@@ -112,7 +122,17 @@ public class WebhookController {
         Map<Long, String> sinks = webhookService.sinkNamesByChannel();
         return webhookService.listSubscribers().stream()
                 .map(subscriber -> view(subscriber, sinks.get(subscriber.id())))
+                .map(view -> isAdmin(authentication) ? view : view.masked())
                 .toList();
+    }
+
+    private boolean isAdmin(Authentication authentication) {
+        try {
+            roleService.requireAdmin(authentication);
+            return true;
+        } catch (AccessDeniedException e) {
+            return false;
+        }
     }
 
     /**
