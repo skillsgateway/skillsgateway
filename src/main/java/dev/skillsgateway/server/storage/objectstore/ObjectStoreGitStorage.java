@@ -83,7 +83,7 @@ public final class ObjectStoreGitStorage implements GitStorage, AutoCloseable {
      * writes nothing.
      */
     public void checkReachable() throws IOException {
-        store.list(prefix);
+        store.ping(prefix);
     }
 
     /**
