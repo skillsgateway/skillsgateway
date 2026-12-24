@@ -216,10 +216,11 @@ low-volume one — survive every pass whatever their age. The admitted set is a
 closed allowlist, so a ledger event added to the gateway later is not trimmable
 until somebody deliberately admits it.
 
-**Each identity's latest pack send is kept.** The
+**Each identity's latest pack send of each commit is kept.** The
 [staleness and presence reports](../reference/api/adoption.md) say what an
 identity holds from its most recent `upload-pack` of a marketplace, so the trim
-leaves that one entry per identity and marketplace, however old.
+leaves one entry per identity, marketplace and commit, however old, which also
+keeps a revoked commit's report naming who fetched it.
 
 **Each identity's latest MCP delivery of each commit is kept.** An MCP client
 holds no clone that a later fetch replaces: each commit it was served reached

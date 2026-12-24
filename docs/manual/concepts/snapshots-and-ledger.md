@@ -243,8 +243,8 @@ poll, so the ledger is the one table whose size is set by how often developers
 run `git fetch` rather than by how much the organisation does.
 
 What bounds it is deliberately narrow. Only the two facade **read** events are
-ever removable, and only once **every enabled export sink has already taken
-them**; the administrative half — who approved, rejected, revoked, registered —
+ever removable, and only once **every enabled export sink has been delivered
+them** (a queued, failed or skipped batch does not count); the administrative half — who approved, rejected, revoked, registered —
 is never removable at any age. Nothing is removed at all unless an operator
 configures a maximum age, and nothing is removed in a deployment with no export
 sink, because then the gateway's own copy is the only copy and deleting it would

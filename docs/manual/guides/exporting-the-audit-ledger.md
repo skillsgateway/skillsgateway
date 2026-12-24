@@ -192,7 +192,8 @@ the updated sink, **404** if the sink is unknown.
 
     If [ledger retention](snapshot-retention.md#7-bound-the-audit-ledger) is
     enabled, trimming removes only entries **every** enabled sink has already
-    taken. So rewinding an existing sink can never ask for something it was not
+    been delivered: a batch still queued or failed holds the trim there, and so
+    does a cursor moved forward past entries, until the cursor is moved back. So rewinding an existing sink can never ask for something it was not
     handed once — but a sink **registered later**, starting at position `0`,
     receives the ledger from the oldest surviving entry rather than from the
     beginning of time.

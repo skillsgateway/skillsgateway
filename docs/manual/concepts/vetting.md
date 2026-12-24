@@ -101,7 +101,8 @@ disabled vetter is not run at ingestion or re-vetting; the chain records a
 `DISABLED` verdict in its place, so the disablement is part of the run's
 evidence rather than a silently shorter chain. Because `DISABLED` never clears,
 disabling every vetter leaves a run blocked — the switch is not a blanket
-approval. The settings, the audit events and the endpoints are in
+approval. For the same reason no waiver changes a `DISABLED` verdict, and one
+on `vetter-not-run` or `vetter-not-reached` is refused. The settings, the audit events and the endpoints are in
 [the API reference](../reference/api/marketplaces.md#vetter-enabledisable).
 
 ### Stopping the chain after a failure

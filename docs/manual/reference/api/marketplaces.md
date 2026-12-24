@@ -508,7 +508,9 @@ because reviewing must not require serving.
              "lspServers":[{"name":"go","path":"plugins/acme-tools/.lsp.json:2"}]}]}
 ```
 
-Every list is present and empty when the plugin has none.
+Every list is present and empty when the plugin has none. A plugin whose source
+an earlier entry already listed has no skills of its own; `skillsListedBy` names
+that entry, else it is `null`.
 
 - **Commands and agents** come from `commands/` and `agents/`, or from the
   paths `plugin.json` declares instead.
