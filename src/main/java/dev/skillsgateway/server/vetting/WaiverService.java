@@ -122,6 +122,9 @@ public class WaiverService {
         if (ruleId == null || ruleId.isBlank()) {
             throw new WaiverValidationException("a waiver must name the finding rule it accepts");
         }
+        if (ruleId.trim().equals("vetter-not-run") || ruleId.trim().equals("vetter-not-reached")) {
+            throw new WaiverValidationException("a vetter that did not run cannot be waived");
+        }
         if (scope == null) {
             throw new WaiverValidationException("a waiver must name its scope: snapshot or path");
         }

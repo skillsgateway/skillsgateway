@@ -90,8 +90,8 @@ class HeldContentStatusTests extends AbstractGatewayTest {
         try {
             catalogService.rebuild();
             assertThat(catalogService.served().orElseThrow().constituents())
-                    .as("the fixture: a reader of the message would take the forged line for a constituent")
-                    .contains(new CatalogService.Constituent(victim, withdrawn.sha()));
+                    .as("a plugin name cannot write a line of its own into the message")
+                    .doesNotContain(new CatalogService.Constituent(victim, withdrawn.sha()));
 
             String catalogToken = tokenService
                     .create("alice", "catalog only", List.of(catalogService.name()), null)

@@ -314,7 +314,7 @@ public class CatalogService {
                     .filter(line -> line.startsWith(COLLISION_LINE))
                     .map(line -> line.substring(COLLISION_LINE.length()).split(" ", 2))
                     .filter(parts -> parts.length == 2)
-                    .map(parts -> new Collision(parts[0], List.of(parts[1].split(","))))
+                    .map(parts -> new Collision(unescaped(parts[0]), List.of(parts[1].split(","))))
                     .toList();
             return Optional.of(new CatalogInfo(
                     name(), tip.name(), Instant.ofEpochSecond(commit.getCommitTime()), constituents, collisions));
@@ -501,7 +501,7 @@ public class CatalogService {
             // of the constituent pattern, whose second field is a 40-character SHA.
             for (Collision collision : collisions) {
                 message.append(COLLISION_LINE)
-                        .append(collision.name())
+                        .append(escaped(collision.name()))
                         .append(' ')
                         .append(String.join(",", collision.marketplaces()))
                         .append('\n');
@@ -522,6 +522,21 @@ public class CatalogService {
                     ? Optional.of(commitId)
                     : Optional.empty();
         }
+    }
+
+    /** A plugin name is the publisher's: written so that it cannot break out of its line or field. */
+    private static String escaped(String name) {
+        return name.replace("%", "%25")
+                .replace("\n", "%0A")
+                .replace("\r", "%0D")
+                .replace(" ", "%20");
+    }
+
+    private static String unescaped(String name) {
+        return name.replace("%20", " ")
+                .replace("%0D", "\r")
+                .replace("%0A", "\n")
+                .replace("%25", "%");
     }
 
     /**

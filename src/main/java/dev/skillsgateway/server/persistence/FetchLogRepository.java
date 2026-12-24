@@ -574,11 +574,9 @@ public class FetchLogRepository {
      * shares a lease with compaction, and the first run against a ledger years deep must not hold
      * it until it finishes.
      *
-     * <p>Each identity's latest pack send of a marketplace stays (GW_RETENTION_0012): it is what
-     * {@link #latestFetchPerIdentity()} reads, so taking it would drop the identity from the
-     * staleness and presence reports. So does each identity's latest MCP delivery of a commit: an MCP
-     * client holds no clone, so that entry is what {@link #fetchersOf(long, String)} names it from when
-     * the commit is revoked.
+     * <p>Each identity's latest pack send and latest MCP delivery of a commit stay (GW_RETENTION_0012):
+     * {@link #latestFetchPerIdentity()} and {@link #fetchersOf(long, String)} read them, so taking one
+     * would drop the identity from the staleness report or from the report of a revoked commit.
      */
     @Requirements({"GW_RETENTION_0009", "GW_RETENTION_0010", "GW_RETENTION_0012"})
     public int trimChunk(Instant cutoff, long watermark, int limit) {
@@ -589,7 +587,7 @@ public class FetchLogRepository {
                         + "    OR (f.event <> 'upload-pack' AND NOT " + mcpDelivery("f") + ")"
                         + "    OR (f.event = 'upload-pack' AND EXISTS (SELECT 1 FROM fetch_log n"
                         + "     WHERE n.event = 'upload-pack' AND n.principal = f.principal"
-                        + "     AND n.marketplace = f.marketplace AND n.sha IS NOT NULL AND n.id > f.id"
+                        + "     AND n.marketplace = f.marketplace AND n.sha = f.sha AND n.id > f.id"
                         + "     AND n.marketplace_id IS NOT DISTINCT FROM f.marketplace_id))"
                         + "    OR (" + mcpDelivery("f") + " AND EXISTS (SELECT 1 FROM fetch_log n"
                         + "     WHERE " + mcpDelivery("n")

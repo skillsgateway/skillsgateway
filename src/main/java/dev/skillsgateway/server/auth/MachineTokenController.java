@@ -342,8 +342,16 @@ public class MachineTokenController {
                 NO_MARKETPLACE,
                 event,
                 null,
-                "credential %d '%s' scopes=%s expires=%s"
-                        .formatted(issued.id(), issued.name(), issued.apiScopes(), issued.expiresAt()));
+                "credential %d '%s' principal=%s scopes=%s expires=%s"
+                        .formatted(
+                                issued.id(),
+                                issued.name(),
+                                tokenService
+                                        .findMachineCredential(issued.id())
+                                        .map(AccessToken::principal)
+                                        .orElse(null),
+                                issued.apiScopes(),
+                                issued.expiresAt()));
     }
 
     /** A refused scope or lifetime is 422, the same shape the personal-token surface uses. */

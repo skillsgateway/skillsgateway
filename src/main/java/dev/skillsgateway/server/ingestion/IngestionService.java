@@ -436,6 +436,11 @@ public class IngestionService {
             return tooLarge.getMessage();
         }
         for (BoundedTree.Entry file : files) {
+            // A finding locates as path:line, so such a name would be read as another file's line.
+            if (file.path().matches("(?s).*:\\d+$")) {
+                return "the tree holds a file name ending in a colon and digits, which findings cannot locate: "
+                        + file.path();
+            }
             FileMode mode = file.mode();
             if (mode == FileMode.SYMLINK) {
                 return "the tree holds a symbolic link, which the gateway does not serve: " + file.path();

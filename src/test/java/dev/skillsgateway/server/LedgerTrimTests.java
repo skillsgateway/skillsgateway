@@ -274,6 +274,7 @@ class LedgerTrimTests extends AbstractGatewayTest {
         String bob = uniqueName("bob");
         String v1 = "1".repeat(40);
         String v2 = "2".repeat(40);
+        long adaRepeated = oldPackSend(ada, v1);
         long adaOlder = oldPackSend(ada, v1);
         long adaLatest = oldPackSend(ada, v2);
         long bobOnly = oldPackSend(bob, v1);
@@ -284,7 +285,10 @@ class LedgerTrimTests extends AbstractGatewayTest {
         RetentionService.LedgerTrim result = retentionService.trimLedger(RetentionService.POLICY_ACTOR);
 
         assertThat(result.removed()).isGreaterThanOrEqualTo(3);
-        assertThat(survives(adaOlder)).as("superseded by a later pack send").isFalse();
+        assertThat(survives(adaRepeated))
+                .as("superseded by a later send of the same commit")
+                .isFalse();
+        assertThat(survives(adaOlder)).as("names ada if that commit is revoked").isTrue();
         assertThat(survives(anonymous)).as("no identity holds it").isFalse();
         assertThat(survives(advertisement)).isFalse();
         assertThat(survives(adaLatest)).as("what ada holds").isTrue();

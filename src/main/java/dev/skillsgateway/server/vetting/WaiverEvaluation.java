@@ -265,29 +265,16 @@ public final class WaiverEvaluation {
      * its state; one that does not, and has no findings to remove, keeps its state too — which is
      * how {@code PENDING} and an empty run stay blocking no matter what waivers exist.
      *
-     * <p>{@link VerdictState#DISABLED} (GW_VETTING_0029) is handled separately rather than run through
-     * {@link Verdict#of(List)} like every other state: it always carries an informational finding
-     * so the disablement is visible on the run, and that finding's {@code INFO} severity would
-     * otherwise re-derive to {@code PASS} on its own — an unwaived, purely bookkeeping finding
-     * turning a switched-off vetter into positive clearing evidence it never produced, which is
-     * exactly the blanket-approval loophole GW_VETTING_0029 forbids. Only when every finding on it has
-     * actually been waived — residual empty, so something was named and accepted — does it clear,
-     * the same "waiving everything clears the verdict" rule every other state gets.
+     * <p>Neither {@link VerdictState#DISABLED} nor {@link VerdictState#NOT_REACHED} is re-derived by
+     * a waiver (GW_VETTING_0029, GW_VETTING_0032.2): the vetter did not look, and accepting its
+     * bookkeeping finding would turn that into positive clearing evidence.
      */
     private static VerdictState effectiveState(VettingRepository.VerdictView verdict, List<Finding> residual) {
         if (verdict.state().clearing() || verdict.findings().isEmpty()) {
             return verdict.state();
         }
-        // A vetter the chain never reached stays not reached, whatever is waived. Its finding is
-        // pure bookkeeping, and letting an accepted risk derive it to a PASS would turn a vetter
-        // that did not look into positive clearing evidence — the same loophole DISABLED is guarded
-        // against below, except that here there is nothing an administrator could even have meant
-        // to accept (GW_VETTING_0032.2).
-        if (verdict.state() == VerdictState.NOT_REACHED) {
-            return VerdictState.NOT_REACHED;
-        }
-        if (verdict.state() == VerdictState.DISABLED) {
-            return residual.isEmpty() ? VerdictState.PASS : VerdictState.DISABLED;
+        if (verdict.state() == VerdictState.NOT_REACHED || verdict.state() == VerdictState.DISABLED) {
+            return verdict.state();
         }
         // Only a waiver re-derives a verdict, and never a FAIL its own findings do not
         // explain: the vetter said so itself (GW_VETTING_0083).
