@@ -3769,6 +3769,8 @@ export interface components {
             name?: string;
             /** @description Skills found under <source>/skills/ */
             skills?: components["schemas"]["SkillInfo"][];
+            /** @description The earlier plugin entry that lists this entry's skills, when the two share a source; else null */
+            skillsListedBy?: string;
             /** @description Relative source path inside the marketplace repository */
             source?: string;
         };

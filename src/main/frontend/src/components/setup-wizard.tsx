@@ -263,7 +263,8 @@ export function SetupWizard({
                 testId="wizard-mcp-command"
               />
               <p data-testid="wizard-mcp-note" className="text-xs text-muted-foreground">
-                It asks for a token that may read this marketplace, without echoing it. Claude Code asks for approval for each skill version unless an
+                It asks for a token that may read this marketplace, without echoing it. The command leaves it in the
+                client&apos;s configuration, and other local users can see it in the process list while it runs. Claude Code asks for approval for each skill version unless an
                 administrator allows{" "}
                 <span className="font-mono">Skill(mcp__{marketplace}__*)</span> in managed
                 settings.

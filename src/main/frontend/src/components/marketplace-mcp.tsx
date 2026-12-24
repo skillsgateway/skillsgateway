@@ -151,7 +151,8 @@ export function McpSettingsCard({
               testId="marketplace-mcp-command"
             />
             <p className="text-xs text-muted-foreground">
-              Use a token limited to this marketplace; the same tokens as for git work here.
+              Use a token limited to this marketplace; the same tokens as for git work here. The command leaves it
+              in the client&apos;s configuration, and other local users can see it in the process list while it runs.
             </p>
           </div>
         ) : null}

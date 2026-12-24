@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.ObjectLoader;
@@ -279,6 +280,16 @@ public class SnapshotFactsService {
                     skillFacts.put("name", skill.name());
                     skillFacts.put("path", skill.path());
                     skillFacts.put("plugin", Objects.toString(plugin.name(), ""));
+                    skillFacts.put(
+                            "plugins",
+                            Stream.concat(
+                                            Stream.of(plugin),
+                                            content.plugins().stream()
+                                                    .filter(other -> other.skillsListedBy() != null
+                                                            && other.skillsListedBy()
+                                                                    .equals(plugin.name())))
+                                    .map(each -> Objects.toString(each.name(), ""))
+                                    .toList());
                     List<String> tools = SkillFrontmatter.tools(skillMarkdown(repo, commit, skill.path()));
                     toolCharacters += tools.stream().mapToLong(String::length).sum();
                     if (toolCharacters > MAX_TOOL_CHARACTERS) {

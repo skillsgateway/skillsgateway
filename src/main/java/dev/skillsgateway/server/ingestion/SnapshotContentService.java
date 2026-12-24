@@ -103,11 +103,27 @@ public class SnapshotContentService {
             @Schema(
                     description = "LSP servers the plugin provides (GW_INGEST_0045), each a local process Claude Code"
                             + " starts for matching files; empty when there are none")
-            List<PluginComponents.Component> lspServers) {
+            List<PluginComponents.Component> lspServers,
+
+            @Schema(
+                    description = "The earlier plugin entry that lists this entry's skills, when the two share a"
+                            + " source; else null")
+            String skillsListedBy) {
 
         /** A plugin with skills only: what the content diff compares, which has no use for components. */
-        PluginContent(String name, String description, String source, List<SkillInfo> skills) {
-            this(name, description, source, skills, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        PluginContent(String name, String description, String source, List<SkillInfo> skills, String skillsListedBy) {
+            this(
+                    name,
+                    description,
+                    source,
+                    skills,
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    skillsListedBy);
         }
     }
 
@@ -280,7 +296,7 @@ public class SnapshotContentService {
         // One walk for every plugin's skills, and each source root listed once (GW_INGEST_0074): a
         // manifest repeating one source would otherwise list its skills once per entry.
         List<String> skillFiles = skillFiles(repo, commit);
-        java.util.Set<String> listedRoots = new java.util.HashSet<>();
+        Map<String, String> listedRoots = new HashMap<>();
         java.util.Set<String> declaredSkills = new java.util.HashSet<>();
         int readable = Math.min(entries.size(), ManifestPolicy.MAX_PLUGINS);
         for (int i = 0; i < readable; i++) {
@@ -294,12 +310,18 @@ public class SnapshotContentService {
             String description = plugin.path("description").asString(null);
             String source =
                     plugin.path("source").isString() ? plugin.get("source").asString("") : null;
-            List<SkillInfo> skills = source == null || !listedRoots.add(PluginComponents.normalizeRoot(source))
-                    ? List.of()
-                    : skills(skillFiles, source);
+            String sharedRoot = source == null ? null : PluginComponents.normalizeRoot(source);
+            boolean listedEarlier = source != null && listedRoots.containsKey(sharedRoot);
+            List<SkillInfo> skills = source == null || listedEarlier ? List.of() : skills(skillFiles, source);
+            String skillsListedBy = listedEarlier ? listedRoots.get(sharedRoot) : null;
+            if (source != null && !skills.isEmpty()) {
+                listedRoots.put(sharedRoot, Objects.toString(name, ""));
+            } else if (source != null && !listedEarlier) {
+                listedRoots.put(sharedRoot, null);
+            }
             String root = PluginComponents.normalizeRoot(source);
             if (files == null || root == null) {
-                plugins.add(new PluginContent(name, description, source, skills));
+                plugins.add(new PluginContent(name, description, source, skills, skillsListedBy));
                 continue;
             }
             PluginComponents.Components components;
@@ -329,7 +351,8 @@ public class SnapshotContentService {
                             .toList(),
                     components.hookModules(),
                     components.mcpServers(),
-                    components.lspServers()));
+                    components.lspServers(),
+                    skillsListedBy));
         }
         return List.copyOf(plugins);
     }

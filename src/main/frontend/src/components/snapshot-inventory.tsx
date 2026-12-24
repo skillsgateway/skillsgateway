@@ -183,6 +183,11 @@ export function PluginInventory({ plugin }: { plugin: Plugin }) {
           <VisibleText text={plugin.description} />
         </p>
       ) : null}
+      {plugin.skillsListedBy ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Its skills are listed under <VisibleText text={plugin.skillsListedBy} />, which has the same source.
+        </p>
+      ) : null}
       {present.length === 0 ? (
         <p className="mt-2 text-xs text-muted-foreground">no components found</p>
       ) : (
@@ -220,7 +225,8 @@ export function PluginInventory({ plugin }: { plugin: Plugin }) {
               hidden={!open.has(kind)}
               className="mt-2"
             >
-              <KindList plugin={plugin} kind={kind} />
+              {/* Mounted only when open: a plugin can declare thousands of components. */}
+              {open.has(kind) ? <KindList plugin={plugin} kind={kind} /> : null}
             </div>
           ))}
         </>

@@ -2929,6 +2929,10 @@
             },
             "type": "array"
           },
+          "skillsListedBy": {
+            "description": "The earlier plugin entry that lists this entry's skills, when the two share a source; else null",
+            "type": "string"
+          },
           "source": {
             "description": "Relative source path inside the marketplace repository",
             "type": "string"

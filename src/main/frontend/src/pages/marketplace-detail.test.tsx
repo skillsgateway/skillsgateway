@@ -150,6 +150,8 @@ test("content_panel_shows_the_inventory_and_only_what_changed_since_approval", a
   await user.click(within(card).getByRole("tab", { name: "Inventory" }));
   const inventory = await screen.findByRole("region", { name: "Contents of snapshot 1" });
   expect(within(inventory).getByText("greeting skills")).toBeInTheDocument();
+  // A list is mounted only when its count is opened.
+  await user.click(within(inventory).getAllByRole("button", { name: /skills?$/ })[0]);
   // "hello" is both the plugin and one of its skills, so both nodes carry the name.
   expect(within(inventory).getAllByText("hello").length).toBeGreaterThan(1);
 
