@@ -4094,3 +4094,27 @@ requirements:
     rationale: "What was accepted or switched off for one upstream says nothing about another."
     categories: ["security"]
     revision: 0.7.0
+
+  - id: GW_APPROVAL_0050
+    title: A name-collision waiver covers only the pairs it accepted
+    significance: shall
+    description: "A waiver on the plugin name collision rule SHALL cover only the pairs of colliding plugin name and incumbent marketplace that existed when it was created."
+    rationale: "A collision that arrives after a waiver was made has not been looked at by the person who made it."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_AUTH_0098
+    title: Self-minted tokens stay within the caller's marketplace reach
+    significance: shall
+    description: "Where the identity provider marketplace table is in force, a token a signed-in person creates or rescopes SHALL name only marketplaces their claims reach, and a request without names SHALL receive exactly those."
+    rationale: "A token must not read further than the person who made it."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_VETTING_0085
+    title: Inline and case-variant component content is not missed
+    significance: shall
+    description: "The vetters SHALL read command bodies written inside a manifest, and a component directory that differs from a known one only in case SHALL be reported."
+    rationale: "Content that a client loads and no rule reads is approved unseen."
+    categories: ["security"]
+    revision: 0.7.0

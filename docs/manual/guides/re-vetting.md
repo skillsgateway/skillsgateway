@@ -244,3 +244,10 @@ deletable by an administrator and by the `superseded` criterion, never by
 it around while the consumers that fetched it before the revocation are recent.
 
 See [Snapshot retention](../reference/retention.md).
+
+## What a rule reads
+
+Command bodies written inline in `plugin.json` or the marketplace manifest are read like command
+files. A skill script that cannot be read is reported as `skill-script-unscanned`, a server bundle as
+`server-target-unscanned`, and either keeps the snapshot out of automatic approval. A `commands`,
+`agents`, `skills` or `hooks` directory that differs only in case is reported.

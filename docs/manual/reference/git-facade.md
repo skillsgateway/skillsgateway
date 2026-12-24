@@ -337,3 +337,8 @@ How to deploy the check across a fleet is in
 | 404 with an odd name | The name failed `^[a-z0-9][a-z0-9_-]{0,62}$` — the character set, or longer than 63 characters. |
 | `git push` rejected | Expected — the facade is read-only by construction, and the gateway accepts no push anywhere. Keep your own skills on a forge and register it as an upstream. |
 | Client keeps getting an old SHA | Also expected. The published ref moves only on approval. |
+
+## Transfer and reading limits
+
+A transfer from an upstream over HTTP stops at 2 GiB or after 15 minutes. A clone URL with a query
+or fragment is refused.

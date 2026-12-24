@@ -273,6 +273,7 @@ public class NameCollisionGate {
     }
 
     /** A waiver accepted the pairs that existed when it was made, not ones that arrived since. */
+    @Requirements({"GW_APPROVAL_0050"})
     private boolean accepted(long waiverId, String pluginName, List<Incumbent> incumbents) {
         String stored = jdbc.sql("SELECT coalesce(accepted_collisions, '') FROM vetting_waivers"
                         + " WHERE id = :id AND accepted_collisions IS NOT NULL")

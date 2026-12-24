@@ -19,10 +19,12 @@ import dev.skillsgateway.server.vetting.Waiver;
 import dev.skillsgateway.server.vetting.WaiverScope;
 import dev.skillsgateway.server.vetting.WaiverService;
 import io.github.reqstool.annotations.SVCs;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import org.eclipse.jgit.api.Git;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -395,5 +397,38 @@ class NameCollisionTests extends AbstractNameCollisionTest {
                 .filter(row -> registered.marketplace().name().equals(row.get("marketplace")))
                 .map(row -> String.valueOf(row.get("detail")))
                 .toList();
+    }
+
+    @Test
+    @SVCs({"SVC_GW_APPROVAL_0050"})
+    void a_waiver_does_not_cover_a_pair_that_arrived_after_it() throws Exception {
+        String first = uniquePlugin();
+        String second = uniquePlugin();
+        approved(first);
+        approved(second);
+        Path upstream = createUpstream(manifest(lookalike(first)));
+        Registered newcomer = registerAndIngest(uniqueName("nc"), upstream);
+        waiverService.create(
+                newcomer.snapshot().id(),
+                NameCollisionGate.RULE_ID,
+                WaiverScope.PATH,
+                ".claude-plugin/marketplace.json",
+                "a sanctioned fork",
+                NEXT_MONTH,
+                "root");
+        assertThat(approve(newcomer.snapshot().id()).state()).isEqualTo(Snapshot.APPROVED);
+
+        try (Git git = Git.open(upstream.toFile())) {
+            Files.writeString(
+                    upstream.resolve(".claude-plugin/marketplace.json"), manifest(lookalike(first), lookalike(second)));
+            git.add().addFilepattern(".").call();
+            git.commit()
+                    .setMessage("add a second colliding name")
+                    .setSign(false)
+                    .call();
+        }
+        Snapshot next = ingestionService.ingest(newcomer.marketplace(), null);
+        assertThatThrownBy(() -> approvalService.approve(next.id(), "alice"))
+                .isInstanceOf(NameCollisionException.class);
     }
 }

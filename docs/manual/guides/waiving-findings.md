@@ -236,3 +236,8 @@ reverts to blocked and a future approval needs a fresh acceptance.
   waiver unblocks.
 - [Marketplaces and snapshots API](../reference/api/marketplaces.md#vetting-waivers)
   — the endpoint contract.
+
+## Name collisions
+
+A waiver of `plugin-name-collision` covers the collisions that exist when it is made. A plugin name
+or incumbent marketplace that arrives later needs a waiver of its own.

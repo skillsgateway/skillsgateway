@@ -300,3 +300,12 @@ rather than a stored grant, so it cannot be revoked through the API
 and nothing is lost. Fix the mappings or the `admins` list, then re-enable.
 
 A bearer token without an `exp` claim is refused.
+
+## Tokens a person mints
+
+With the marketplace table in force, a token that a signed-in person creates, rotates into a session
+credential or rescopes can name only marketplaces their claims reach. A request that names none gets
+exactly those.
+
+Grants and `roles.admins` entries match the principal name. Keep the principal claim at `sub`, or at
+another value the provider never gives to a second person.

@@ -94,6 +94,7 @@ public class MarketplaceReach {
      * What the table allows the holder of these claims, or empty when no table is in force. A token
      * such a person mints must not reach further than their own sign-in would.
      */
+    @Requirements({"GW_AUTH_0098"})
     public Optional<Set<String>> reachOf(Map<String, Object> claims) {
         if (!inForce || table.isEmpty()) {
             return Optional.empty();

@@ -5617,3 +5617,27 @@ cases:
     description: |
       After a URL change the marketplace has no disabled vetter toggle.
     revision: "0.7.0"
+
+  - id: SVC_GW_APPROVAL_0050
+    requirement_ids: ["GW_APPROVAL_0050"]
+    title: A name-collision waiver covers only the pairs it accepted
+    verification: automated-test
+    description: |
+      A newcomer approved under a path waiver adds a second colliding name, and approval of that snapshot is refused.
+    revision: "0.7.0"
+
+  - id: SVC_GW_AUTH_0098
+    requirement_ids: ["GW_AUTH_0098"]
+    title: Self-minted tokens stay within the caller's marketplace reach
+    verification: automated-test
+    description: |
+      The reach derived from claims lists the mapped marketplaces, is empty for claims that map to none, and is not applied without a table.
+    revision: "0.7.0"
+
+  - id: SVC_GW_VETTING_0085
+    requirement_ids: ["GW_VETTING_0085"]
+    title: Inline and case-variant component content is not missed
+    verification: automated-test
+    description: |
+      An inline command body is returned for scanning, and a differently cased commands directory is reported.
+    revision: "0.7.0"

@@ -415,6 +415,7 @@ public final class PluginComponents {
     }
 
     /** The command bodies a {@code plugin.json} or the marketplace manifest holds inline, by where. */
+    @Requirements({"GW_VETTING_0085"})
     public static Map<String, String> inlineCommands(Manifest manifest) {
         Map<String, String> bodies = new LinkedHashMap<>();
         inlineCommands(manifest, manifest.root().path("commands"), "/commands", bodies);
