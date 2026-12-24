@@ -163,11 +163,16 @@ row, and only then advances the cursor. A crash between the two costs a
 **duplicate**, never a gap. De-duplicate on each entry's ledger `id`; the
 delivery-id header remains the transport-level de-duplication key.
 
-!!! warning "A permanently failing sink stalls at its cursor"
+!!! warning "A failing sink pauses until it takes its batch"
 
-    If the dispatcher exhausts the attempt budget the delivery is marked
-    `failed` and the exporter does **not** rewind — a poisoned batch would
-    otherwise loop forever. Fix the receiver, then replay explicitly.
+    While a batch has a failed attempt and is not delivered, the exporter queues
+    nothing more for that sink. A batch whose attempt budget is exhausted is
+    marked `failed`, then tried once more every hour (on an export pass) until
+    it is delivered, so fixing the receiver is enough. Entries stay in the
+    ledger and hold the [ledger trim](snapshot-retention.md#7-bound-the-audit-ledger)
+    meanwhile; watch `skills_gateway.ledger.export_lag_seconds`. If the batch
+    itself cannot be accepted, for example because it is too large, lower the
+    batch size and replay from before it, which discards the failed batch.
 
 ## Replay
 

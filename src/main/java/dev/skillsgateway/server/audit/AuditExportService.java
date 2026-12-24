@@ -19,6 +19,7 @@ import java.io.OutputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -45,6 +46,9 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Service
 public class AuditExportService {
+
+    /** How long a failed batch rests before its next attempt. */
+    private static final Duration FAILED_RETRY = Duration.ofHours(1);
 
     private static final Logger log = LoggerFactory.getLogger(AuditExportService.class);
 
@@ -353,6 +357,17 @@ public class AuditExportService {
      */
     @Requirements({"GW_AUDIT_0004"})
     public Optional<WebhookDelivery> exportBatch(AuditSink sink) {
+        // A batch that is not getting through holds the ledger trim, so it is tried again rather than
+        // left for someone to find, and nothing more is queued behind it: the entries wait in the
+        // ledger instead of piling up as copies.
+        if (deliveryRepository.retryFailedAuditBatches(
+                        sink.subscriberId(), Instant.now().minus(FAILED_RETRY))
+                > 0) {
+            log.warn("audit sink {} has a failed batch; trying it again", sink.name());
+        }
+        if (deliveryRepository.hasUndeliveredAttemptedAuditBatch(sink.subscriberId())) {
+            return Optional.empty();
+        }
         List<FetchLogRepository.AuditEntry> entries =
                 fetchLogRepository.entriesAfter(sink.cursorPosition(), cutoff(), sink.batchSize());
         if (entries.isEmpty()) {

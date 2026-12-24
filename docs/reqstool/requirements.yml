@@ -227,7 +227,7 @@ requirements:
   - id: GW_AUDIT_0004
     title: Audit export sinks with at-least-once delivery
     significance: shall
-    description: The system shall support registering audit export sinks, each tracking its own position in the append-only ledger, and shall deliver the entries after a sink's position to that sink at least once, advancing the position only after the delivery has been durably recorded.
+    description: The system shall support registering audit export sinks, each tracking its own position in the append-only ledger, and shall deliver the entries after a sink's position to that sink at least once, advancing the position only after the delivery has been durably recorded; while a batch to a sink has a failed attempt and is not delivered, it shall queue no further batch for that sink, and shall retry a batch that exhausted its attempts until it is delivered or a replay replaces it.
     rationale: A push consumer must never silently miss a ledger entry; making the durable delivery record precede the position advance turns a crash into a duplicate rather than a gap, and per-sink positions keep consumers independent of each other.
     categories: ["functional-suitability", "reliability", "security"]
     revision: 0.1.0
@@ -1722,7 +1722,7 @@ requirements:
   - id: GW_RETENTION_0011
     title: Delivered and failed webhook deliveries are removed after a bounded age
     significance: shall
-    description: "The system shall, during its scheduled hard-delete compaction pass while retention is enabled, remove webhook deliveries that are in the delivered or failed state and were last updated more than thirty days ago, at most one configured batch per pass; shall never remove a delivery that is still pending, whatever its age, nor a failed audit export batch, which holds the ledger trim until it is replayed; and shall record one ledger entry naming the number removed for each pass that removed any."
+    description: "The system shall, during its scheduled hard-delete compaction pass while retention is enabled, remove webhook deliveries that are in the delivered or failed state and were last updated more than thirty days ago, at most one configured batch per pass; shall never remove a delivery that is still pending, whatever its age, nor a failed audit export batch, which holds the ledger trim until it is delivered or replayed; and shall record one ledger entry naming the number removed for each pass that removed any."
     rationale: "A delivery row exists so an operator can troubleshoot a receiver over days, and for an audit export sink its payload is a copy of the exported ledger batch, so keeping every row forever grows a second copy of the ledger that nothing bounds. The ledger already holds the audit record of the event itself. The age is fixed rather than configurable and is not the ledger maximum age, which is compliance policy and would couple two unrelated retentions; a pending delivery is excluded because it has not yet done its job. Running inside the existing pass adds no scheduled sweep."
     references:
       requirement_ids: ["GW_RETENTION_0009"]

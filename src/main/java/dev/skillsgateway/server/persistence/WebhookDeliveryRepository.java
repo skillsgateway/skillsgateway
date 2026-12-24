@@ -40,6 +40,29 @@ public class WebhookDeliveryRepository {
         return delivery;
     }
 
+    /**
+     * Gives each failed audit batch of a subscriber that was last tried before {@code cutoff} one more
+     * attempt, and returns how many. The attempt count stays, so one failure marks it failed again.
+     */
+    public int retryFailedAuditBatches(long subscriberId, Instant cutoff) {
+        return jdbc.sql("UPDATE webhook_deliveries SET state = 'pending', next_attempt_at = :now, updated_at = :now"
+                        + " WHERE subscriber_id = :subscriberId AND state = 'failed' AND audit_after IS NOT NULL"
+                        + " AND updated_at < :cutoff")
+                .param("subscriberId", subscriberId)
+                .param("cutoff", cutoff.atOffset(ZoneOffset.UTC))
+                .param("now", OffsetDateTime.now())
+                .update();
+    }
+
+    /** Whether an audit batch of this subscriber has had an attempt fail and is still not delivered. */
+    public boolean hasUndeliveredAttemptedAuditBatch(long subscriberId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM webhook_deliveries WHERE subscriber_id = :subscriberId"
+                        + " AND audit_after IS NOT NULL AND state <> 'delivered' AND attempts > 0)")
+                .param("subscriberId", subscriberId)
+                .query(Boolean.class)
+                .single();
+    }
+
     /** Ids of deliveries whose next attempt is due; claiming them is a separate atomic step. */
     public List<Long> dueIds(int limit) {
         return jdbc.sql("SELECT id FROM webhook_deliveries WHERE state = 'pending' AND next_attempt_at <= :now"
