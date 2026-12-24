@@ -81,6 +81,7 @@ public final class AutoApprovalEligibility {
             "hook-config-unreadable",
             "hook-target-unscanned",
             "server-target-unscanned",
+            "skill-script-unscanned",
             "too-many-plugin-roots",
             "instructions-not-scanned",
             "skill-not-scanned");

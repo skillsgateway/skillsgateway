@@ -527,6 +527,14 @@ public class ExecutableSurfaceVetter implements Vetter {
                 manifest(path, ContentRules.text(contents.get(path)));
             }
             for (String path : skillFiles) {
+                if (SCRIPT.matcher(InterruptibleText.of(path)).matches()
+                        && ContentRules.text(contents.get(path)) == null) {
+                    add(new Finding(
+                            "skill-script-unscanned",
+                            Severity.MEDIUM,
+                            path,
+                            "a skill ships this script, which could not be read, so no rule did"));
+                }
                 skillFile(path, ContentRules.text(contents.get(path)), instructions.contains(path));
             }
         }
