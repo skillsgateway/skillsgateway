@@ -254,6 +254,11 @@ to named marketplaces, create a scoped token through the API.
         --header "Authorization: Bearer ${SGW_TOKEN}"
     ```
 
+    The shell expands `${SGW_TOKEN}` before `claude` starts, so while that
+    command runs the token is visible in the process list to other users of the
+    machine, and Claude Code stores the header in its configuration. On a shared
+    machine, mint a short-lived token for one marketplace.
+
     Use `/mcp` instead of `/mcp/acme` for one server that lists every skill your
     credential may read. Skills appear as `/acme:<skill>`, and Claude Code reads a
     skill's files only when the model loads it. Where the deployment accepts
