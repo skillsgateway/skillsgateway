@@ -20,6 +20,7 @@ import dev.skillsgateway.server.vetting.WaiverService;
 import io.github.reqstool.annotations.SVCs;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -270,5 +271,20 @@ class FourEyesEnforceTests extends AbstractGatewayTest {
         long id = registered.snapshot().id();
 
         assertThat(approvalService.reject(id, "dana").state()).isEqualTo(Snapshot.REJECTED);
+    }
+
+    /** A credential the reviewer owns acts for them, so what it brought in is not theirs to approve. */
+    @Test
+    @SVCs({"SVC_GW_APPROVAL_0010"})
+    void theOwnerOfAMachineCredentialCannotApproveWhatItIngested() throws Exception {
+        String machine = uniqueName("rachels-bot");
+        tokenService.createMachineCredential(
+                machine, "bot", List.of("marketplaces:register"), Instant.now().plusSeconds(3600), "rachel");
+        Registered registered =
+                registerAndIngest(uniqueName("fe4owner"), createUpstream(DEFAULT_MANIFEST), machine, machine);
+
+        assertThatThrownBy(() -> approvalService.approve(registered.snapshot().id(), "rachel"))
+                .isInstanceOf(FourEyesConflictException.class);
+        assertUntouched(registered);
     }
 }

@@ -881,4 +881,13 @@ class PackagingTests {
                 .contains("type: Recreate")
                 .contains("{{- if ne .Values.storage.backend \"object-store\" }}");
     }
+
+    @Test
+    void chartConnectsToTheDatabaseOverTls() throws IOException {
+        assertThat(Files.readString(REPO_ROOT.resolve("helm/skills-gateway/templates/deployment.yaml")))
+                .contains("?sslmode={{ .Values.postgresql.sslMode }}");
+        assertThat(section(parse(REPO_ROOT.resolve("helm/skills-gateway/values.yaml")), "postgresql")
+                        .get("sslMode"))
+                .isIn("require", "verify-ca", "verify-full");
+    }
 }

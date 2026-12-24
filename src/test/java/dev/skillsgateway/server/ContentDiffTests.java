@@ -167,4 +167,24 @@ class ContentDiffTests extends AbstractGatewayTest {
             }
         }
     }
+
+    /** Two entries under one name must not let a new skill pass as one the baseline already had. */
+    @Test
+    void aSkillAddedUnderARepeatedPluginNameIsNotUnchanged() throws Exception {
+        String manifest = TWO_PLUGIN_MANIFEST.replace("\"name\": \"review\"", "\"name\": \"hello\"");
+        Path upstream = createUpstream(manifest);
+        writeSkill(upstream, "plugins/review/skills/summarize", "SKILL.md", "# Summarize\n");
+        commit(upstream, "baseline");
+        Registered registered = registerAndIngest(uniqueName("diffdup"), upstream);
+        approve(registered.snapshot().id());
+
+        writeSkill(upstream, "plugins/review/skills/added", "SKILL.md", "# Added\n");
+        commit(upstream, "add a skill");
+        long next =
+                ingestionService.ingest(registered.marketplace(), "diff-test").id();
+
+        assertThat(this.<String>values(diff(next), "$.plugins[*].skills[?(@.name == 'added')].status"))
+                .isNotEmpty()
+                .doesNotContain("unchanged");
+    }
 }
