@@ -147,12 +147,20 @@ public class PromptInjectionVetter implements Vetter {
      * inside a single rendered glyph.
      */
     private static boolean invisible(int codePoint) {
-        return (codePoint >= 0x200B && codePoint <= 0x200F)
-                || (codePoint >= 0x202A && codePoint <= 0x202E)
-                || (codePoint >= 0x2060 && codePoint <= 0x2064)
-                || (codePoint >= 0x2066 && codePoint <= 0x2069)
-                || codePoint == 0xFEFF
-                || (codePoint >= 0xE0000 && codePoint <= 0xE007F);
+        return Invisible.is(codePoint);
+    }
+
+    /** A presentation selector right after the symbol it styles, or in a keycap: part of one emoji. */
+    private static boolean emojiSelector(String text, int index) {
+        char selector = text.charAt(index);
+        if ((selector != '\uFE0F' && selector != '\uFE0E') || index == 0) {
+            return false;
+        }
+        int before = text.codePointBefore(index);
+        boolean keycap = index + 1 < text.length() && text.charAt(index + 1) == '\u20E3';
+        return pictographic(before)
+                || "\u00A9\u00AE\u203C\u2049\u2122\u2139\u3030\u303D\u3297\u3299".indexOf(before) >= 0
+                || (keycap && "#*0123456789".indexOf(before) >= 0);
     }
 
     /**
@@ -257,7 +265,7 @@ public class PromptInjectionVetter implements Vetter {
         int index = 0;
         while (index < text.length()) {
             int codePoint = text.codePointAt(index);
-            if (invisible(codePoint) && !emojiJoiner(text, index)) {
+            if (invisible(codePoint) && !emojiJoiner(text, index) && !emojiSelector(text, index)) {
                 return List.of(new Finding(
                         "invisible-characters",
                         Severity.HIGH,

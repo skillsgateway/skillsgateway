@@ -194,7 +194,8 @@ public final class SkillFrontmatter {
     private static String frontmatterOf(String markdown) {
         char byteOrderMark = 0xFEFF;
         String text = !markdown.isEmpty() && markdown.charAt(0) == byteOrderMark ? markdown.substring(1) : markdown;
-        if (!(text.startsWith(DELIMITER + "\n") || text.startsWith(DELIMITER + "\r\n"))) {
+        int firstLineEnd = text.indexOf('\n');
+        if (firstLineEnd < 0 || !text.substring(0, firstLineEnd).stripTrailing().equals(DELIMITER)) {
             return null;
         }
         int bodyStart = text.indexOf('\n') + 1;

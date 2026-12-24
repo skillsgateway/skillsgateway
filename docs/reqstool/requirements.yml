@@ -4014,3 +4014,11 @@ requirements:
       requirement_ids: ["GW_INGEST_0072", "GW_INGEST_0074"]
     categories: ["security", "reliability"]
     revision: 0.7.0
+
+  - id: GW_VETTING_0083
+    title: A doubt about content never clears a decision
+    significance: shall
+    description: "The system shall keep objecting to an external vetter's declared fail or pending that nothing waived, shall treat characters that render as nothing as hidden text and as no difference between names, shall not approve automatically over unread instruction files, shall read frontmatter and tool declarations without expanding them, shall bound the findings and text it keeps, and shall never quote a connector credential."
+    rationale: "Each of these let an unread or unexplained part of a snapshot clear a gate or reach an approver unmarked."
+    categories: ["security"]
+    revision: 0.7.0

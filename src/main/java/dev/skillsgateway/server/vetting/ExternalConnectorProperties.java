@@ -87,6 +87,14 @@ public record ExternalConnectorProperties(
         if (description == null || description.isBlank()) {
             description = "External vetting connector at " + url + " (operator-configured).";
         }
+        if (token != null) {
+            token = token.strip();
+            // Never quoted: the message of an HTTP client refusing it would (GW_VETTING_0083).
+            if (token.chars().anyMatch(Character::isISOControl)) {
+                throw new IllegalArgumentException(
+                        "external vetting connector '" + name + "': the token holds a control character");
+            }
+        }
         if (tokenHeader == null || tokenHeader.isBlank()) {
             tokenHeader = "Authorization";
         }

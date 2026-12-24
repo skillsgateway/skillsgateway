@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -453,12 +454,32 @@ public class VettingService {
      * and so does outrunning its time limit.
      */
     @Requirements({"GW_VETTING_0002", "GW_VETTING_0025"})
+    private static final int MAX_FINDINGS = 10_000;
+
+    /** The worst findings of a verdict that holds more than a run may store, and a blocking one saying so. */
+    @Requirements({"GW_VETTING_0083"})
+    private static Verdict bounded(Verdict verdict) {
+        if (verdict.findings().size() <= MAX_FINDINGS) {
+            return verdict;
+        }
+        List<Finding> kept = new ArrayList<>(verdict.findings());
+        kept.sort(Comparator.comparing(Finding::severity).reversed());
+        kept.subList(MAX_FINDINGS, kept.size()).clear();
+        kept.add(new Finding(
+                "too-many-findings",
+                Severity.HIGH,
+                null,
+                "%d findings, of which the %d worst are recorded"
+                        .formatted(verdict.findings().size(), MAX_FINDINGS)));
+        return new Verdict(VerdictState.FAIL, kept, verdict.reportUrl(), verdict.summary());
+    }
+
     private Verdict runGuarded(Vetter vetter, SnapshotUnderVetting content) {
         Duration limit = vetter.timeLimit(properties.timeout());
         Future<Verdict> future = executor.submit(() -> vetter.vet(content));
         try {
             Verdict verdict = future.get(limit.toMillis(), TimeUnit.MILLISECONDS);
-            return verdict == null ? Verdict.error(vetter.name(), "returned no verdict") : verdict;
+            return verdict == null ? Verdict.error(vetter.name(), "returned no verdict") : bounded(verdict);
         } catch (TimeoutException e) {
             future.cancel(true);
             log.warn("vetter '{}' exceeded {}", vetter.name(), limit);

@@ -423,12 +423,23 @@ public final class SurfaceComparison {
             return path + ": its frontmatter could not be read";
         }
         Object declared = parsed.absent() ? null : parsed.fields().get(key);
+        // Aliases make a nested value expand without bound when it is printed (GW_VETTING_0083).
+        if (declared != null && !namesOnly(declared)) {
+            return path + ": its tools declaration could not be read";
+        }
         if (declared != null) {
             declarations.put(
                     String.join("\u0000", kind + " tools", path, String.valueOf(declared)),
                     "%s of %s %s".formatted(key, kind, path));
         }
         return null;
+    }
+
+    private static boolean namesOnly(Object declared) {
+        if (declared instanceof List<?> list) {
+            return list.size() <= 1_000 && list.stream().allMatch(item -> item instanceof String);
+        }
+        return declared instanceof String;
     }
 
     /** The plugin files a command line names: what a declaration would run if the file changed. */

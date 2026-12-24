@@ -80,6 +80,22 @@ class ExternalVettingConnectorUnitTests {
     }
 
     @Test
+    @SVCs({"SVC_GW_VETTING_0083"})
+    void aDeclaredFailOrPendingWithOnlyLowFindingsCarriesABlockingFinding() {
+        for (String state : java.util.List.of("fail", "pending")) {
+            stub.respond(
+                    200,
+                    "{\"state\":\"" + state
+                            + "\",\"findings\":[{\"id\":\"n\",\"severity\":\"low\",\"message\":\"m\"}]}");
+            Verdict verdict = vetter(stub.url()).vet(snapshotOf(Map.of("SKILL.md", "x")));
+            assertThat(verdict.findings()).anySatisfy(f -> {
+                assertThat(f.id()).isEqualTo("external-verdict-" + state);
+                assertThat(f.severity()).isEqualTo(Severity.HIGH);
+            });
+        }
+    }
+
+    @Test
     @SVCs({"SVC_GW_VETTING_0026"})
     void informationalFindingsAloneStillPass() {
         stub.respond(

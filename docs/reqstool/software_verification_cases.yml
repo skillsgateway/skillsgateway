@@ -5531,3 +5531,11 @@ cases:
       WHEN its content and facts are read
       THEN both stop at the bound
     revision: "0.7.0"
+
+  - id: SVC_GW_VETTING_0083
+    requirement_ids: ["GW_VETTING_0083"]
+    title: A doubt about content never clears a decision
+    verification: automated-test
+    description: |
+      GIVEN each doubtful input\n      WHEN it is vetted or compared\n      THEN the decision objects and nothing quotes the credential
+    revision: "0.7.0"

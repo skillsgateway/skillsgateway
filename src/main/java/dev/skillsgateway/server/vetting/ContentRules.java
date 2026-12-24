@@ -165,12 +165,29 @@ final class ContentRules {
         }
         String named = String.join(", ", paths.subList(0, Math.min(NAMED_UNSCANNED, paths.size())));
         int more = paths.size() - NAMED_UNSCANNED;
-        return List.of(new Finding(
+        Finding all = new Finding(
                 "file-not-scanned",
                 Severity.INFO,
                 null,
                 "%d file(s) %s: %s%s"
-                        .formatted(paths.size(), reason, named, more > 0 ? " (+%d more)".formatted(more) : "")));
+                        .formatted(paths.size(), reason, named, more > 0 ? " (+%d more)".formatted(more) : ""));
+        // An unread instruction file is a surface nothing looked at, which an unread image is not.
+        List<String> instructions = paths.stream()
+                .filter(path -> {
+                    String lower = path.toLowerCase(java.util.Locale.ROOT);
+                    return lower.endsWith(".md") || lower.endsWith(".mdx") || lower.endsWith(".txt");
+                })
+                .toList();
+        if (instructions.isEmpty()) {
+            return List.of(all);
+        }
+        return List.of(
+                all,
+                new Finding(
+                        "instructions-not-scanned",
+                        Severity.INFO,
+                        null,
+                        "%d instruction file(s) were not read".formatted(instructions.size())));
     }
 
     /** The coverage-summary clause for skipped files, or nothing when none was skipped (GW_VETTING_0043). */

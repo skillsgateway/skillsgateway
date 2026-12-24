@@ -22,7 +22,7 @@ export interface Revealed {
   controls: number;
 }
 
-const FORMAT = /\p{Cf}/gu;
+const FORMAT = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
 
 const NAMES: ReadonlyMap<number, string> = new Map([
   [0x00ad, "soft hyphen"],
@@ -92,6 +92,17 @@ function emojiJoiner(text: string, index: number): boolean {
   return pictographic(before?.codePoint) && pictographic(text.codePointAt(index + 1));
 }
 
+/** A presentation selector right after the symbol it styles, as the vetter reads it. */
+function emojiSelector(text: string, index: number): boolean {
+  const before = codePointBefore(text, index)?.codePoint;
+  if (before === undefined) return false;
+  return (
+    pictographic(before) ||
+    "\u00a9\u00ae\u203c\u2049\u2122\u2139\u3030\u303d\u3297\u3299".includes(String.fromCodePoint(before)) ||
+    (text[index + 1] === "\u20e3" && "#*0123456789".includes(String.fromCodePoint(before)))
+  );
+}
+
 /** The text split around its format characters, in one pass. */
 export function revealControls(text: string): Revealed {
   const parts: (string | Control)[] = [];
@@ -100,6 +111,7 @@ export function revealControls(text: string): Revealed {
   for (const match of text.matchAll(FORMAT)) {
     const index = match.index;
     if (match[0] === "\u200d" && emojiJoiner(text, index)) continue;
+    if ((match[0] === "\ufe0f" || match[0] === "\ufe0e") && emojiSelector(text, index)) continue;
     const codePoint = match[0].codePointAt(0)!;
     if (index > last) parts.push(text.slice(last, index));
     parts.push({ codePoint, token: `⟨U+${hex(codePoint)}⟩`, name: controlName(codePoint) });

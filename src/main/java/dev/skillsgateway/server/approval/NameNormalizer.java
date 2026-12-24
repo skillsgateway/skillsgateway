@@ -1,5 +1,6 @@
 package dev.skillsgateway.server.approval;
 
+import dev.skillsgateway.server.vetting.Invisible;
 import io.github.reqstool.annotations.Requirements;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -57,7 +58,7 @@ public final class NameNormalizer {
     public static Set<String> keys(String name) {
         String base = Normalizer.normalize(name, Normalizer.Form.NFKC)
                 .codePoints()
-                .filter(cp -> Character.getType(cp) != Character.FORMAT)
+                .filter(cp -> !Invisible.is(cp) && !Character.isISOControl(cp))
                 .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
                 .toString();
         Set<String> keys = new LinkedHashSet<>();
@@ -81,7 +82,8 @@ public final class NameNormalizer {
 
     private static String stripSeparators(String key) {
         return key.codePoints()
-                .filter(cp -> cp != '-'
+                .filter(cp -> !Invisible.is(cp)
+                        && cp != '-'
                         && cp != '_'
                         && cp != '.'
                         && !Character.isWhitespace(cp)

@@ -253,6 +253,10 @@ public final class WaiverEvaluation {
         List<Finding> residual = verdict.findings().stream()
                 .filter(finding -> firstCovering(waivers == null ? List.of() : waivers, finding, sha, now) == null)
                 .toList();
+        if (residual.size() == verdict.findings().size()
+                || declaredBeyondFindings(verdict.state(), verdict.findings())) {
+            return !verdict.state().clearing();
+        }
         return !Verdict.of(residual).state().clearing();
     }
 
@@ -285,7 +289,17 @@ public final class WaiverEvaluation {
         if (verdict.state() == VerdictState.DISABLED) {
             return residual.isEmpty() ? VerdictState.PASS : VerdictState.DISABLED;
         }
+        // Only a waiver re-derives a verdict, and never a FAIL its own findings do not
+        // explain: the vetter said so itself (GW_VETTING_0083).
+        if (residual.size() == verdict.findings().size()
+                || declaredBeyondFindings(verdict.state(), verdict.findings())) {
+            return verdict.state();
+        }
         return Verdict.of(residual).state();
+    }
+
+    private static boolean declaredBeyondFindings(VerdictState state, List<Finding> findings) {
+        return state == VerdictState.FAIL && Verdict.of(findings).state() != VerdictState.FAIL;
     }
 
     private static Waiver firstCovering(List<Waiver> waivers, Finding finding, String sha, Instant now) {

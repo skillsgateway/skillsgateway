@@ -826,10 +826,17 @@ public class ExecutableSurfaceVetter implements Vetter {
     }
 
     /** The reviewer's line: when it fires, for which tools, declared by what, and what it runs. */
+    /** Repeated in one finding per handler, so never at its full length. */
+    private static String shortened(String value) {
+        return value.length() > SHOWN_COMMAND ? value.substring(0, SHOWN_COMMAND) + "…" : value;
+    }
+
     private static String describe(Hook hook) {
-        StringBuilder message = new StringBuilder("hook runs automatically on ").append(hook.event());
+        StringBuilder message = new StringBuilder("hook runs automatically on ").append(shortened(hook.event()));
         if (hook.matcher() != null && !hook.matcher().isBlank()) {
-            message.append(" for tools matching '").append(hook.matcher()).append('\'');
+            message.append(" for tools matching '")
+                    .append(shortened(hook.matcher()))
+                    .append('\'');
         }
         if (!"plugin".equals(hook.declaredBy())) {
             message.append(" while ").append(hook.declaredBy()).append(" is active");

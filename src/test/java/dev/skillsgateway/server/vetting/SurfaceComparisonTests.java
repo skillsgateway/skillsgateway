@@ -506,4 +506,15 @@ class SurfaceComparisonTests {
 
         assertThat(result.unchanged()).as(result.reason()).isFalse();
     }
+
+    @Test
+    @SVCs({"SVC_GW_VETTING_0083"})
+    void a_tools_declaration_that_is_not_a_list_of_names_is_unreadable() throws IOException {
+        Map<String, Entry> files = with(base(), SKILL, Entry.file("---\nname: hello\nallowed-tools: {a: b}\n---\n"));
+
+        SurfaceComparison.Result result = compare(files, files);
+
+        assertThat(result.unchanged()).isFalse();
+        assertThat(result.reason()).contains("tools declaration");
+    }
 }
