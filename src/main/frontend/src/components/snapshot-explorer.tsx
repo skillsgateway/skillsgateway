@@ -221,7 +221,7 @@ function FileContent({
       {findings.length > 0 ? (
         <FileFindings findings={findings} firstLine={firstLine} lineCount={lineCount} onLine={onLine} />
       ) : null}
-      {kind !== null && findings.length > 0 ? (
+      {kind === "md" || (kind !== null && findings.length > 0) ? (
         <SegmentedGroup
           label="File view"
           hideLabel

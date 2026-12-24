@@ -98,6 +98,9 @@ postgresql:
   port: 5432
   database: skillsgateway
   username: skillsgateway
+  # The JDBC sslmode. `require` encrypts; `verify-ca` and `verify-full` also check the server and need
+  # its CA certificate mounted (PGSSLROOTCERT). Set `disable` only for a server on a trusted path.
+  sslMode: require
   # Name of an existing Secret with key `password` for the database user.
   existingSecret: ""
 

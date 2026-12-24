@@ -58,7 +58,7 @@ spec:
               protocol: TCP
           env:
             - name: SPRING_DATASOURCE_URL
-              value: "jdbc:postgresql://{{ required "postgresql.host is required" .Values.postgresql.host }}:{{ .Values.postgresql.port }}/{{ .Values.postgresql.database }}"
+              value: "jdbc:postgresql://{{ required "postgresql.host is required" .Values.postgresql.host }}:{{ .Values.postgresql.port }}/{{ .Values.postgresql.database }}?sslmode={{ .Values.postgresql.sslMode }}"
             - name: SPRING_DATASOURCE_USERNAME
               value: {{ .Values.postgresql.username | quote }}
             - name: SPRING_DATASOURCE_PASSWORD

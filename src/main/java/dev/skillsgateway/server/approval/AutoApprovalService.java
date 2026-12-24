@@ -160,7 +160,13 @@ public class AutoApprovalService {
      * surface.
      * Every refusal leaves the snapshot held and is recorded once per distinct reason.
      */
-    @Requirements({"GW_APPROVAL_0044", "GW_APPROVAL_0044.9", "GW_APPROVAL_0044.11", "GW_APPROVAL_0044.12"})
+    @Requirements({
+        "GW_APPROVAL_0044",
+        "GW_APPROVAL_0044.9",
+        "GW_APPROVAL_0044.11",
+        "GW_APPROVAL_0044.12",
+        "GW_APPROVAL_0049"
+    })
     public Outcome attempt(long snapshotId) {
         AutoMode mode = properties.approval().auto().mode();
         if (mode == AutoMode.OFF) {

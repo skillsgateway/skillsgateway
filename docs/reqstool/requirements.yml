@@ -4054,3 +4054,11 @@ requirements:
     rationale: "A grant given for one upstream, or a waiver written by one person, must not publish content no second person accepted."
     categories: ["security"]
     revision: 0.7.0
+
+  - id: GW_INGEST_0082
+    title: The reviewer is shown everything
+    significance: shall
+    description: "The system shall show the text on Markdown fence lines in the preview, offer the source of every Markdown file, not report a skill of a repeated plugin name as unchanged, and connect the deployed database with TLS by default."
+    rationale: "A reviewer can only judge what the portal shows."
+    categories: ["security"]
+    revision: 0.7.0

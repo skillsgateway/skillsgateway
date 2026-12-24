@@ -181,6 +181,10 @@
         "existingSecret": {
           "description": "Required; a Secret with key password.",
           "type": "string"
+        },
+        "sslMode": {
+          "type": "string",
+          "enum": ["disable", "allow", "prefer", "require", "verify-ca", "verify-full"]
         }
       }
     },

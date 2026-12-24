@@ -439,6 +439,10 @@ public class SnapshotContentService {
         return new Side(plugins, Map.copyOf(trees));
     }
 
+    private static boolean repeated(List<PluginContent> plugins, String name) {
+        return plugins.stream().filter(plugin -> plugin.name().equals(name)).count() > 1;
+    }
+
     private static ContentDiff compare(Snapshot snapshot, Snapshot baseline, Side current, Side base) {
         Map<String, SkillInfo> baseSkills = skillsByKey(base);
         Map<String, SkillInfo> currentSkills = skillsByKey(current);
@@ -452,7 +456,13 @@ public class SnapshotContentService {
             PluginContent previous = named(base.plugins(), plugin.name());
             List<SkillDiff> skills = new ArrayList<>();
             for (SkillInfo skill : plugin.skills()) {
-                skills.add(classify(plugin.name(), skill, current, base, movedFrom));
+                SkillDiff classified = classify(plugin.name(), skill, current, base, movedFrom);
+                // Two plugins of one name share their skills' keys, so "unchanged" cannot be told apart.
+                if (UNCHANGED.equals(classified.status()) && repeated(current.plugins(), plugin.name())) {
+                    classified =
+                            new SkillDiff(classified.name(), classified.path(), CHANGED, classified.movedFromPlugin());
+                }
+                skills.add(classified);
             }
             if (previous != null) {
                 for (SkillInfo gone : previous.skills()) {

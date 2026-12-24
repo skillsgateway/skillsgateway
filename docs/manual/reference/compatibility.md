@@ -317,3 +317,9 @@ would make it differ from the build on every commit.
 | Identity | An OIDC provider supporting authorization-code flow |
 | Container | Distroless image: the application jar on a `jlink` Java 25 runtime |
 | Kubernetes | `helm/skills-gateway`; bring your own PostgreSQL and OIDC provider |
+
+!!! warning "Running the jar on your own JDK"
+
+    Use JDK 25.0.5.1 or later, or start the JVM with `-XX:-UseBASE64Intrinsics`.
+    Older Java 25 builds on x86-64 CPUs with AVX-512 VBMI can corrupt memory while
+    decoding Base64, which a client reaches before signing in.

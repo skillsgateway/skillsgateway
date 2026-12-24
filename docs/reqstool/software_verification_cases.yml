@@ -5573,3 +5573,13 @@ cases:
       WHEN its URL changes, or a collision is only waived
       THEN nothing is approved automatically
     revision: "0.7.0"
+
+  - id: SVC_GW_INGEST_0082
+    requirement_ids: ["GW_INGEST_0082"]
+    title: The reviewer is shown everything
+    verification: automated-test
+    description: |
+      GIVEN text on a fence line or a repeated plugin name
+      WHEN a reviewer looks at the snapshot
+      THEN nothing new is hidden or reported unchanged
+    revision: "0.7.0"

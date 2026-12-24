@@ -91,7 +91,7 @@ public class PublicationReconciler implements SmartInitializingSingleton {
      * <em>read</em> is skipped, because treating "I could not look" as "there is nothing there" is
      * the failure mode this method must not have.
      */
-    @Requirements({"GW_APPROVAL_0014"})
+    @Requirements({"GW_APPROVAL_0014", "GW_APPROVAL_0048"})
     public Reconciliation reconcile(String trigger) {
         List<String> repaired = new ArrayList<>();
         List<String> servedNotApproved = new ArrayList<>();

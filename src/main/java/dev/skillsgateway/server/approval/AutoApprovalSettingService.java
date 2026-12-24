@@ -230,6 +230,7 @@ public class AutoApprovalSettingService {
 
     /** A grant and an exemption were given for one upstream, so neither follows the marketplace to another. */
     @Transactional
+    @Requirements({"GW_APPROVAL_0049"})
     public void turnOffAfterUrlChange(Marketplace marketplace, String actor) {
         repository.lock(marketplace.id());
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);

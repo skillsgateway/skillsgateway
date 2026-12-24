@@ -58,6 +58,9 @@ SERVER_REQUEST_HEADER_FORWARDED_STRATEGY=web-server
 # At least one administrator
 SKILLSGATEWAY_ROLES_ADMINS_0=platform-admin@example.com
 ```
+On your own JDK, use 25.0.5.1 or later or add `-XX:-UseBASE64Intrinsics`
+(see [compatibility](../reference/compatibility.md#platform)).
+
 
 `SKILLSGATEWAY_DATADIR` is already `/data` in the image; override it only if you
 mount somewhere else.

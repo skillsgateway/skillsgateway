@@ -232,7 +232,13 @@ Its cost, stated plainly: `preferred_username` is **mutable**. If someone's
 sign-in name changes, grant rows and `roles.admins` entries keyed on the old
 value stop matching, silently. That is an argument for mapping groups rather
 than granting principals — group membership follows the person, not the
-string. Where you need an identifier that never changes, `oid` is immutable and
+string.
+
+It is also **reusable**: if your directory gives a released sign-in name to another
+person, they inherit every grant and `roles.admins` entry keyed on it. Remove those
+entries when a name is released, or use `oid`.
+
+Where you need an identifier that never changes, `oid` is immutable and
 unreadable; pick which cost you would rather pay, and be consistent.
 
 ### 4. Which claim to map

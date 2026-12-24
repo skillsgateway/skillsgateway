@@ -158,6 +158,7 @@ public class CatalogService {
      * The rebuild after content was withdrawn. The catalog it could not replace still holds that
      * content, so on a failure it stops being served until a rebuild succeeds (GW_APPROVAL_0048).
      */
+    @Requirements({"GW_APPROVAL_0048"})
     public void rebuildAfterWithdrawal() {
         if (!properties.enabled()) {
             return;

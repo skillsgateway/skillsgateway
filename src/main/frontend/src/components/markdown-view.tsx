@@ -98,7 +98,8 @@ export function MarkdownView({ text }: { text: string }) {
 
   for (const line of lines) {
     if (code !== null) {
-      if (line.startsWith("```")) {
+      // Only a bare fence closes a block: a fence with text after it is shown as part of it.
+      if (/^```\s*$/.test(line)) {
         blocks.push(
           <pre key={key++} className="overflow-x-auto rounded-md border bg-muted p-3 font-mono text-xs">
             <VisibleText text={code.join("\n")} />
@@ -114,6 +115,15 @@ export function MarkdownView({ text }: { text: string }) {
       flushParagraph();
       flushList();
       code = [];
+      // Whatever follows the fence is shown, so nothing an author wrote there is hidden from review.
+      const info = line.replace(/^`+/, "").trim();
+      if (info !== "") {
+        blocks.push(
+          <div key={key++} className="font-mono text-xs text-muted-foreground">
+            <VisibleText text={info} />
+          </div>,
+        );
+      }
       continue;
     }
     const heading = /^(#{1,6})\s+(.*)$/.exec(line);
