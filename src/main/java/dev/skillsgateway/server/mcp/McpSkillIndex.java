@@ -10,6 +10,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -104,6 +105,8 @@ public final class McpSkillIndex {
             McpSkillDiscovery.Discovered discovered = McpSkillDiscovery.discover(repository, reader, sha);
             TreeMap<String, Skill> accepted = new TreeMap<>();
             List<McpWithheldSkill> withheld = new ArrayList<>();
+            // Skills that share a blob share its digest, so a tree of repeats is read once.
+            Map<ObjectId, SkillFile> digested = new HashMap<>();
             for (SkillLayout.Skill candidate : discovered.skills()) {
                 SortedMap<String, BoundedTree.Entry> own = discovered.filesOf(candidate);
                 switch (McpSkillPolicy.check(reader, candidate, own, accepted.navigableKeySet())) {
@@ -113,9 +116,13 @@ public final class McpSkillIndex {
                         int prefix = candidate.directory().length() + 1;
                         SortedMap<String, SkillFile> files = new TreeMap<>();
                         for (Map.Entry<String, BoundedTree.Entry> file : own.entrySet()) {
-                            files.put(
-                                    file.getKey().substring(prefix),
-                                    file(reader, file.getValue().id()));
+                            ObjectId blob = file.getValue().id();
+                            SkillFile known = digested.get(blob);
+                            if (known == null) {
+                                known = file(reader, blob);
+                                digested.put(blob, known);
+                            }
+                            files.put(file.getKey().substring(prefix), known);
                         }
                         String path = candidate.qualifiedPath();
                         accepted.put(path, new Skill(path, frontmatter, new McpSkillFiles(files)));

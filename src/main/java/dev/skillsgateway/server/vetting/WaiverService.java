@@ -217,6 +217,13 @@ public class WaiverService {
                 Instant.now());
     }
 
+    /** As {@link #evaluate(Snapshot)}, over one given run rather than whichever is latest by now. */
+    @Requirements({"GW_VETTING_0008", "GW_VETTING_0009"})
+    public WaiverEvaluation.Effect evaluate(Snapshot snapshot, VettingRepository.Run run) {
+        return WaiverEvaluation.evaluate(
+                run, waiverRepository.byMarketplace(snapshot.marketplaceId()), snapshot.sha(), Instant.now());
+    }
+
     /**
      * Appends one {@code waiver-applied} entry per waiver that suppressed a finding for this
      * approval (GW_VETTING_0011) — the "use" half of the lifecycle, and the entry that lets an auditor

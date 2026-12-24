@@ -17,6 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -70,7 +71,8 @@ public class IngestJobs {
         if (marketplaceRepository.claimIngest(marketplace.id(), attempt, IngestionService.HEARTBEAT_STALE)) {
             ingestionService.own(attempt);
             try {
-                executor.execute(() -> run(marketplace, actor, attempt));
+                // The request's authentication goes with the work, so its ledger entries name the right kind of actor.
+                executor.execute(new DelegatingSecurityContextRunnable(() -> run(marketplace, actor, attempt)));
             } catch (RuntimeException e) {
                 ingestionService.disown(attempt);
                 throw e;

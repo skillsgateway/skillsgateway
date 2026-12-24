@@ -287,7 +287,8 @@ public class RevetService {
         String marketplace = marketplaceName(snapshot);
         VettingService.Run run = vettingService.run(snapshot, marketplace, trigger);
         VettingRepository.Run recorded = vettingService.recordedRun(run.runId()).orElse(null);
-        WaiverEvaluation.Effect effect = waiverService.evaluate(snapshot);
+        // The run made here, so an overlapping pass cannot swap the evidence under this verdict.
+        WaiverEvaluation.Effect effect = waiverService.evaluate(snapshot, recorded);
         RevetVerdict.Classification classification = RevetVerdict.classify(recorded, effect);
 
         SkillsGatewayProperties.RevetMode mode = modeFor(snapshot);

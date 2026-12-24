@@ -20,6 +20,7 @@ import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -141,6 +142,7 @@ public class MarketplaceRegistrationService {
         if (marketplaceRepository.findByName(name).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "marketplace '%s' already exists".formatted(name));
         }
+        warnings = withCarriedOverAccess(name, warnings);
         UpstreamException unreadable = readUpstream(name, url, reachability);
         startFromNothing(name);
         Marketplace marketplace = marketplaceRepository.register(
@@ -302,6 +304,27 @@ public class MarketplaceRegistrationService {
                     .map(ref -> ref.getName().substring(GitStorage.SNAPSHOT_REF_PREFIX.length()))
                     .toList();
         }
+    }
+
+    /** Configured roles name a marketplace by name, so they carry over to whoever reuses it. */
+    private List<String> withCarriedOverAccess(String name, List<String> warnings) {
+        if (marketplaceRepository.retiredByName(name).isEmpty()) {
+            return warnings;
+        }
+        long mappings = properties.roles().mappings().stream()
+                .filter(mapping -> name.equals(mapping.marketplace()))
+                .count();
+        long grants = properties.estate().grants().stream()
+                .filter(grant -> name.equals(grant.marketplace()))
+                .count();
+        if (mappings + grants == 0) {
+            return warnings;
+        }
+        List<String> all = new ArrayList<>(warnings);
+        all.add(("'%s' was used by a removed marketplace and the configuration still names it (%d roles.mappings,"
+                        + " %d estate.grants): that access applies to this one")
+                .formatted(name, mappings, grants));
+        return all;
     }
 
     /**
