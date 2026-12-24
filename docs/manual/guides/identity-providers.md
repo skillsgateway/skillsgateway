@@ -235,8 +235,11 @@ than granting principals — group membership follows the person, not the
 string.
 
 It is also **reusable**: if your directory gives a released sign-in name to another
-person, they inherit every grant and `roles.admins` entry keyed on it. Remove those
-entries when a name is released, or use `oid`.
+person, the gateway does not hand them the roles: it records the subject that first
+used a name's grants and `roles.admins` entry at your issuer, and applies them to no
+other subject until the name is granted a role again (GW_AUTH_0099 — Stored roles
+do not follow a reassigned name). A name is recorded at its first sign-in after this
+rule, so remove entries for names already released.
 
 Where you need an identifier that never changes, `oid` is immutable and
 unreadable; pick which cost you would rather pay, and be consistent.

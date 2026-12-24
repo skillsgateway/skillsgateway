@@ -6,8 +6,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.Proxy;
 import java.net.URL;
+import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
 import java.util.Locale;
 import java.util.function.Supplier;
+import javax.net.ssl.KeyManager;
+import javax.net.ssl.TrustManager;
 import org.eclipse.jgit.transport.http.HttpConnection;
 import org.eclipse.jgit.transport.http.HttpConnectionFactory;
 import org.eclipse.jgit.transport.http.JDKHttpConnectionFactory;
@@ -111,13 +115,26 @@ final class GuardedHttpConnectionFactory implements HttpConnectionFactory {
     @Requirements({"GW_INGEST_0025", "GW_INGEST_0026.1"})
     public HttpConnection create(URL url, Proxy proxy) throws IOException {
         String late = overdue.get();
+        SourceAddressPolicy.Resolution resolution = null;
         String refusal = late != null ? late : refuse(url);
+        if (refusal == null) {
+            resolution = addressPolicy.resolve(url.getHost().toLowerCase(Locale.ROOT));
+            refusal = resolution.permitted() ? null : resolution.violation();
+        }
         if (refusal != null) {
             throw refused(refusal);
         }
         HttpConnection connection = proxy == null ? DELEGATE.create(url) : DELEGATE.create(url, proxy);
         connection.setConnectTimeout(connectTimeoutMillis);
         connection.setReadTimeout(readTimeoutMillis);
+        // Through a proxy the peer is the proxy, which does the resolving.
+        if ("https".equals(originScheme) && (proxy == null || proxy.type() == Proxy.Type.DIRECT)) {
+            try {
+                connection.configure(null, new TrustManager[] {new PinnedPeerTrust(resolution.addresses())}, null);
+            } catch (GeneralSecurityException e) {
+                throw new IOException("TLS could not be set up for " + url.getHost(), e);
+            }
+        }
         // The JDK must not follow a redirect itself: a hop it takes is a hop no policy saw.
         connection.setInstanceFollowRedirects(false);
         return new Guarded(connection, url.toString());
@@ -138,8 +155,7 @@ final class GuardedHttpConnectionFactory implements HttpConnectionFactory {
         if (!originScheme.equals(scheme) || !originHost.equals(host) || originPort != effectivePort(url)) {
             return "a request to '%s', which is not the origin '%s' the source names".formatted(target, originUrl);
         }
-        SourceAddressPolicy.Resolution resolution = addressPolicy.resolve(host);
-        return resolution.permitted() ? null : resolution.violation();
+        return null;
     }
 
     private IOException refused(String reason) {
@@ -202,6 +218,11 @@ final class GuardedHttpConnectionFactory implements HttpConnectionFactory {
                     || code == HttpConnection.HTTP_SEE_OTHER
                     || code == HttpConnection.HTTP_11_MOVED_PERM
                     || code == HttpConnection.HTTP_11_MOVED_TEMP;
+        }
+
+        @Override
+        public void configure(KeyManager[] keys, TrustManager[] trust, SecureRandom random) {
+            // JGit replaces trust only to stop verifying, which a source fetch never does.
         }
 
         @Override

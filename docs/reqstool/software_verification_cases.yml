@@ -5641,3 +5641,11 @@ cases:
     description: |
       An inline command body is returned for scanning, and a differently cased commands directory is reported.
     revision: "0.7.0"
+
+  - id: SVC_GW_AUTH_0125
+    requirement_ids: ["GW_AUTH_0099"]
+    title: Stored roles do not follow a reassigned name
+    verification: automated-test
+    description: |
+      WHEN a second subject signs in under a name whose role a first subject has used THEN it holds no role until the name is granted again
+    revision: "0.7.0"

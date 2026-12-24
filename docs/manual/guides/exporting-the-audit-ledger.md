@@ -236,6 +236,11 @@ single-statement inserts that commit in milliseconds, so the settling window has
 orders of magnitude of headroom, and the price is bounded staleness instead of a
 silently skipped entry.
 
+A transaction that holds a sequence for longer than the lag is covered too: before
+reading, the exporter takes a share lock on the ledger, which waits for writers in
+flight, and exports nothing past what was committed then. If a writer holds on for
+more than two seconds the pass exports nothing and tries again.
+
 !!! warning "Do not tune the lag to zero"
 
     A shorter lag narrows the settling window; zero removes it, and the export

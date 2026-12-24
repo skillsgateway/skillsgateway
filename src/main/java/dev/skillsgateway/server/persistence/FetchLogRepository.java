@@ -10,10 +10,14 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.LongSupplier;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Append-only fetch ledger: this repository intentionally offers no update or delete. */
 @Repository
@@ -21,8 +25,11 @@ public class FetchLogRepository {
 
     private final JdbcClient jdbc;
 
-    public FetchLogRepository(JdbcClient jdbc) {
+    private final TransactionTemplate transaction;
+
+    public FetchLogRepository(JdbcClient jdbc, PlatformTransactionManager transactions) {
         this.jdbc = jdbc;
+        this.transaction = new TransactionTemplate(transactions);
     }
 
     public void append(String source, String principal, String marketplace, String event, String ref, String sha) {
@@ -437,6 +444,23 @@ public class FetchLogRepository {
                 .param("limit", limit)
                 .query(Long.class)
                 .single();
+    }
+
+    /**
+     * A sequence at or below which every entry is committed or never will be, or empty when a writer
+     * held on too long to tell. A sequence is taken before its transaction commits, so a reader that
+     * moved past an uncommitted one would never see it: the share lock waits those writers out.
+     */
+    public OptionalLong settledMaxId() {
+        try {
+            return OptionalLong.of(transaction.execute(status -> {
+                jdbc.sql("SET LOCAL lock_timeout = '2s'").update();
+                jdbc.sql("LOCK TABLE fetch_log IN SHARE MODE").update();
+                return maxId();
+            }));
+        } catch (DataAccessException busy) {
+            return OptionalLong.empty();
+        }
     }
 
     /** Highest ledger sequence written so far; 0 when the ledger is empty. */

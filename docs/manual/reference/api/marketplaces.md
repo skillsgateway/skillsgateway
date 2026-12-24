@@ -1378,6 +1378,7 @@ and the individual `results`.
 | --- | --- |
 | 200 | What the pass re-vetted and concluded. |
 | 404 | Unknown marketplace. |
+| 409 | A pass of this marketplace is running, or ran by request within the last minute. |
 
 ### `GET /snapshots/{id}/fetchers`
 

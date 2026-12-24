@@ -526,7 +526,9 @@ skills-gateway:
   nothing, and a redirect off the registered URL's origin is refused whether
   or not a credential applies (GW_INGEST_0075 — An upstream listing or fetch
   never leaves the registered URL's origin). The forge metadata lookup and external plugin sources are always
-  anonymous.
+  anonymous. An external source fetched over HTTPS without a proxy must be
+  connected at an address the gateway checked; over plain HTTP, or through a
+  proxy, the address is not held to the check.
 - **Rotation is a restart.** The list is read once, at startup. A GitHub App's
   installation tokens renew by themselves; its key is changed by a restart.
 

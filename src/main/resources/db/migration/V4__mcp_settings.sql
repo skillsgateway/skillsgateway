@@ -45,3 +45,12 @@ ALTER TABLE vetting_waivers ADD COLUMN accepted_collisions TEXT;
 ALTER TABLE audit_sinks ADD COLUMN exported_position BIGINT NOT NULL DEFAULT 0;
 UPDATE audit_sinks SET exported_position = cursor_position;
 ALTER TABLE webhook_deliveries ADD COLUMN audit_after BIGINT;
+
+-- Whose a principal name is at an issuer, so stored roles do not follow a reassigned name.
+CREATE TABLE principal_bindings (
+    principal TEXT NOT NULL,
+    issuer TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    bound_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (principal, issuer)
+);

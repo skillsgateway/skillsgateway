@@ -6195,7 +6195,7 @@
                 }
               }
             },
-            "description": "A pass of this marketplace is already running"
+            "description": "A pass of this marketplace is running, or ran by request within a minute"
           }
         },
         "summary": "Re-vet every approved snapshot of a marketplace now",

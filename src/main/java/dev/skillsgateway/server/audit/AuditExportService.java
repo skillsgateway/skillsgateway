@@ -307,7 +307,8 @@ public class AuditExportService {
      * written so it can be announced in a response header rather than a trailer.
      */
     public long exportEndCursor(long after, int limit) {
-        return fetchLogRepository.cursorAfter(after, cutoff(), limit);
+        long settled = fetchLogRepository.settledMaxId().orElse(after);
+        return Math.max(after, Math.min(settled, fetchLogRepository.cursorAfter(after, cutoff(), limit)));
     }
 
     /**
@@ -368,8 +369,11 @@ public class AuditExportService {
         if (deliveryRepository.hasUndeliveredAttemptedAuditBatch(sink.subscriberId())) {
             return Optional.empty();
         }
+        long settled = fetchLogRepository.settledMaxId().orElse(sink.cursorPosition());
         List<FetchLogRepository.AuditEntry> entries =
-                fetchLogRepository.entriesAfter(sink.cursorPosition(), cutoff(), sink.batchSize());
+                fetchLogRepository.entriesAfter(sink.cursorPosition(), cutoff(), sink.batchSize()).stream()
+                        .filter(entry -> entry.id() <= settled)
+                        .toList();
         if (entries.isEmpty()) {
             return Optional.empty();
         }
