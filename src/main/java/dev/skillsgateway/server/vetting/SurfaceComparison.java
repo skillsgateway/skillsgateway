@@ -320,7 +320,8 @@ public final class SurfaceComparison {
                                 str(hook.matcher()),
                                 hook.type(),
                                 str(hook.runs()),
-                                str(hook.declaredBy())),
+                                str(hook.declaredBy()),
+                                hook.location().replaceFirst(":\\d+$", "")),
                         "hook on %s, declared by %s".formatted(hook.event(), describeOwner(root, hook.declaredBy())));
                 launchTargets.addAll(targets(files.paths(), root, hook.runs()));
             }
@@ -427,6 +428,7 @@ public final class SurfaceComparison {
         if (parsed.malformed()) {
             return path + ": its frontmatter could not be read";
         }
+        otherFrontmatter(path, new String(content, StandardCharsets.UTF_8), key, kind, declarations);
         Object declared = parsed.absent() ? null : parsed.fields().get(key);
         // Aliases make a nested value expand without bound when it is printed (GW_VETTING_0083).
         if (declared != null && !namesOnly(declared)) {
@@ -438,6 +440,48 @@ public final class SurfaceComparison {
                     "%s of %s %s".formatted(key, kind, path));
         }
         return null;
+    }
+
+    /** Keys that only describe; any other top-level frontmatter key is compared as written. */
+    private static final Set<String> DESCRIPTIVE_KEYS =
+            Set.of("name", "description", "version", "license", "author", "tags", "metadata", "argument-hint");
+
+    private static void otherFrontmatter(
+            String path, String text, String compared, String kind, Map<String, String> declarations) {
+        List<String> lines = text.lines().toList();
+        if (lines.isEmpty() || !lines.getFirst().strip().equals("---")) {
+            return;
+        }
+        String key = null;
+        StringBuilder block = new StringBuilder();
+        for (int i = 1; i <= lines.size(); i++) {
+            String line = i < lines.size() ? lines.get(i) : "---";
+            boolean end = line.strip().equals("---");
+            boolean continued =
+                    !end && (line.isBlank() || Character.isWhitespace(line.charAt(0)) || line.startsWith("-"));
+            if (continued) {
+                if (key != null) {
+                    block.append(line).append('\n');
+                }
+                continue;
+            }
+            if (key != null) {
+                declarations.put(
+                        String.join(
+                                "\u0000",
+                                kind + " frontmatter",
+                                path,
+                                block.toString().strip()),
+                        "%s of %s %s".formatted(key, kind, path));
+            }
+            if (end) {
+                return;
+            }
+            int colon = line.indexOf(':');
+            String name = colon < 0 ? line.strip() : line.substring(0, colon).strip();
+            key = DESCRIPTIVE_KEYS.contains(name) || name.equals(compared) || name.startsWith("#") ? null : name;
+            block = new StringBuilder(line).append('\n');
+        }
     }
 
     /** The {@code !`…`} commands of one skill or command file are surface, though its text is inert. */
