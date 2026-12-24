@@ -11,6 +11,7 @@ import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.storage.GitObjectTransfer;
 import dev.skillsgateway.server.storage.GitStorage;
 import dev.skillsgateway.server.storage.RefTransitions;
+import dev.skillsgateway.server.storage.ServedContentChangedEvent;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.IOException;
@@ -38,6 +39,8 @@ import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -79,6 +82,9 @@ public class CatalogService {
 
     /** How many times a rebuild recomposes after losing the race to commit before it gives up. */
     private static final int MAX_REBUILD_ATTEMPTS = 5;
+
+    @Autowired(required = false)
+    private ApplicationEventPublisher events;
 
     public CatalogService(
             GitStorage storage,
@@ -247,6 +253,10 @@ public class CatalogService {
                     if (commit.isPresent()) {
                         pruneInternalRefs(catalog);
                         announce(collisions);
+                        // A mirror of the catalog follows it like any other served name.
+                        if (events != null) {
+                            events.publishEvent(new ServedContentChangedEvent(name(), "catalog-rebuilt"));
+                        }
                         return new CatalogInfo(name(), commit.get().name(), Instant.now(), constituents, collisions);
                     }
                     if (attempt >= MAX_REBUILD_ATTEMPTS) {

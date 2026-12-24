@@ -2,6 +2,7 @@ package dev.skillsgateway.server.mirror;
 
 import dev.skillsgateway.server.admin.AdminAuditLogger;
 import dev.skillsgateway.server.config.SkillsGatewayProperties;
+import dev.skillsgateway.server.ingestion.UpstreamOriginFactory;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.persistence.SnapshotRepository;
 import dev.skillsgateway.server.storage.GitStorage;
@@ -28,6 +29,7 @@ import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.transport.PushResult;
 import org.eclipse.jgit.transport.RemoteRefUpdate;
 import org.eclipse.jgit.transport.Transport;
+import org.eclipse.jgit.transport.TransportHttp;
 import org.eclipse.jgit.transport.URIish;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -552,13 +554,20 @@ public class ForgeMirrorService {
             SortedSet<String> deleted = new TreeSet<>();
             for (Map.Entry<String, ObjectId> ref : served.entrySet()) {
                 if (!ref.getValue().equals(mirrored.get(ref.getKey()))) {
-                    updates.add(new RemoteRefUpdate(published, ref.getKey(), ref.getKey(), true, null, null));
+                    // Only over what was just read, so a replica that moved the ref meanwhile is not overwritten.
+                    updates.add(new RemoteRefUpdate(
+                            published,
+                            ref.getKey(),
+                            ref.getKey(),
+                            true,
+                            null,
+                            mirrored.getOrDefault(ref.getKey(), ObjectId.zeroId())));
                     pushed.add(ref.getKey());
                 }
             }
             for (String ref : mirrored.keySet()) {
                 if (!served.containsKey(ref)) {
-                    updates.add(new RemoteRefUpdate(published, (String) null, ref, true, null, null));
+                    updates.add(new RemoteRefUpdate(published, (String) null, ref, true, null, mirrored.get(ref)));
                     deleted.add(ref);
                 }
             }
@@ -638,6 +647,7 @@ public class ForgeMirrorService {
 
     private void push(Repository published, List<RemoteRefUpdate> updates) throws IOException, URISyntaxException {
         try (Transport transport = Transport.open(published, new URIish(target.url()))) {
+            pinToTarget(transport);
             transport.setCredentialsProvider(target.credentials());
             transport.setTimeout(target.timeoutSeconds());
             PushResult result = transport.push(NullProgressMonitor.INSTANCE, updates);
@@ -696,6 +706,7 @@ public class ForgeMirrorService {
             Git.lsRemoteRepository()
                     .setRemote(target.url())
                     .setCredentialsProvider(target.credentials())
+                    .setTransportConfigCallback(this::pinToTarget)
                     .setTimeout(target.timeoutSeconds())
                     .callAsMap()
                     .forEach((name, ref) -> {
@@ -707,6 +718,13 @@ public class ForgeMirrorService {
             throw new IOException(e.getMessage(), e);
         }
         return refs;
+    }
+
+    /** The target's credential follows no redirect off its own scheme, host and port. */
+    private void pinToTarget(Transport transport) {
+        if (transport instanceof TransportHttp http) {
+            http.setHttpConnectionFactory(new UpstreamOriginFactory(target.url(), null, new AtomicReference<>()));
+        }
     }
 
     private static String name(ObjectId id) {

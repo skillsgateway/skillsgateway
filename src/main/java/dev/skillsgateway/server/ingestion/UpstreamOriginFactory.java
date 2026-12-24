@@ -16,7 +16,7 @@ import org.eclipse.jgit.transport.http.JDKHttpConnectionFactory;
  * (GW_INGEST_0075). JGit takes each redirect hop through {@code create}, so a hop elsewhere is
  * refused before anything connects to it; the JDK is never allowed to take a hop itself.
  */
-final class UpstreamOriginFactory implements HttpConnectionFactory {
+public final class UpstreamOriginFactory implements HttpConnectionFactory {
 
     private static final JDKHttpConnectionFactory JDK = new JDKHttpConnectionFactory();
 
@@ -32,7 +32,8 @@ final class UpstreamOriginFactory implements HttpConnectionFactory {
      * {@code credentialed} attaches the selected credential, or is {@code null} for an anonymous
      * upstream; {@code movedTo} receives the first request that left the registered repository's path.
      */
-    UpstreamOriginFactory(String registeredUrl, HttpConnectionFactory credentialed, AtomicReference<String> movedTo) {
+    public UpstreamOriginFactory(
+            String registeredUrl, HttpConnectionFactory credentialed, AtomicReference<String> movedTo) {
         this.registeredUrl = registeredUrl;
         URL origin = parse(registeredUrl);
         this.scheme = origin == null ? null : origin.getProtocol().toLowerCase(Locale.ROOT);

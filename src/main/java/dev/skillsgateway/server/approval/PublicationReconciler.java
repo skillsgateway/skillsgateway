@@ -1,6 +1,7 @@
 package dev.skillsgateway.server.approval;
 
 import dev.skillsgateway.server.admin.AdminAuditLogger;
+import dev.skillsgateway.server.catalog.CatalogService;
 import dev.skillsgateway.server.persistence.ActorType;
 import dev.skillsgateway.server.persistence.Marketplace;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
@@ -20,6 +21,7 @@ import org.eclipse.jgit.lib.Repository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -81,7 +83,18 @@ public class PublicationReconciler implements SmartInitializingSingleton {
     @Requirements({"GW_APPROVAL_0014"})
     public void afterSingletonsInstantiated() {
         reconcile("startup");
+        // A withdrawal cut short by a crash leaves the catalog holding what was withdrawn.
+        if (catalogService != null) {
+            catalogService.rebuildAfterWithdrawal();
+        }
     }
+
+    @Autowired
+    void setCatalogService(CatalogService catalogService) {
+        this.catalogService = catalogService;
+    }
+
+    private CatalogService catalogService;
 
     /**
      * Compares what the database says is approved against what storage is serving, per marketplace.

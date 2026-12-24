@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.net.Proxy;
 import java.net.URL;
 import java.util.Locale;
+import java.util.function.Supplier;
 import org.eclipse.jgit.transport.http.HttpConnection;
 import org.eclipse.jgit.transport.http.HttpConnectionFactory;
 import org.eclipse.jgit.transport.http.JDKHttpConnectionFactory;
@@ -63,6 +64,7 @@ final class GuardedHttpConnectionFactory implements HttpConnectionFactory {
     private final int readTimeoutMillis;
 
     private volatile String violation;
+    private Supplier<String> overdue = () -> null;
     private int redirects;
     private long receivedBytes;
 
@@ -85,6 +87,11 @@ final class GuardedHttpConnectionFactory implements HttpConnectionFactory {
         this.originPort = parsed == null ? -1 : effectivePort(parsed);
     }
 
+    /** Checked on every request and read, so a source that trickles cannot outlast the deadline. */
+    void stopWhen(Supplier<String> overdue) {
+        this.overdue = overdue;
+    }
+
     /** The first refusal this factory made, or {@code null}. */
     String violation() {
         return violation;
@@ -103,7 +110,8 @@ final class GuardedHttpConnectionFactory implements HttpConnectionFactory {
     @Override
     @Requirements({"GW_INGEST_0025", "GW_INGEST_0026.1"})
     public HttpConnection create(URL url, Proxy proxy) throws IOException {
-        String refusal = refuse(url);
+        String late = overdue.get();
+        String refusal = late != null ? late : refuse(url);
         if (refusal != null) {
             throw refused(refusal);
         }
@@ -245,6 +253,10 @@ final class GuardedHttpConnectionFactory implements HttpConnectionFactory {
         @Requirements({"GW_INGEST_0026.1"})
         private void count(int bytes) throws IOException {
             receivedBytes += bytes;
+            String late = overdue.get();
+            if (late != null) {
+                throw refused(late);
+            }
             if (receivedBytes > maxReceivedBytes) {
                 throw refused(
                         "the source sent more than the %d bytes permitted for one source".formatted(maxReceivedBytes));

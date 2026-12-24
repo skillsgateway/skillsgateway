@@ -180,6 +180,7 @@ public class ExternalSourceResolver {
                 budget.maxReceivedBytes(),
                 timeoutSeconds * 1000,
                 timeoutSeconds * 1000);
+        guard.stopWhen(budget::expired);
         try (Git git = new Git(quarantine)) {
             harden(
                             git.fetch()
@@ -274,8 +275,8 @@ public class ExternalSourceResolver {
     }
 
     private Duration remaining(ResolutionBudget budget) {
-        Duration configured = properties.ingestion().externalSources().budgets().deadline();
-        return configured.isZero() ? Duration.ofSeconds(1) : configured;
+        Duration left = budget.timeLeft();
+        return left.isZero() ? Duration.ofSeconds(1) : left;
     }
 
     /**
