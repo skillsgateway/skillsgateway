@@ -5626,7 +5626,7 @@ cases:
       A newcomer approved under a path waiver adds a second colliding name, and approval of that snapshot is refused.
     revision: "0.7.0"
 
-  - id: SVC_GW_AUTH_0098
+  - id: SVC_GW_AUTH_0124
     requirement_ids: ["GW_AUTH_0098"]
     title: Self-minted tokens stay within the caller's marketplace reach
     verification: automated-test
