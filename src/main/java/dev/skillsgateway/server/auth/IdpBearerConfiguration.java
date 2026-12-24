@@ -15,6 +15,7 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
@@ -90,7 +91,11 @@ public class IdpBearerConfiguration {
                 audience);
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                new JwtTimestampValidator(), new JwtIssuerValidator(issuer.trim()), audienceValidator(audience)));
+                new JwtTimestampValidator(),
+                // The timestamp check passes a token that never expires.
+                new JwtClaimValidator<Object>("exp", expiry -> expiry != null),
+                new JwtIssuerValidator(issuer.trim()),
+                audienceValidator(audience)));
         return decoder;
     }
 

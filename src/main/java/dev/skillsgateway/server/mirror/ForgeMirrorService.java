@@ -659,8 +659,14 @@ public class ForgeMirrorService {
 
     private Map<String, ObjectId> servedRefs() throws IOException {
         try (Repository published = storage.published(target.marketplace())) {
-            return servedRefs(published);
+            return gone() ? new LinkedHashMap<>() : servedRefs(published);
         }
+    }
+
+    /** A removed marketplace: what it left in storage is served to nobody, so to no mirror either. */
+    private boolean gone() {
+        return marketplaces.findByName(target.marketplace()).isEmpty()
+                && !marketplaces.retiredByName(target.marketplace()).isEmpty();
     }
 
     /** Exactly what the facade advertises, read from the same predicate the facade filters with. */

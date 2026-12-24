@@ -407,8 +407,13 @@ public class FetchLogRepository {
      * from a {@code BIGSERIAL}, which is assigned before commit, so without the cutoff a reader
      * could advance past a concurrently-inserted lower id and never see it again.
      */
+    /** Sequence and time can disagree, so nothing past an unsettled entry is handed out: it would be skipped. */
+    private static final String BELOW_UNSETTLED = " AND id < COALESCE((SELECT MIN(id) FROM fetch_log"
+            + " WHERE id > :cursor AND ts > :cutoff), 9223372036854775807)";
+
     public List<AuditEntry> entriesAfter(long cursor, Instant cutoff, int limit) {
-        return jdbc.sql("SELECT * FROM fetch_log WHERE id > :cursor AND ts <= :cutoff ORDER BY id LIMIT :limit")
+        return jdbc.sql("SELECT * FROM fetch_log WHERE id > :cursor AND ts <= :cutoff" + BELOW_UNSETTLED
+                        + " ORDER BY id LIMIT :limit")
                 .param("cursor", cursor)
                 .param("cutoff", cutoff.atOffset(ZoneOffset.UTC))
                 .param("limit", limit)
@@ -423,7 +428,8 @@ public class FetchLogRepository {
      */
     public long cursorAfter(long cursor, Instant cutoff, int limit) {
         return jdbc.sql("SELECT COALESCE(MAX(id), :cursor) FROM (SELECT id FROM fetch_log"
-                        + " WHERE id > :cursor AND ts <= :cutoff ORDER BY id LIMIT :limit) page")
+                        + " WHERE id > :cursor AND ts <= :cutoff" + BELOW_UNSETTLED
+                        + " ORDER BY id LIMIT :limit) page")
                 .param("cursor", cursor)
                 .param("cutoff", cutoff.atOffset(ZoneOffset.UTC))
                 .param("limit", limit)

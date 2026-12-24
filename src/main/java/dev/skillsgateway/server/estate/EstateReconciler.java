@@ -236,6 +236,11 @@ public class EstateReconciler {
         }
         Marketplace stored = existing.get();
         List<String> changes = new ArrayList<>();
+        // An off switch goes first, so a refusal below does not leave automatic approval on.
+        autoApproval
+                .filter(request -> Boolean.FALSE.equals(request.enabled()))
+                .flatMap(request -> reconcileAutoApproval(declared.name(), request))
+                .ifPresent(changes::add);
         // Through the API's URL correction (GW_INGEST_0066), whose refusals are this entry's failure:
         // a marketplace with a snapshot, and a declared null URL.
         if (!Objects.equals(stored.url(), declared.url())) {

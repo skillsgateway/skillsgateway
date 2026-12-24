@@ -659,7 +659,8 @@ public class SnapshotRepository {
                 + " LEFT JOIN snapshot_revocation_reversals r ON r.snapshot_id = s.id"
                 + " WHERE (m.name, s.sha) IN (" + tuples + ")"
                 + " ORDER BY m.name, s.sha, (m.deleted_at IS NULL AND s.state = 'approved') DESC,"
-                + " (m.deleted_at IS NOT NULL) DESC, m.id DESC");
+                // A removed marketplace's revocation is not hidden by another's held copy.
+                + " (s.state = 'revoked') DESC, (m.deleted_at IS NOT NULL) DESC, m.id DESC");
         for (int i = 0; i < pairs.size(); i++) {
             spec = spec.param("m" + i, pairs.get(i).marketplace())
                     .param("s" + i, pairs.get(i).sha());
