@@ -8,6 +8,7 @@ import static dev.skillsgateway.server.mcp.McpWithheldSkill.TOO_MANY_FILES;
 import static dev.skillsgateway.server.mcp.McpWithheldSkill.URI_COLLISION;
 
 import dev.skillsgateway.server.ingestion.BoundedTree;
+import dev.skillsgateway.server.ingestion.PluginComponents;
 import dev.skillsgateway.server.ingestion.SkillLayout;
 import dev.skillsgateway.server.policy.SkillFrontmatter;
 import io.github.reqstool.annotations.Requirements;
@@ -74,6 +75,11 @@ final class McpSkillPolicy {
             if (!McpUris.isServable(path.substring(prefix))) {
                 return new Withheld(INVALID_PATH);
             }
+        }
+        // Far past any real instruction file, and parsed whole.
+        if (reader.getObjectSize(files.get(skill.skillMd()).id(), Constants.OBJ_BLOB)
+                > PluginComponents.MAX_DECLARATION_BYTES) {
+            return new Withheld(TOO_LARGE);
         }
         byte[] skillMd =
                 reader.open(files.get(skill.skillMd()).id(), Constants.OBJ_BLOB).getCachedBytes(Integer.MAX_VALUE);

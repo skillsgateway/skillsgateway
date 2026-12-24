@@ -610,14 +610,23 @@ public class ExecutableSurfaceVetter implements Vetter {
                         launchedText(next);
                     }
                 }
-                if (content == null || next.depth() >= MAX_DEPTH) {
+                if (content == null) {
                     continue;
                 }
                 String directory = next.path().contains("/")
                         ? next.path().substring(0, next.path().lastIndexOf('/'))
                         : "";
                 for (String path : references(content, root, directory)) {
-                    queue.add(new Launched(path, next.depth() + 1));
+                    if (next.depth() < MAX_DEPTH) {
+                        queue.add(new Launched(path, next.depth() + 1));
+                    } else if (server == null && !visited.contains(path)) {
+                        add(new Finding(
+                                "hook-target-unscanned",
+                                Severity.MEDIUM,
+                                next.path(),
+                                "names further files past the depth that is followed, which no rule read"));
+                        break;
+                    }
                 }
             }
         }
@@ -794,8 +803,13 @@ public class ExecutableSurfaceVetter implements Vetter {
         String program = program(words.getFirst());
         for (int i = 1; i < words.size() - 1; i++) {
             String flag = words.get(i).toLowerCase(Locale.ROOT);
-            if (SHELLS.contains(program) && flag.matches("-[a-z]*c")) {
-                return words.get(i + 1);
+            if (SHELLS.contains(program) && flag.matches("-[a-z]*c[a-z]*")) {
+                // Further options may stand between the flag and the script.
+                int script = i + 1;
+                while (script < words.size() - 1 && words.get(script).startsWith("-")) {
+                    script++;
+                }
+                return words.get(script);
             }
             if ((program.equals("cmd") && (flag.equals("/c") || flag.equals("/k")))
                     || ((program.equals("powershell") || program.equals("pwsh"))
@@ -822,6 +836,10 @@ public class ExecutableSurfaceVetter implements Vetter {
             operand = 2;
         }
         while (operand < words.size() && words.get(operand).startsWith("-")) {
+            // These name a package to fetch, whatever the operand after them is.
+            if (words.get(operand).matches("(-p|--package|--from|--with|--with-requirements)(=.*)?")) {
+                return false;
+            }
             operand++;
         }
         if (operand >= words.size()) {

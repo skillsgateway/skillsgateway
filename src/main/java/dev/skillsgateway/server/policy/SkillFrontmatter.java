@@ -236,7 +236,10 @@ public final class SkillFrontmatter {
             if (c == '(') {
                 depth++;
             } else if (c == ')') {
-                depth = Math.max(0, depth - 1);
+                if (depth == 0) {
+                    throw new PolicyEvaluationException("allowed-tools has an unmatched parenthesis");
+                }
+                depth--;
             }
             if ((c == ',' || Character.isWhitespace(c)) && depth == 0) {
                 append(tools, current);
@@ -244,6 +247,10 @@ public final class SkillFrontmatter {
             } else {
                 current.append(c);
             }
+        }
+        if (depth != 0) {
+            // It would swallow every tool named after it.
+            throw new PolicyEvaluationException("allowed-tools has an unmatched parenthesis");
         }
         append(tools, current);
         return List.copyOf(tools);

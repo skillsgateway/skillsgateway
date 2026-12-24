@@ -25,8 +25,10 @@ import org.springframework.stereotype.Component;
 public class SecretScanVetter implements Vetter {
 
     /** Assignment-shaped candidates: the value is entropy-tested rather than shape-tested. */
-    private static final Pattern ASSIGNED_SECRET =
-            Pattern.compile("(?i)\\b(api[_-]?key|secret|token|password|passwd|credential|private[_-]?key)\\b"
+    private static final Pattern ASSIGNED_SECRET = Pattern.compile(
+            // Names such as DB_PASSWORD or client_secret_value hold a secret too.
+            "(?i)(?<![\\w-])[\\w-]{0,40}?(api[_-]?key|secret|token|password|passwd|credential|private[_-]?key)"
+                    + "[\\w-]{0,40}"
                     + "\\s*[:=]\\s*[\"']?([A-Za-z0-9+/=_\\-]{24,})[\"']?");
 
     /** Above this, an assignment-shaped value is random enough to be a real credential. */
