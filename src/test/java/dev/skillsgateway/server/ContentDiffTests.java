@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import dev.skillsgateway.server.approval.RevocationService;
 import dev.skillsgateway.server.persistence.Snapshot;
 import io.github.reqstool.annotations.SVCs;
 import java.io.IOException;
@@ -48,6 +49,9 @@ class ContentDiffTests extends AbstractGatewayTest {
               ]
             }
             """;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private RevocationService revocationService;
 
     @Test
     @SVCs({"SVC_GW_INGEST_0022"})
@@ -186,5 +190,9 @@ class ContentDiffTests extends AbstractGatewayTest {
         assertThat(this.<String>values(diff(next), "$.plugins[*].skills[?(@.name == 'added')].status"))
                 .isNotEmpty()
                 .doesNotContain("unchanged");
+        // The catalog is shared by every suite: a marketplace left claiming one name twice would
+        // collide in each later rebuild.
+        revocationService.revoke(
+                registered.snapshot().id(), "test over", RevocationService.ServeAfter.NOTHING, "diff-test");
     }
 }
