@@ -332,9 +332,13 @@ public class ApprovalService {
             // publication lock (GW_APPROVAL_0032): a withdrawal waits for both, or this waits for it and
             // the compare-and-set decision refuses. Publication is one seam operation
             // (GW_FACADE_0015), and a refusal rolls the decision back with it (GW_APPROVAL_0012).
+            boolean overridden = override != null;
+            List<WaiverEvaluation.Suppression> judged = applied;
             decided = publicationLock.holding(marketplace.id(), () -> {
-                Snapshot transitioned = nameCollisionGate.guarded(
-                        current, () -> snapshotRepository.decide(current, Snapshot.APPROVED, reviewer));
+                Snapshot transitioned = nameCollisionGate.guarded(current, () -> {
+                    requireStillClear(current, marketplace, reviewer, overridden, judged);
+                    return snapshotRepository.decide(current, Snapshot.APPROVED, reviewer);
+                });
                 try {
                     storage.commitPublication(marketplace.name(), transitioned.sha());
                 } catch (IOException | RuntimeException publishFailed) {
@@ -618,6 +622,24 @@ public class ApprovalService {
                     snapshot.sha(),
                     "mode=ENFORCE, refused, conflicts=" + FourEyesGate.describe(refused.conflicts()));
             throw refused;
+        }
+    }
+
+    /** A waiver may be revoked, expire or appear while the approval waits for the lock. */
+    private void requireStillClear(
+            Snapshot current,
+            Marketplace marketplace,
+            String reviewer,
+            boolean overridden,
+            List<WaiverEvaluation.Suppression> judged) {
+        WaiverEvaluation.Effect effect = waiverService.evaluate(current);
+        if (effect.blocked() && !overridden) {
+            throw new VettingBlockedException(current.id(), effect.blockingVetters(), effect.uncovered());
+        }
+        List<WaiverEvaluation.Suppression> now =
+                concat(effect.suppressions(), requireNoNameCollision(current, marketplace, reviewer));
+        if (!judged.containsAll(now)) {
+            requireFourEyes(current, marketplace, now, reviewer);
         }
     }
 

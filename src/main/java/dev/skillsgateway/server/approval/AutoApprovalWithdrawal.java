@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,6 +37,8 @@ public class AutoApprovalWithdrawal {
     private final ServedTip servedTip;
     private final RevocationService revocationService;
     private final AutoApprovalSettingService settingService;
+
+    private static final Logger log = LoggerFactory.getLogger(AutoApprovalWithdrawal.class);
 
     public AutoApprovalWithdrawal(
             SnapshotRepository snapshotRepository,
@@ -95,7 +99,8 @@ public class AutoApprovalWithdrawal {
         if (request.serveAfter() == null) {
             throw unprocessable("serveAfter is required: previous_approved or nothing");
         }
-        List<Snapshot> doomed = snapshotRepository.approvedBySince(AutoApprovalService.ACTOR, request.since());
+        List<Snapshot> doomed =
+                new ArrayList<>(snapshotRepository.approvedBySince(AutoApprovalService.ACTOR, request.since()));
         Set<Long> ids = doomed.stream().map(Snapshot::id).collect(Collectors.toSet());
         Map<Long, String> names = new HashMap<>();
         for (Snapshot snapshot : doomed) {
@@ -116,13 +121,28 @@ public class AutoApprovalWithdrawal {
         // Read first: each withdrawal below turns its marketplace's automatic approval off.
         Set<String> automatic =
                 names.values().stream().filter(settingService::enabled).collect(Collectors.toSet());
+        // Off first, so nothing more is approved automatically while the withdrawals run; what was
+        // approved in the meantime is withdrawn with the rest.
+        automatic.forEach(
+                name -> settingService.turnOffAfterWithdrawal(name, administrator, "withdrawn: " + request.reason()));
+        for (Snapshot late : snapshotRepository.approvedBySince(AutoApprovalService.ACTOR, request.since())) {
+            if (names.containsKey(late.marketplaceId()) && ids.add(late.id())) {
+                doomed.add(late);
+            }
+        }
         List<Withdrawn> withdrawn = new ArrayList<>();
+        RuntimeException failure = null;
         for (Snapshot snapshot : doomed) {
             ServeAfter choice = served(snapshot, names) ? request.serveAfter() : ServeAfter.NOTHING;
             RevocationService.Revoked revoked;
             try {
                 revoked = revocationService.revoke(snapshot.id(), request.reason(), choice, administrator, ids);
             } catch (NotApprovedException withdrawnMeanwhile) {
+                continue;
+            } catch (RuntimeException failed) {
+                // The rest are still withdrawn; the first failure is reported at the end.
+                log.error("could not withdraw snapshot {}", snapshot.id(), failed);
+                failure = failure == null ? failed : failure;
                 continue;
             }
             Snapshot nowServing = servedTip
@@ -136,9 +156,9 @@ public class AutoApprovalWithdrawal {
                 .distinct()
                 .filter(automatic::contains)
                 .toList();
-        // A marketplace whose snapshots were all withdrawn meanwhile is not left on either.
-        automatic.forEach(
-                name -> settingService.turnOffAfterWithdrawal(name, administrator, "withdrawn: " + request.reason()));
+        if (failure != null) {
+            throw failure;
+        }
         return new WithdrawResponse(withdrawn, turnedOff);
     }
 

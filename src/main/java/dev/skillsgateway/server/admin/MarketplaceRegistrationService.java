@@ -12,6 +12,8 @@ import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.persistence.Snapshot;
 import dev.skillsgateway.server.persistence.SnapshotRepository;
 import dev.skillsgateway.server.storage.GitStorage;
+import dev.skillsgateway.server.vetting.Waiver;
+import dev.skillsgateway.server.vetting.WaiverService;
 import dev.skillsgateway.server.webhook.WebhookEvent;
 import dev.skillsgateway.server.webhook.WebhookService;
 import io.github.reqstool.annotations.Requirements;
@@ -25,6 +27,7 @@ import java.util.stream.Stream;
 import org.eclipse.jgit.lib.Repository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -73,6 +76,9 @@ public class MarketplaceRegistrationService {
     private final SnapshotRepository snapshotRepository;
     private final UpstreamGit upstreamGit;
     private final UpstreamCredentials upstreamCredentials;
+
+    @Autowired
+    private WaiverService waiverService;
 
     public MarketplaceRegistrationService(
             AutoApprovalSettingService autoApprovalSettingService,
@@ -188,6 +194,15 @@ public class MarketplaceRegistrationService {
         }
         Marketplace changed = marketplaceRepository.findById(current.id()).orElseThrow();
         autoApprovalSettingService.turnOffAfterUrlChange(changed, actor);
+        // What was accepted or switched off for the old upstream says nothing about the new one.
+        for (Waiver waiver : waiverService.byMarketplace(changed.id())) {
+            if (waiver.revokedAt() == null) {
+                waiverService.revoke(waiver.id(), actor);
+            }
+        }
+        for (String vetter : marketplaceRepository.dropDisabledVetterToggles(changed.id())) {
+            auditLogger.record(actor, changed, EVENT_URL_CHANGED, null, "vetter re-enabled: " + vetter);
+        }
         auditLogger.record(
                 actor,
                 changed,
