@@ -4,7 +4,7 @@ import { VisibleText } from "@/components/visible-text";
 /** Inline spans: `code`, **bold**, *italic*, and [text](url) shown inertly as "text (url)". */
 function inline(text: string, key: number): ReactNode {
   const parts: ReactNode[] = [];
-  const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*]+\*)|(\[[^\]]+\]\([^)]+\))/g;
+  const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*]+\*)|(\[[^\][]{1,500}\]\([^)\n]{1,2000}\))/g;
   let last = 0;
   let index = 0;
   for (const match of text.matchAll(pattern)) {

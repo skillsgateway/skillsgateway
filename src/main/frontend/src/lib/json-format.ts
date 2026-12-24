@@ -21,6 +21,8 @@ export function formatJson(text: string, indent = "  "): string | null {
         i++;
         continue;
       }
+      // Indentation grows with depth, so a deeply nested file is shown as stored instead.
+      if (open.length >= 100) return null;
       open.push(closer[token]!);
       out += token + line();
     } else if (token === "}" || token === "]") {

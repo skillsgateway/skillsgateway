@@ -1,3 +1,4 @@
+import { VisibleText } from "@/components/visible-text";
 import { toast } from "sonner";
 import {
   useBulkMcpSettings,
@@ -177,7 +178,7 @@ export function McpSettingsCard({
                   key={skill.skill}
                   className="rounded-md border bg-muted px-2 py-0.5 text-xs"
                 >
-                  {skill.skill}: {withheldReasonText(skill.reason)}
+                  <VisibleText text={skill.skill} />: {withheldReasonText(skill.reason)}
                 </li>
               ))}
             </ul>

@@ -1,3 +1,4 @@
+import { showControls } from "@/lib/visible-controls";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -133,7 +134,7 @@ function MarketplaceAudit({ name }: { name: string }) {
                       {sha ? sha.slice(0, 12) : "—"}
                     </TableCell>
                     <TableCell className="text-xs whitespace-normal break-words text-muted-foreground">
-                      {row.detail ? String(row.detail) : "—"}
+                      {row.detail ? <VisibleText text={String(row.detail)} /> : "—"}
                     </TableCell>
                   </TableRow>
                 );
@@ -533,7 +534,7 @@ export function MarketplaceLayout() {
         // Open what arrived on Review, rather than leave it to be found.
         if (startedHere.current === name) void navigate(`/marketplaces/${name}?snapshot=${last.snapshotId}`);
       } else if (last?.outcome === "failed") {
-        toast.error(`Ingest failed: ${last.reason}`);
+        toast.error(`Ingest failed: ${showControls(String(last.reason))}`);
       }
       startedHere.current = null;
     }
@@ -614,7 +615,7 @@ export function MarketplaceLayout() {
               className="break-words text-sm text-destructive"
             >
               Last ingest failed <Timestamp value={marketplace.lastIngestAt} relative />:{" "}
-              {marketplace.lastIngestReason}
+              <VisibleText text={marketplace.lastIngestReason} />
             </p>
           ) : null}
           {running ? <IngestProgress running={running} /> : null}

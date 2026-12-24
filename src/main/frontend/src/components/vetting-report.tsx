@@ -1,3 +1,5 @@
+import { showControls } from "@/lib/visible-controls";
+import { VisibleText } from "@/components/visible-text";
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -311,12 +313,12 @@ export function WaiveForm({
             ) : null}
             <option value="snapshot">Every {rule} finding in this snapshot</option>
             {pathable ? (
-              <option value="path">Every {rule} finding under {path || "—"}, in later snapshots too</option>
+              <option value="path">Every {rule} finding under {showControls(path) || "—"}, in later snapshots too</option>
             ) : null}
           </select>
           <p className="text-sm" aria-live="polite">
             This waiver covers {findings} in this snapshot
-            {choice === "path" ? `, and any under ${path || "—"} in later snapshots` : null}.
+            {choice === "path" ? `, and any under ${showControls(path) || "—"} in later snapshots` : null}.
           </p>
         </div>
         <ExpiryField terms={terms} idBase={idBase} hintId={hintId} />
@@ -373,7 +375,9 @@ function groupKey(vetter: string | undefined, group: FindingGroup) {
 
 /** "rule at path:line" for one location, "rule at N locations" for several. */
 function groupName(rule: string, locations: string[]) {
-  return locations.length > 1 ? `${rule} at ${locations.length} locations` : `${rule} at ${locations[0] ?? "—"}`;
+  return locations.length > 1
+    ? `${rule} at ${locations.length} locations`
+    : `${rule} at ${showControls(locations[0] ?? "—")}`;
 }
 
 interface Selection {
@@ -444,7 +448,7 @@ function GroupRow({
           <span className="font-mono text-xs break-all text-muted-foreground">
             {locations.length > 0 ? <FindingLocation location={first} /> : first}
           </span>
-          <span className="text-muted-foreground">{group.message}</span>
+          <span className="text-muted-foreground"><VisibleText text={group.message} /></span>
           {waived ? (
             <Badge variant="secondary">
               waived by {covering[0]!.approvedBy} until{" "}
@@ -647,7 +651,7 @@ function VerdictCard({
           <span className="text-xs text-muted-foreground">recorded {verdict.state}</span>
         ) : null}
         {summary.count ? <span className="text-xs text-muted-foreground">{summary.count}</span> : null}
-        {summary.detail ? <span className="text-xs text-muted-foreground">{summary.detail}</span> : null}
+        {summary.detail ? <span className="text-xs text-muted-foreground"><VisibleText text={summary.detail} /></span> : null}
       </div>
       {groups.length > 0 ? (
         <ul className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
@@ -693,7 +697,7 @@ function WaiverList({ waivers }: { waivers: Waiver[] }) {
             </Badge>
             <span className="font-mono text-xs">{waiver.ruleId}</span>
             <span className="font-mono text-xs break-all text-muted-foreground">
-              {waiver.scope === "snapshot" ? "snapshot" : "path"}: {waiver.scopeValue}
+              {waiver.scope === "snapshot" ? "snapshot" : "path"}: <VisibleText text={waiver.scopeValue} />
             </span>
             <span className="text-muted-foreground">{waiver.justification}</span>
             <span className="text-xs text-muted-foreground">

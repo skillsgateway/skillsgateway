@@ -1,3 +1,4 @@
+import { VisibleText } from "@/components/visible-text";
 import {
   type ColumnDef,
   type ColumnFiltersState,
@@ -258,7 +259,7 @@ function LedgerTable({ rows }: { rows: AuditRow[] }) {
         enableSorting: false,
         cell: ({ getValue }) => (
           <span className="block min-w-48 text-xs whitespace-normal wrap-anywhere text-muted-foreground">
-            {getValue<string>()}
+            <VisibleText text={getValue<string>()} />
           </span>
         ),
       },

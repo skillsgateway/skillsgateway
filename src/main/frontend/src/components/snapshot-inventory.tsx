@@ -35,12 +35,14 @@ function HookRow({ hook }: { hook: Hook }) {
           <VisibleText text={trigger} />
         </span>
         <span className="text-muted-foreground">
-          {hook.type}
-          {hook.declaredBy && hook.declaredBy !== "plugin" ? ` · declared by ${hook.declaredBy}` : null}
+          <VisibleText text={hook.type} />
+          {hook.declaredBy && hook.declaredBy !== "plugin" ? (
+            <VisibleText text={` · declared by ${hook.declaredBy}`} />
+          ) : null}
         </span>
       </div>
       {hook.runs ? (
-        <code className="block font-mono break-all">
+        <code className="block font-mono break-all whitespace-pre-wrap">
           <VisibleText text={hook.runs} />
         </code>
       ) : null}

@@ -1,3 +1,4 @@
+import { VisibleText } from "@/components/visible-text";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
@@ -118,7 +119,7 @@ function GroupLine({
       <span className="font-mono text-xs break-all text-muted-foreground">
         <FindingLocations locations={locations} />
       </span>
-      <span className="text-muted-foreground">{group.message}</span>
+      <span className="text-muted-foreground"><VisibleText text={group.message} /></span>
       {waived ? (
         <Badge variant="secondary">
           waived by {covering[0]!.approvedBy} until <Timestamp value={covering[0]!.expiresAt} dayOnly />
@@ -165,7 +166,7 @@ function NodeDetail({
           <p className="text-sm text-muted-foreground">{node.vetter.description}</p>
         ) : null}
         {summary.count ? <p className="text-sm text-muted-foreground">{summary.count}</p> : null}
-        {summary.detail ? <p className="text-sm text-muted-foreground">{summary.detail}</p> : null}
+        {summary.detail ? <p className="text-sm text-muted-foreground"><VisibleText text={summary.detail} /></p> : null}
         {node.state === "not reached" ? (
           <p className="text-sm text-muted-foreground">
             The chain stopped before this vetter and it was not run, so nothing here has been
@@ -247,7 +248,7 @@ function NodeDetail({
                   <span className="font-mono text-xs break-all text-muted-foreground">
                     <FindingLocations locations={finding.locations ?? (finding.location ? [finding.location] : [])} />
                   </span>
-                  <span className="text-muted-foreground">{finding.message}</span>
+                  <span className="text-muted-foreground"><VisibleText text={finding.message} /></span>
                 </FindingRow>
               ))}
             </FindingRows>
