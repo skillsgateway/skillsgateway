@@ -372,10 +372,14 @@ public class SnapshotRepository {
      */
     @Requirements({"GW_APPROVAL_0017"})
     public Optional<Snapshot> administrativeRevocationOf(long marketplaceId, String sha) {
-        return jdbc.sql("SELECT * FROM snapshots WHERE marketplace_id = :marketplaceId AND sha = :sha"
-                        + " AND state = :revoked::snapshot_state"
-                        + " AND revoked_kind = :kind::snapshot_revocation_kind"
-                        + " ORDER BY revoked_at DESC LIMIT 1")
+        // A removed marketplace of the same name leaves its withdrawals behind, except the ones the
+        // removal itself made.
+        return jdbc.sql("SELECT s.* FROM snapshots s JOIN marketplaces m ON m.id = s.marketplace_id"
+                        + " JOIN marketplaces live ON live.id = :marketplaceId AND live.name = m.name"
+                        + " WHERE s.sha = :sha AND s.state = :revoked::snapshot_state"
+                        + " AND s.revoked_kind = :kind::snapshot_revocation_kind"
+                        + " AND (m.id = live.id OR NOT s.revoked_by_removal)"
+                        + " ORDER BY s.revoked_at DESC LIMIT 1")
                 .param("marketplaceId", marketplaceId)
                 .param("sha", sha)
                 .param("revoked", Snapshot.REVOKED)
@@ -573,6 +577,13 @@ public class SnapshotRepository {
                 .param("limit", limit)
                 .query(Snapshot.class)
                 .list();
+    }
+
+    /** Marks a withdrawal as the removal's own, which a successor of the name does not inherit. */
+    public void markRevokedByRemoval(long id) {
+        jdbc.sql("UPDATE snapshots SET revoked_by_removal = TRUE WHERE id = :id")
+                .param("id", id)
+                .update();
     }
 
     /** Takes a kept record out of the purge queue once its content is gone (GW_RETENTION_0008). */

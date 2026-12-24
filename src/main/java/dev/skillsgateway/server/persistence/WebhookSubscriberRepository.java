@@ -17,6 +17,23 @@ public class WebhookSubscriberRepository {
         this.jdbc = jdbc;
     }
 
+    /** Records the machine credential that registered the subscriber. */
+    public void attribute(long id, long tokenId) {
+        jdbc.sql("UPDATE webhook_subscribers SET created_by_token = :token WHERE id = :id")
+                .param("token", tokenId)
+                .param("id", id)
+                .update();
+    }
+
+    /** Disables what a credential registered, and returns their names. */
+    public List<String> disableRegisteredBy(long tokenId) {
+        return jdbc.sql("UPDATE webhook_subscribers SET enabled = FALSE"
+                        + " WHERE created_by_token = :token AND enabled RETURNING name")
+                .param("token", tokenId)
+                .query(String.class)
+                .list();
+    }
+
     public WebhookSubscriber create(String name, String url, String secret, List<String> events) {
         return jdbc.sql("INSERT INTO webhook_subscribers (name, url, secret, events, enabled, created_at)"
                         + " VALUES (:name, :url, :secret, :events::text[], TRUE, :now) RETURNING *")

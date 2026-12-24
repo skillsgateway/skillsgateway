@@ -252,7 +252,9 @@ public class FetchLogRepository {
         // Bound to the marketplace (GW_AUTH_0056): one commit served by two marketplaces reached two
         // audiences, and this report is read by one marketplace's approver.
         return jdbc.sql("SELECT principal, COUNT(*) AS fetches, MAX(ts) AS last_fetch FROM fetch_log"
-                        + " WHERE marketplace_id = :marketplaceId AND sha = :sha"
+                        + " WHERE (marketplace_id = :marketplaceId AND sha = :sha"
+                        + " OR event = 'upload-pack' AND sha IN (SELECT catalog_sha FROM catalog_constituents"
+                        + " WHERE marketplace_id = :marketplaceId AND sha = :sha))"
                         + " AND (event = 'upload-pack' OR " + mcpDelivery("fetch_log") + ")"
                         + " AND principal IS NOT NULL GROUP BY principal ORDER BY MAX(ts) DESC")
                 .param("marketplaceId", marketplaceId)

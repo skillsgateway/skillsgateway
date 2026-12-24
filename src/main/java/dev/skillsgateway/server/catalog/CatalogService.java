@@ -251,6 +251,7 @@ public class CatalogService {
                             collisions,
                             startedFrom == null ? null : startedFrom.getObjectId());
                     if (commit.isPresent()) {
+                        recordConstituents(commit.get().name(), constituents);
                         pruneInternalRefs(catalog);
                         announce(collisions);
                         // A mirror of the catalog follows it like any other served name.
@@ -265,6 +266,16 @@ public class CatalogService {
                     }
                 }
             }
+        }
+    }
+
+    /** So the affected-identities report can name who received a commit through this revision. */
+    private void recordConstituents(String catalogSha, List<Constituent> constituents) {
+        for (Constituent constituent : constituents) {
+            marketplaceRepository
+                    .findByName(constituent.marketplace())
+                    .ifPresent(marketplace -> marketplaceRepository.recordCatalogConstituent(
+                            catalogSha, marketplace.id(), constituent.sha()));
         }
     }
 

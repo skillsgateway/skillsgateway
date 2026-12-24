@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
@@ -59,6 +61,9 @@ public class FourEyesGate {
 
     private final SkillsGatewayProperties properties;
 
+    @Autowired(required = false)
+    private JdbcClient jdbc;
+
     public FourEyesGate(SkillsGatewayProperties properties) {
         this.properties = properties;
     }
@@ -86,10 +91,11 @@ public class FourEyesGate {
             return List.of();
         }
         List<FourEyesConflictException.Conflict> conflicts = new ArrayList<>();
-        if (marketplace != null && sameIdentity(marketplace.registeredBy(), reviewer)) {
+        if (marketplace != null
+                && (sameIdentity(marketplace.registeredBy(), reviewer) || owns(reviewer, marketplace.registeredBy()))) {
             conflicts.add(new FourEyesConflictException.Conflict(ROLE_REGISTERED_BY, reviewer, null));
         }
-        if (sameIdentity(snapshot.ingestedBy(), reviewer)) {
+        if ((sameIdentity(snapshot.ingestedBy(), reviewer) || owns(reviewer, snapshot.ingestedBy()))) {
             conflicts.add(new FourEyesConflictException.Conflict(ROLE_INGESTED_BY, reviewer, null));
         }
         // One conflict per waiver, not per suppressed finding: a single acceptance covering four
@@ -97,7 +103,8 @@ public class FourEyesGate {
         Set<Long> seen = new LinkedHashSet<>();
         for (WaiverEvaluation.Suppression suppression :
                 applied == null ? List.<WaiverEvaluation.Suppression>of() : applied) {
-            if (sameIdentity(suppression.approvedBy(), reviewer) && seen.add(suppression.waiverId())) {
+            if ((sameIdentity(suppression.approvedBy(), reviewer) || owns(reviewer, suppression.approvedBy()))
+                    && seen.add(suppression.waiverId())) {
                 conflicts.add(
                         new FourEyesConflictException.Conflict(ROLE_WAIVER_AUTHOR, reviewer, suppression.waiverId()));
             }
@@ -118,9 +125,21 @@ public class FourEyesGate {
         if (grantor == null || grantor.isBlank() || EstateReconciler.ACTOR.equals(grantor)) {
             return List.of();
         }
-        return sameIdentity(marketplace.registeredBy(), grantor)
+        return sameIdentity(marketplace.registeredBy(), grantor) || owns(grantor, marketplace.registeredBy())
                 ? List.of(new FourEyesConflictException.Conflict(ROLE_REGISTERED_BY, grantor, null))
                 : List.of();
+    }
+
+    /** A machine credential acts for whoever provisioned it, so that person is not a second one. */
+    private boolean owns(String reviewer, String actor) {
+        return jdbc != null
+                && actor != null
+                && jdbc.sql("SELECT EXISTS (SELECT 1 FROM access_tokens WHERE principal = :actor"
+                                + " AND machine_owner = :reviewer)")
+                        .param("actor", actor)
+                        .param("reviewer", reviewer)
+                        .query(Boolean.class)
+                        .single();
     }
 
     /**

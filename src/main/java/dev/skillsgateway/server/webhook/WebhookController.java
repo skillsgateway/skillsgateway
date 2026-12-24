@@ -1,8 +1,10 @@
 package dev.skillsgateway.server.webhook;
 
 import dev.skillsgateway.server.admin.AdminAuditLogger;
+import dev.skillsgateway.server.auth.MachineApiAuthentication;
 import dev.skillsgateway.server.persistence.WebhookDelivery;
 import dev.skillsgateway.server.persistence.WebhookSubscriber;
+import dev.skillsgateway.server.persistence.WebhookSubscriberRepository;
 import dev.skillsgateway.server.roles.RoleService;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.Operation;
@@ -12,6 +14,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -38,6 +41,9 @@ public class WebhookController {
     private final WebhookService webhookService;
     private final AdminAuditLogger auditLogger;
     private final RoleService roleService;
+
+    @Autowired
+    private WebhookSubscriberRepository subscribers;
 
     public WebhookController(WebhookService webhookService, AdminAuditLogger auditLogger, RoleService roleService) {
         this.webhookService = webhookService;
@@ -109,6 +115,9 @@ public class WebhookController {
         roleService.requireAdmin(authentication);
         WebhookService.CreatedSubscriber created = webhookService.register(
                 request.name(), request.url(), request.events(), null, authentication.getName());
+        if (authentication instanceof MachineApiAuthentication machine) {
+            subscribers.attribute(created.id(), machine.token().id());
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 

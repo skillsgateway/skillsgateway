@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAnySetter;
 import dev.skillsgateway.server.admin.AdminAuditLogger;
 import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.persistence.AccessToken;
+import dev.skillsgateway.server.persistence.WebhookSubscriberRepository;
 import dev.skillsgateway.server.roles.RoleService;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.Operation;
@@ -56,6 +57,9 @@ public class MachineTokenController {
 
     @Autowired
     private SkillsGatewayProperties properties;
+
+    @Autowired
+    private WebhookSubscriberRepository subscribers;
 
     public MachineTokenController(TokenService tokenService, RoleService roleService, AdminAuditLogger auditLogger) {
         this.tokenService = tokenService;
@@ -319,6 +323,16 @@ public class MachineTokenController {
                 "machine-credential-revoked",
                 null,
                 "credential %d '%s' principal=%s".formatted(id, credential.name(), credential.principal()));
+        // What it registered would otherwise keep receiving after the credential is gone.
+        List<String> disabled = subscribers.disableRegisteredBy(id);
+        if (!disabled.isEmpty()) {
+            auditLogger.record(
+                    authentication.getName(),
+                    NO_MARKETPLACE,
+                    "machine-credential-revoked",
+                    null,
+                    "disabled subscribers it registered: " + String.join(",", disabled));
+        }
         return ResponseEntity.noContent().build();
     }
 

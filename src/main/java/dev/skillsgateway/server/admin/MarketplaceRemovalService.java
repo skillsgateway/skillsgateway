@@ -96,6 +96,7 @@ public class MarketplaceRemovalService {
                         WITHDRAWAL_REASON_PREFIX + stated,
                         RevocationService.ServeAfter.NOTHING,
                         administrator);
+                snapshotRepository.markRevokedByRemoval(snapshot.id());
                 withdrawn.add(snapshot.id());
             } catch (NotApprovedException alreadyWithdrawn) {
                 // A concurrent withdrawal got there first; the snapshot is withdrawn either way.
