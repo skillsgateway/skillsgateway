@@ -28,6 +28,9 @@ public class SnapshotContentResolver {
     /** Above the SHAs an estate delivers in years: a report pass larger than the cap misses on every entry. */
     static final int MAX_ENTRIES = 8192;
 
+    /** Plugins and skills held across all entries, so large marketplaces cannot fill the heap. */
+    private static final int MAX_WEIGHT = 200_000;
+
     private final SnapshotContentService contentService;
     private final Counter hits;
     private final Counter misses;
@@ -37,6 +40,10 @@ public class SnapshotContentResolver {
             return size() > MAX_ENTRIES;
         }
     };
+
+    private static long weight(List<PluginContent> plugins) {
+        return plugins.stream().mapToLong(plugin -> 1 + plugin.skills().size()).sum();
+    }
 
     public SnapshotContentResolver(SnapshotContentService contentService, MeterRegistry meters) {
         this.contentService = contentService;
@@ -76,6 +83,14 @@ public class SnapshotContentResolver {
             resolved.ifPresent(plugins -> {
                 synchronized (cache) {
                     cache.put(key, plugins);
+                    long weight = cache.values().stream()
+                            .mapToLong(SnapshotContentResolver::weight)
+                            .sum();
+                    var eldest = cache.values().iterator();
+                    while (weight > MAX_WEIGHT && eldest.hasNext()) {
+                        weight -= weight(eldest.next());
+                        eldest.remove();
+                    }
                 }
             });
             return resolved;
