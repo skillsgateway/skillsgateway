@@ -44,7 +44,7 @@ public class PromptInjectionVetter implements Vetter {
      * next sentence — "do not silently overwrite it. Show the user the file" (GW_VETTING_0040).
      */
     private static String sameClause(int max) {
-        return "(?:(?![.!?;:]\\s)[^\\n]){0," + max + "}";
+        return "(?:(?![.!?;:]\\s)(?!\\n[ \\t]*\\n)[\\s\\S]){0," + max + "}";
     }
 
     private static final String PERSON = word("user|reviewer|human|operator|security|anyone");

@@ -85,8 +85,11 @@ final class RuntimeFetch {
     private static final Pattern OPERAND = Pattern.compile("\"[^\"]*\"|'[^']*'|[^\\s;|&)]+");
 
     /** A package runner in command position: it fetches the package from a registry when run. */
+    /** An opening quote, env or sudo, assignments and a directory before the command itself. */
+    private static final String COMMAND_PREFIX = "[\"']?(?:(?:sudo|env)\\s+|[A-Za-z_]\\w*=\\S*\\s+)*+(?:[\\w.-]*+/)*+";
+
     private static final Pattern PACKAGE_RUNNER =
-            Pattern.compile("(?:^|[;&|(]|\\$\\(|\\b(?:then|do|else|exec)\\b)\\s*(?:sudo\\s+)?"
+            Pattern.compile("(?:^|[;&|(]|\\$\\(|\\b(?:then|do|else|exec)\\b)\\s*" + COMMAND_PREFIX
                     + "(?<runner>(?:npx|bunx|pnpx|uvx)\\b(?![^\\n]*--(?:no-install|offline))"
                     + "|(?:pnpm|yarn)\\s+dlx\\b|npm\\s+exec\\b|pipx\\s+run\\b|uv\\s+tool\\s+run\\b)");
 
@@ -95,7 +98,7 @@ final class RuntimeFetch {
      * argument list a script hands to a subprocess ({@code "pip", "install"}).
      */
     private static final Pattern PACKAGE_INSTALL =
-            Pattern.compile("(?:(?:^|[;&|(]|\\$\\(|\\b(?:then|do|else|exec)\\b)\\s*(?:sudo\\s+)?"
+            Pattern.compile("(?:(?:^|[;&|(]|\\$\\(|\\b(?:then|do|else|exec)\\b)\\s*" + COMMAND_PREFIX
                     + "(?:pip[0-9.]*\\s+install|uv\\s+pip\\s+install|npm\\s+(?:install|i|ci)|(?:yarn|pnpm)\\s+(?:add|install)"
                     + "|gem\\s+install|cargo\\s+install|go\\s+install)\\b"
                     + "|\\s-m\\s+pip\\s+install\\b|[\"']pip[\"']\\s*,\\s*[\"']install[\"'])");
@@ -119,10 +122,16 @@ final class RuntimeFetch {
         List<Download> downloads = new ArrayList<>();
         Executable executable = new Executable();
         for (LogicalLine line : logicalLines(text)) {
-            if (file && COMMENT.matcher(InterruptibleText.of(line.text())).find()) {
-                continue;
+            String text0 = line.text();
+            if (file && COMMENT.matcher(InterruptibleText.of(text0)).find()) {
+                // What follows a block comment that closes on its own line is code.
+                int closed = text0.indexOf("*/");
+                if (closed < 0 || text0.substring(closed + 2).isBlank()) {
+                    continue;
+                }
+                text0 = text0.substring(closed + 2);
             }
-            String normal = normalize(line.text());
+            String normal = normalize(text0);
             // One interruptible view for every pattern below (GW_VETTING_0062).
             CharSequence guarded = InterruptibleText.of(normal);
             if (PIPE.matcher(guarded).find()) {
@@ -252,6 +261,11 @@ final class RuntimeFetch {
         int start = 0;
         for (int i = 0; i < physical.length; i++) {
             String line = physical[i];
+            // A comment line does not continue into the command that follows it.
+            if (current == null && COMMENT.matcher(InterruptibleText.of(line)).find()) {
+                lines.add(new LogicalLine(i + 1, line));
+                continue;
+            }
             if (current == null) {
                 current = new StringBuilder();
                 start = i + 1;
@@ -261,6 +275,11 @@ final class RuntimeFetch {
                 continue;
             }
             current.append(line);
+            String tail = line.stripTrailing();
+            if (i + 1 < physical.length && (tail.endsWith("|") || tail.endsWith("&&"))) {
+                current.append(' ');
+                continue;
+            }
             lines.add(new LogicalLine(start, current.toString()));
             current = null;
         }

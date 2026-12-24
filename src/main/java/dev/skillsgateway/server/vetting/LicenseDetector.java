@@ -34,7 +34,7 @@ final class LicenseDetector {
             Pattern.compile("(?i)(?:^|/)(license|licence|copying|copying3|unlicense)(?:\\.[a-z0-9]+)?$");
 
     /** A file's own declaration wins outright over fingerprinting its prose. */
-    private static final Pattern SPDX_TAG = Pattern.compile("SPDX-License-Identifier:\\s*([A-Za-z0-9.+-]+)");
+    private static final Pattern SPDX_TAG = Pattern.compile("SPDX-License-Identifier:[ \\t]*([A-Za-z0-9.+() \\t-]+)");
 
     /**
      * The fingerprint table: a distinctive phrase of each canonical license text, matched as a
@@ -129,8 +129,11 @@ final class LicenseDetector {
         }
         Matcher tag = SPDX_TAG.matcher(InterruptibleText.of(text));
         if (tag.find()) {
-            String declared = tag.group(1);
-            return new Detection(Source.FILE, path, KNOWN_IDS.get(declared.toLowerCase(Locale.ROOT)), declared);
+            String declared = tag.group(1).strip();
+            // An expression names several licences, so none of them alone describes the file.
+            String base = declared.toLowerCase(Locale.ROOT).replaceFirst("(-only|-or-later|\\+)$", "");
+            String known = KNOWN_IDS.getOrDefault(declared.toLowerCase(Locale.ROOT), KNOWN_IDS.get(base));
+            return new Detection(Source.FILE, path, known, declared);
         }
         String normalized = text.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
         for (Map.Entry<String, String> fingerprint : FINGERPRINTS) {
