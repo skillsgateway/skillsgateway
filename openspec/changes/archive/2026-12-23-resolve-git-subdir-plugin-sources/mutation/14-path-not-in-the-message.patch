@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/ingestion/ManifestRewriter.java b/src/main/java/dev/skillsgateway/server/ingestion/ManifestRewriter.java
+index fde1b9e4..5ff2cc6f 100644
+--- a/src/main/java/dev/skillsgateway/server/ingestion/ManifestRewriter.java
++++ b/src/main/java/dev/skillsgateway/server/ingestion/ManifestRewriter.java
+@@ -311,7 +311,7 @@ public class ManifestRewriter {
+             // Only git-subdir grafts carry a path, so every other composite's message, and with it
+             // its commit id, is byte-identical to the one this rewriter produced before paths
+             // existed (GW_INGEST_0077.4). Last on the line: a path may contain a space.
+-            if (graft.path() != null) {
++            if (false) {
+                 message.append(" path=").append(graft.path());
+             }
+             message.append('\n');

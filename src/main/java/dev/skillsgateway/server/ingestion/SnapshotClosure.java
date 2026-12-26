@@ -56,6 +56,11 @@ public record SnapshotClosure(
             @Schema(description = "The commit the manifest pinned, or null")
             String declaredSha,
 
+            @Schema(
+                    description = "The subdirectory of the repository a git-subdir source names, or null"
+                            + " for a source whose whole repository is grafted")
+            String declaredPath,
+
             @Schema(description = "The clone URL the source was resolved through")
             String cloneUrl,
 
@@ -74,10 +79,44 @@ public record SnapshotClosure(
             @Schema(description = "Decompressed size of the grafted tree, measured at resolution")
             long inflatedBytes) {
 
+        /** A member whose source names no subdirectory: every source type but git-subdir. */
+        public Member(
+                String pluginName,
+                String sourceType,
+                String declaredSource,
+                String declaredRef,
+                String declaredSha,
+                String cloneUrl,
+                String resolvedSha,
+                String treeSha,
+                String graftPath,
+                long objectCount,
+                long inflatedBytes) {
+            this(
+                    pluginName,
+                    sourceType,
+                    declaredSource,
+                    declaredRef,
+                    declaredSha,
+                    null,
+                    cloneUrl,
+                    resolvedSha,
+                    treeSha,
+                    graftPath,
+                    objectCount,
+                    inflatedBytes);
+        }
+
         /**
          * The member's fields, length-framed and in declaration order. Framing is what keeps two
          * adjacent fields from being read as one: without it {@code "toolsg" + "ithub"} and
          * {@code "tools" + "github"} would be the same bytes.
+         *
+         * <p>The declared path is framed only when present (GW_INGEST_0077.4). Framing it always
+         * would add a null marker to every member, changing the digest of every closure recorded
+         * from then on against the identical closures recorded before, and breaking the one lookup
+         * by digest that equal resolutions share. It stays unambiguous: the framing makes the
+         * member a sequence of tokens, and a sequence of twelve is never one of eleven.
          */
         String canonical() {
             StringBuilder out = new StringBuilder();
@@ -86,6 +125,9 @@ public record SnapshotClosure(
             frame(out, declaredSource);
             frame(out, declaredRef);
             frame(out, declaredSha);
+            if (declaredPath != null) {
+                frame(out, declaredPath);
+            }
             frame(out, cloneUrl);
             frame(out, resolvedSha);
             frame(out, treeSha);
@@ -106,7 +148,7 @@ public record SnapshotClosure(
      * member's canonical line in sorted order. Sorting is what makes member order irrelevant;
      * framing is what makes every field count and nothing else.
      */
-    @Requirements({"GW_INGEST_0030.1"})
+    @Requirements({"GW_INGEST_0030.1", "GW_INGEST_0077.4"})
     public String digest() {
         StringBuilder canonical = new StringBuilder();
         frame(canonical, upstreamSha);

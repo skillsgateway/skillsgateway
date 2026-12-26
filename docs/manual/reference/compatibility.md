@@ -62,7 +62,8 @@ An unconfigured gateway accepts **local sources only**, and that is the default.
 | --- | --- |
 | Relative path inside the marketplace repository | **Accepted** |
 | `github` | **Rejected fail-closed** unless `skills-gateway.ingestion.external-sources.enabled` is set; when it is, resolved and rewritten — see below |
-| `git`/`url`, `git-subdir` | **Rejected fail-closed**. Not in the shipped `allowed-types`, and nothing resolves them yet |
+| `git-subdir` | **Rejected fail-closed** unless external sources are enabled and `git-subdir` is in `allowed-types`; when it is, only the named subdirectory is resolved and rewritten — see below |
+| `git`/`url` | **Rejected fail-closed**. Not in the shipped `allowed-types`, and not yet documented as resolved |
 | `npm`, `archive` | **Rejected fail-closed**, permanently: no configuration admits them |
 | A source declaring a `ref` or a `sha` | **Rejected fail-closed**, naming the field. This gateway resolves at the remote's default branch head, and resolving a pinned source somewhere else would serve a commit the manifest did not name |
 | Anything else — an unrecognised type, an object with no type, a value that is neither a path nor an object | **Rejected fail-closed**, with the form named in the snapshot's violation |
@@ -79,6 +80,26 @@ rewrites the served manifest so that plugin's `source` is
 `./_plugins/<plugin name>`. The snapshot is that composite commit, parented on
 the upstream commit. So the property above holds for an enabled gateway too —
 every URL a client dereferences resolves inside the gateway.
+
+A `git-subdir` source (`{"source": "git-subdir", "url": …, "path": …}`), once
+an operator adds it to `allowed-types`, is fetched the same way through the same
+guards, but only the directory at `path` in the resolved commit is grafted. That
+directory is the plugin's root in the served snapshot, and nothing else in the
+repository is served, vetted or approved with it: a development `.mcp.json` at
+the repository root stays out. The path must be a plain relative path in
+canonical form, checked before anything is fetched: not empty, no leading `/`,
+no backslash or control character (C0, DEL or C1), and no empty, `.` or `..` segment (so
+`./plugin` and `plugin/` are refused; write `plugin`). A path that does not
+exist at the resolved commit, names a file, or is reached through a symbolic
+link or a submodule entry rejects the snapshot. The whole repository head is
+still fetched into quarantine, so the fetch-level limits apply to the whole
+repository: `max-received-bytes`, the redirect limit and the deadline, and the
+expansion ratio's denominator is the bytes received for that whole fetch. The
+content bounds (`max-inflated-bytes`, `max-objects`, `max-blob-bytes`,
+`max-tree-depth`, and the closure total) are measured over the grafted
+subdirectory only, so a small plugin in a large repository is not refused for
+content the gateway never serves. The URL comes from the manifest rather than from `github-base-url`, so
+set `allowed-hosts` when you enable it.
 
 The invariant that governs both cases: a snapshot is held, and therefore
 approvable, only when every source it declares resolves inside the snapshot the

@@ -2593,6 +2593,10 @@
             "description": "The clone URL the source was resolved through",
             "type": "string"
           },
+          "declaredPath": {
+            "description": "The subdirectory of the repository a git-subdir source names, or null for a source whose whole repository is grafted",
+            "type": "string"
+          },
           "declaredRef": {
             "description": "The ref the manifest pinned, or null",
             "type": "string"

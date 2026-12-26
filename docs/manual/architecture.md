@@ -214,12 +214,15 @@ flowchart LR
   marketplace repo, parses the manifest, **resolves every plugin
   source** (relative paths, external git URLs, GitHub refs), and snapshots the
   whole closure into content-addressed storage keyed by commit SHA.
-  **Shipped scope: local sources by default, `github` when enabled.** Plugins
+  **Shipped scope: local sources by default; `github` when enabled, and
+  `git-subdir` when also added to `allowed-types`.** Plugins
   must live inside the marketplace repo as relative paths unless
   `skills-gateway.ingestion.external-sources` is enabled, which it is not by
-  default; `git`, `git-subdir`, `npm` and `archive` remain rejected fail-closed
+  default; `git`, `npm` and `archive` remain rejected fail-closed
   at ingestion, and `npm` and `archive` permanently so. An enabled gateway
-  fetches an admitted `github` source into quarantine, grafts it under
+  fetches an admitted `github` or `git-subdir` source's repository head into
+  quarantine, grafts it (for `git-subdir`, only the subdirectory its `path`
+  names) under
   `_plugins/<name>/` and rewrites `.claude-plugin/marketplace.json` so every
   source is a path inside the snapshot — one deterministic composite commit,
   parented on the ingested upstream commit so the manifest as upstream declared
@@ -578,11 +581,11 @@ reference transitions at all — see
   into admission (typed source model, configuration gate defaulting to
   disabled) then resolution (composite rewrite), separated by the
   held-only-if-gateway-local invariant so T4 stays closed across the reversal.
-  *Implemented:* admission, resolution of the `github` type with its address,
+  *Implemented:* admission, resolution of the `github` and `git-subdir` types with their address,
   redirect and resource policy, and the resolved closure as a queryable domain
   object with a closure-completeness gate on approval, all behind
   `enabled: false`. *Remaining:* the blast-radius re-vetting the closure query
-  enables, `git` and `git-subdir`, the egress proxy, connect-time address
+  enables, `git`, the egress proxy, connect-time address
   pinning, and declared-`ref`/`sha` pinning. Also in this phase: a
   vetter framework with automated vetting
   (scanners, LLM review, sandbox), approval workflow with

@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java b/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
+index 2865408f..8aad9003 100644
+--- a/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
++++ b/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
+@@ -280,7 +280,7 @@ public class ExternalSourceResolver {
+                                     source,
+                                     "path '%s' is reached through a symbolic link at '%s'".formatted(path, prefix)));
+                         }
+-                        if (mode == FileMode.GITLINK) {
++                        if (mode == FileMode.GITLINK && false) {
+                             return Selected.refused(refusal(
+                                     source,
+                                     "path '%s' is reached through a submodule at '%s'".formatted(path, prefix)));

@@ -17,6 +17,7 @@ import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.TransportCommand;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.FileMode;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.ObjectReader;
 import org.eclipse.jgit.lib.Ref;
@@ -77,6 +78,8 @@ public class ExternalSourceResolver {
             String pluginName,
             String sourceType,
             String declaredSource,
+            /* The subdirectory a git-subdir source names, or null: the tree is then the root. */
+            String declaredPath,
             String cloneUrl,
             ObjectId sha,
             ObjectId tree,
@@ -98,7 +101,14 @@ public class ExternalSourceResolver {
         }
     }
 
-    @Requirements({"GW_INGEST_0023", "GW_INGEST_0025", "GW_INGEST_0026"})
+    @Requirements({
+        "GW_INGEST_0023",
+        "GW_INGEST_0025",
+        "GW_INGEST_0026",
+        "GW_INGEST_0077",
+        "GW_INGEST_0077.2",
+        "GW_INGEST_0077.3"
+    })
     public Resolution resolve(Repository quarantine, List<ManifestPolicy.Admitted> admitted) {
         if (admitted.isEmpty()) {
             return new Resolution(List.of(), null);
@@ -112,9 +122,13 @@ public class ExternalSourceResolver {
                 budget.maxRedirects());
         SourceAddressPolicy addressPolicy = new SourceAddressPolicy(config.allowPrivateNetworks());
 
-        // Identical sources are fetched once. That is also the visited set a later increment needs
-        // if the closure ever goes deeper than one level.
-        Map<String, Resolved> byUrl = new LinkedHashMap<>();
+        // Identical clone URLs are fetched once. That is also the visited set a later increment
+        // needs if the closure ever goes deeper than one level.
+        Map<String, Fetched> byUrl = new LinkedHashMap<>();
+        // What one fetch contributes is decided per (clone URL, path): two github plugins on one URL
+        // are one contribution, measured once, while two git-subdir paths into one repository are
+        // two subtrees, each measured and each counted towards the closure.
+        Map<List<String>, Resolved> bySource = new LinkedHashMap<>();
         List<Resolved> resolved = new ArrayList<>();
         try {
             for (ManifestPolicy.Admitted source : admitted) {
@@ -122,12 +136,15 @@ public class ExternalSourceResolver {
                 if (expired != null) {
                     return Resolution.refused(expired);
                 }
-                Resolved already = byUrl.get(source.cloneUrl());
+                String path = source.source() instanceof PluginSource.GitSubdir subdir ? subdir.path() : null;
+                List<String> key = java.util.Arrays.asList(source.cloneUrl(), path);
+                Resolved already = bySource.get(key);
                 if (already != null) {
                     resolved.add(new Resolved(
                             source.pluginName(),
                             source.source().typeName(),
                             declared(source.source()),
+                            already.declaredPath(),
                             already.cloneUrl(),
                             already.sha(),
                             already.tree(),
@@ -135,16 +152,34 @@ public class ExternalSourceResolver {
                             already.inflatedBytes()));
                     continue;
                 }
-                Fetched fetched = fetch(quarantine, source, urlPolicy, addressPolicy, budget, byUrl.size());
-                if (fetched.violation() != null) {
-                    return Resolution.refused(fetched.violation());
+                Fetched fetched = byUrl.get(source.cloneUrl());
+                if (fetched == null) {
+                    fetched = fetch(quarantine, source, urlPolicy, addressPolicy, budget, byUrl.size());
+                    if (fetched.violation() != null) {
+                        return Resolution.refused(fetched.violation());
+                    }
+                    byUrl.put(source.cloneUrl(), fetched);
                 }
-                String overBudget = budget.accept(source.pluginName(), fetched.measurement());
+                Selected selected = select(quarantine, source, fetched, path);
+                if (selected.violation() != null) {
+                    return Resolution.refused(selected.violation());
+                }
+                String overBudget = budget.accept(source.pluginName(), selected.measurement());
                 if (overBudget != null) {
                     return Resolution.refused(overBudget);
                 }
-                byUrl.put(source.cloneUrl(), fetched.resolved());
-                resolved.add(fetched.resolved());
+                Resolved result = new Resolved(
+                        source.pluginName(),
+                        source.source().typeName(),
+                        declared(source.source()),
+                        path,
+                        source.cloneUrl(),
+                        fetched.sha(),
+                        selected.tree(),
+                        selected.measurement().objects(),
+                        selected.measurement().inflatedBytes());
+                bySource.put(key, result);
+                resolved.add(result);
             }
             return new Resolution(List.copyOf(resolved), null);
         } finally {
@@ -152,10 +187,19 @@ public class ExternalSourceResolver {
         }
     }
 
-    private record Fetched(Resolved resolved, ResolutionBudget.Measurement measurement, String violation) {
+    /** One fetched commit, with what the transfer cost: the received bytes belong to the fetch. */
+    private record Fetched(ObjectId sha, ObjectId root, long receivedBytes, String violation) {
 
         static Fetched refused(String violation) {
-            return new Fetched(null, null, violation);
+            return new Fetched(null, null, 0, violation);
+        }
+    }
+
+    /** The tree one source contributes out of a fetched commit, measured. */
+    private record Selected(ObjectId tree, ResolutionBudget.Measurement measurement, String violation) {
+
+        static Selected refused(String violation) {
+            return new Selected(null, null, violation);
         }
     }
 
@@ -203,22 +247,58 @@ public class ExternalSourceResolver {
             }
             try (RevWalk walk = new RevWalk(quarantine)) {
                 RevCommit commit = walk.parseCommit(sha);
-                ResolutionBudget.Measurement measurement = measure(quarantine, commit, guard.receivedBytes());
-                return new Fetched(
-                        new Resolved(
-                                source.pluginName(),
-                                source.source().typeName(),
-                                declared(source.source()),
-                                cloneUrl,
-                                sha,
-                                commit.getTree().getId(),
-                                measurement.objects(),
-                                measurement.inflatedBytes()),
-                        measurement,
-                        null);
+                return new Fetched(sha, commit.getTree().getId(), guard.receivedBytes(), null);
             }
         } catch (IOException e) {
             return Fetched.refused(refusal(source, "the fetched content could not be read (" + rootMessage(e) + ")"));
+        }
+    }
+
+    /**
+     * The tree this source grafts, and what it costs. The root for every source but git-subdir; for
+     * git-subdir the tree at its path, reached one segment at a time so that every step can be
+     * checked (GW_INGEST_0077.3). {@code TreeWalk.forPath} over the whole path would answer the
+     * final entry without saying what the walk passed through.
+     */
+    private Selected select(Repository quarantine, ManifestPolicy.Admitted source, Fetched fetched, String path) {
+        try {
+            ObjectId tree = fetched.root();
+            if (path != null) {
+                String[] segments = path.split("/");
+                for (int i = 0; i < segments.length; i++) {
+                    String prefix = String.join("/", java.util.Arrays.copyOfRange(segments, 0, i + 1));
+                    try (TreeWalk step = TreeWalk.forPath(quarantine, segments[i], tree)) {
+                        if (step == null) {
+                            return Selected.refused(refusal(
+                                    source,
+                                    "path '%s' does not exist at %s"
+                                            .formatted(path, fetched.sha().name())));
+                        }
+                        FileMode mode = step.getFileMode(0);
+                        if (mode == FileMode.SYMLINK) {
+                            return Selected.refused(refusal(
+                                    source,
+                                    "path '%s' is reached through a symbolic link at '%s'".formatted(path, prefix)));
+                        }
+                        if (mode == FileMode.GITLINK) {
+                            return Selected.refused(refusal(
+                                    source,
+                                    "path '%s' is reached through a submodule at '%s'".formatted(path, prefix)));
+                        }
+                        if (mode != FileMode.TREE) {
+                            return Selected.refused(refusal(
+                                    source,
+                                    i == segments.length - 1
+                                            ? "path '%s' is a file, not a directory".formatted(path)
+                                            : "path '%s' passes through a file at '%s'".formatted(path, prefix)));
+                        }
+                        tree = step.getObjectId(0);
+                    }
+                }
+            }
+            return new Selected(tree, measure(quarantine, tree, fetched.receivedBytes()), null);
+        } catch (IOException e) {
+            return Selected.refused(refusal(source, "the fetched content could not be read (" + rootMessage(e) + ")"));
         }
     }
 
@@ -240,11 +320,12 @@ public class ExternalSourceResolver {
     }
 
     /**
-     * What the fetched commit's content costs, walked once. This measures the tree that will be
-     * grafted rather than the whole fetched history: it is the content vetting, the inventory and
-     * the diff will all walk, and the received-byte budget is what bounds the transfer itself.
+     * What the grafted tree costs, walked once. This measures the tree that will be grafted — the
+     * commit's root, or a git-subdir source's subtree — rather than the whole fetched history: it
+     * is the content vetting, the inventory and the diff will all walk, and the received-byte
+     * budget is what bounds the transfer itself (GW_INGEST_0077.2).
      */
-    private static ResolutionBudget.Measurement measure(Repository repository, RevCommit commit, long receivedBytes)
+    private static ResolutionBudget.Measurement measure(Repository repository, ObjectId tree, long receivedBytes)
             throws IOException {
         long objects = 0;
         long inflated = 0;
@@ -252,7 +333,7 @@ public class ExternalSourceResolver {
         int depth = 0;
         try (ObjectReader reader = repository.newObjectReader();
                 TreeWalk walk = new TreeWalk(repository, reader)) {
-            walk.addTree(commit.getTree());
+            walk.addTree(tree);
             walk.setRecursive(false);
             while (walk.next()) {
                 objects++;
@@ -300,7 +381,8 @@ public class ExternalSourceResolver {
         return switch (source) {
             case PluginSource.GitHub github -> github.ownerRepo();
             case PluginSource.GitUrl url -> url.url();
-            case PluginSource.GitSubdir subdir -> subdir.url() + " " + subdir.path();
+            // The path is its own field (GW_INGEST_0077.4), so the declared source stays the URL.
+            case PluginSource.GitSubdir subdir -> subdir.url();
             default -> source.toString();
         };
     }

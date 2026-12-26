@@ -131,8 +131,9 @@ resolved external plugin:
 
 | Member field | Meaning |
 | --- | --- |
-| `pluginName`, `sourceType`, `declaredSource` | What the manifest declared — the plugin, the source type (`github`), and the source exactly as written (`acme/tools`). |
+| `pluginName`, `sourceType`, `declaredSource` | What the manifest declared — the plugin, the source type (`github`, `git-subdir`), and the source exactly as written (`acme/tools`). |
 | `declaredRef`, `declaredSha` | Any pin the manifest declared. Always `null` today: a declared pin is refused rather than resolved elsewhere. |
+| `declaredPath` | The subdirectory a `git-subdir` source names (`plugin`), or `null` for a source whose whole repository is grafted. Kept apart from `declaredSource`, which for `git-subdir` is the URL alone, so the blast-radius query by clone URL stays exact. The composite's `Resolved-Source:` line carries it as a trailing `path=<path>`. |
 | `cloneUrl`, `resolvedSha` | The URL the source was fetched through and the commit it resolved to. |
 | `treeSha`, `graftPath` | The tree grafted into the composite and where — `_plugins/<plugin name>`. |
 | `objectCount`, `inflatedBytes` | What the grafted tree cost, measured at resolution. |
@@ -289,8 +290,10 @@ Both limits are enforced, not merely documented:
 **Local sources by default.** Plugins must live inside the marketplace
 repository as relative paths unless external plugin sources are enabled, which
 they are not by default. An enabled gateway resolves a `github` source and
-rewrites the manifest so every source is local again; `git`, `git-subdir`, `npm`
-and `archive` are still rejected fail-closed. Whatever the setting, a snapshot is
+rewrites the manifest so every source is local again, and resolves a
+`git-subdir` source when it is in `allowed-types`, grafting only the
+subdirectory it names; `git`, `npm` and `archive` are still rejected
+fail-closed. Whatever the setting, a snapshot is
 held only when every source it declares resolves inside the snapshot the gateway
 serves.
 

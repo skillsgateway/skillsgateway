@@ -546,13 +546,17 @@ skills-gateway:
     external-sources:
       # false is GW_INGEST_0003's local-only rejection: a manifest declaring a github,
       # git, git-subdir, npm or archive source is refused, snapshot rejected.
+      # allowed-types: [github] is the shipped default; add git-subdir to resolve
+      # a plugin kept in a subdirectory of a larger repository, and set
+      # allowed-hosts with it, because its URL comes from the manifest.
       # It is also the only setting under which the gateway makes no outbound
       # request driven by manifest content.
       enabled: false
 
       # The types an enabled gateway will consider. Only types something can
       # resolve belong here — the allowlist never advertises a form nothing
-      # implements, and today only github resolves.
+      # implements. github and git-subdir resolve; the shipped default lists
+      # github only.
       allowed-types: [github]
 
       # Exact hosts the derived clone URL may name; empty means any host. Never
@@ -584,8 +588,8 @@ skills-gateway:
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `skills-gateway.ingestion.external-sources.enabled` | boolean | `false` | `false` is unchanged GW_INGEST_0003 behaviour, and no manifest-driven outbound request is made. |
-| `skills-gateway.ingestion.external-sources.allowed-types` | list | `[github]` | `npm` and `archive` are refused whatever this says; `git` and `git-subdir` are not resolved yet. |
-| `skills-gateway.ingestion.external-sources.allowed-hosts` | list | `[]` (any) | Exact-host matching on the derived clone URL. |
+| `skills-gateway.ingestion.external-sources.allowed-types` | list | `[github]` | `npm` and `archive` are refused whatever this says. `git-subdir` resolves to the subdirectory it names when listed here; `git` is not documented as resolved yet. |
+| `skills-gateway.ingestion.external-sources.allowed-hosts` | list | `[]` (any) | Exact-host matching on the derived clone URL. Set it whenever `git-subdir` is allowed: that type's URL comes from the manifest, not from `github-base-url`. |
 | `skills-gateway.ingestion.external-sources.max-sources` | integer | `20` | Counts external sources, not plugins. |
 | `skills-gateway.ingestion.external-sources.github-base-url` | string | `https://github.com` | Trailing slashes are trimmed. The derived URL still faces the scheme and host allowlists. |
 | `skills-gateway.ingestion.external-sources.allow-private-networks` | boolean | `false` | Loopback, RFC1918, `100.64.0.0/10`, `fc00::/7`. Never link-local. |
