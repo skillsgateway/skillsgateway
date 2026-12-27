@@ -1496,9 +1496,13 @@ test("setup_wizard_composes_origin_derived_commands_and_holds_show_once", async 
   ).toBeDisabled();
   await page.getByLabel("Token name").fill(uniqueName("wiz"));
   await page.getByRole("button", { name: "Create token" }).click();
-  await expect(page.getByText("Token created", { exact: false })).toBeVisible();
+  // Wait on the token field itself, not on the phrase "token created": a substring match is
+  // case-insensitive and also hits the reach sentence ("A token created here ..."), which is
+  // visible before the create, so the old wait passed vacuously and broke strict mode once both
+  // paragraphs were on screen.
+  await expect(page.getByTestId("wizard-token-value")).toHaveText(/^sgw_/);
+  await expect(page.getByText(/^Token created — paste it/)).toBeVisible();
   const token = await page.getByTestId("wizard-token-value").textContent();
-  expect(token).toMatch(/^sgw_/);
 
   // Close and reopen: the secret is gone with the wizard; nothing re-displays it.
   await page.getByRole("button", { name: "Done" }).click();

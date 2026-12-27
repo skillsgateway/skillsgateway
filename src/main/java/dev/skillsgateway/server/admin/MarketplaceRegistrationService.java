@@ -233,7 +233,10 @@ public class MarketplaceRegistrationService {
             upstreamGit.probe(url);
             return null;
         } catch (UpstreamException e) {
-            log.warn("upstream of marketplace '{}' could not be read at registration: {}", name, e.getMessage());
+            log.warn(
+                    "upstream of marketplace '{}' could not be read at registration: {}",
+                    name.replaceAll("\\R", " "),
+                    String.valueOf(e.getMessage()).replaceAll("\\R", " "));
             if (reachability == Reachability.REFUSE) {
                 throw e;
             }
