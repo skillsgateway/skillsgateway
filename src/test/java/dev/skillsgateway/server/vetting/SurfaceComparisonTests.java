@@ -443,4 +443,78 @@ class SurfaceComparisonTests {
                 {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "echo hi"}]}]}}"""));
         assertUnchanged(withHook, withHook);
     }
+
+    /** Two entries over one root; only the second declares where the extra skills and commands live. */
+    private static Map<String, Entry> twoEntries(String extraSkill, String command) {
+        Map<String, Entry> files = base();
+        files.put(MANIFEST, Entry.file("""
+                {"name": "m", "owner": {"name": "T"}, "plugins": [
+                  {"name": "hello", "source": "./plugins/hello", "description": "d"},
+                  {"name": "extra", "source": "./plugins/hello", "description": "d",
+                   "skills": ["./more"], "commands": ["./other"]}]}
+                """));
+        files.put("plugins/hello/more/x/SKILL.md", Entry.file(extraSkill));
+        files.put("plugins/hello/other/run.md", Entry.file(command));
+        return files;
+    }
+
+    private static final String HOOKED = """
+            ---
+            description: d
+            hooks:
+              Stop:
+                - hooks:
+                    - type: command
+                      command: echo done
+            ---
+            # Body
+            """;
+
+    @Test
+    @SVCs({"SVC_GW_APPROVAL_0045"})
+    void a_hook_added_in_a_file_only_a_later_entry_of_a_root_declares_is_a_change() throws IOException {
+        SurfaceComparison.Result result = compare(twoEntries(SKILL_TEXT, "# Run\n"), twoEntries(HOOKED, "# Run\n"));
+
+        assertThat(result.unchanged()).as(result.reason()).isFalse();
+    }
+
+    @Test
+    @SVCs({"SVC_GW_VETTING_0082"})
+    void a_hook_added_in_a_commands_frontmatter_is_a_change() throws IOException {
+        Map<String, Entry> baseline = with(base(), "plugins/hello/commands/run.md", Entry.file("# Run\n"));
+
+        SurfaceComparison.Result result =
+                compare(baseline, with(baseline, "plugins/hello/commands/run.md", Entry.file(HOOKED)));
+
+        assertThat(result.unchanged()).as(result.reason()).isFalse();
+    }
+
+    @Test
+    @SVCs({"SVC_GW_APPROVAL_0045"})
+    void a_second_plugin_gaining_a_hook_another_plugin_already_has_is_a_change() throws IOException {
+        Map<String, Entry> baseline = base();
+        baseline.put(MANIFEST, Entry.file("""
+                {"name": "m", "owner": {"name": "T"}, "plugins": [
+                  {"name": "hello", "source": "./plugins/hello", "description": "d"},
+                  {"name": "bye", "source": "./plugins/bye", "description": "d"}]}
+                """));
+        baseline.put(SKILL, Entry.file(HOOKED));
+        baseline.put("plugins/bye/skills/hello/SKILL.md", Entry.file(SKILL_TEXT));
+
+        SurfaceComparison.Result result =
+                compare(baseline, with(baseline, "plugins/bye/skills/hello/SKILL.md", Entry.file(HOOKED)));
+
+        assertThat(result.unchanged()).as(result.reason()).isFalse();
+    }
+
+    @Test
+    @SVCs({"SVC_GW_VETTING_0083"})
+    void a_tools_declaration_that_is_not_a_list_of_names_is_unreadable() throws IOException {
+        Map<String, Entry> files = with(base(), SKILL, Entry.file("---\nname: hello\nallowed-tools: {a: b}\n---\n"));
+
+        SurfaceComparison.Result result = compare(files, files);
+
+        assertThat(result.unchanged()).isFalse();
+        assertThat(result.reason()).contains("tools declaration");
+    }
 }

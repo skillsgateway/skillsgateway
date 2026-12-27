@@ -77,7 +77,7 @@ public record SkillsGatewayProperties(
             roles = new Roles(null, null, null);
         }
         if (oidc == null) {
-            oidc = new Oidc(null);
+            oidc = new Oidc(null, null);
         }
         if (facade == null) {
             facade = new Facade(null);
@@ -829,8 +829,20 @@ public record SkillsGatewayProperties(
      *     tenants, this is the tenant boundary, so once an identity provider is configured the
      *     gateway refuses to start without it. Null is only for the unconfigured placeholders and
      *     the development escape hatch.
+     * @param sessionMaxLifetime how long after it began a signed-in browser session ends, however
+     *     active (GW_AUTH_0096); 12 hours when unset.
      */
-    public record Oidc(String issuer) {}
+    public record Oidc(String issuer, Duration sessionMaxLifetime) {
+
+        public Oidc {
+            if (sessionMaxLifetime == null) {
+                sessionMaxLifetime = Duration.ofHours(12);
+            }
+            if (!sessionMaxLifetime.isPositive()) {
+                throw new IllegalStateException("skills-gateway.oidc.session-max-lifetime must be positive");
+            }
+        }
+    }
 
     /** Facade-only settings. Today that is one capability; see {@link IdpBearer}. */
     public record Facade(IdpBearer idpBearer) {

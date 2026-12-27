@@ -58,6 +58,12 @@ class LedgerTrimTests extends AbstractGatewayTest {
     private JdbcClient jdbc;
 
     @Autowired
+    private dev.skillsgateway.server.audit.AuditExportService auditExportService;
+
+    @Autowired
+    private dev.skillsgateway.server.persistence.WebhookDeliveryRepository webhookDeliveryRepository;
+
+    @Autowired
     private dev.skillsgateway.server.observability.LedgerMetrics ledgerMetrics;
 
     @BeforeEach
@@ -184,6 +190,59 @@ class LedgerTrimTests extends AbstractGatewayTest {
         assertThat(survives(third)).isTrue();
     }
 
+    /** A batch that was queued but not delivered is not yet a copy anywhere else. */
+    @Test
+    @SVCs({"SVC_GW_RETENTION_0009"})
+    void an_undelivered_batch_and_a_skipped_range_hold_the_watermark() {
+        long first = oldRead("upload-pack");
+        long second = oldRead("upload-pack");
+        String name = sink("undelivered", first - 1, true);
+        var sink = auditSinkRepository.findByName(name).orElseThrow();
+        webhookDeliveryRepository.enqueueAuditBatch(sink.subscriberId(), "audit.export", "{}", first - 1);
+        auditSinkRepository.advanceCursor(sink.id(), second, first - 1);
+
+        retentionService.trimLedger(RetentionService.POLICY_ACTOR);
+        assertThat(survives(first)).isTrue();
+
+        jdbc.sql("UPDATE webhook_deliveries SET state = 'delivered' WHERE subscriber_id = :id")
+                .param("id", sink.subscriberId())
+                .update();
+        auditSinkRepository.updateCursor(sink.id(), first);
+        auditSinkRepository.updateCursor(sink.id(), second + 1000);
+        retentionService.trimLedger(RetentionService.POLICY_ACTOR);
+        assertThat(survives(first)).as("delivered, and behind the skip").isFalse();
+        assertThat(survives(second)).as("skipped over, so sent nowhere").isTrue();
+    }
+
+    /** A failed batch holds the trim, so it is retried, and nothing new is queued behind it. */
+    @Test
+    @SVCs({"SVC_GW_RETENTION_0009"})
+    void a_failed_batch_is_retried_after_a_rest_and_nothing_is_queued_behind_it() {
+        long first = oldRead("upload-pack");
+        String name = sink("failing", first - 1, true);
+        var sink = auditSinkRepository.findByName(name).orElseThrow();
+        var batch = webhookDeliveryRepository.enqueueAuditBatch(sink.subscriberId(), "audit.export", "{}", first - 1);
+        webhookDeliveryRepository.markFailed(batch.id(), 5, 500, "down");
+
+        assertThat(auditExportService.exportBatch(sink)).isEmpty();
+        assertThat(state(batch.id())).as("still resting").isEqualTo("failed");
+
+        jdbc.sql("UPDATE webhook_deliveries SET updated_at = now() - interval '2 hours' WHERE id = :id")
+                .param("id", batch.id())
+                .update();
+        assertThat(auditExportService.exportBatch(sink)).isEmpty();
+        assertThat(state(batch.id())).isEqualTo("pending");
+        assertThat(webhookDeliveryRepository.listBySubscriber(sink.subscriberId()))
+                .hasSize(1);
+    }
+
+    private String state(long deliveryId) {
+        return jdbc.sql("SELECT state::text FROM webhook_deliveries WHERE id = :id")
+                .param("id", deliveryId)
+                .query(String.class)
+                .single();
+    }
+
     /** A sink an operator switched off is not a consumer, so it pins nothing. */
     @Test
     @SVCs({"SVC_GW_RETENTION_0009"})
@@ -274,6 +333,7 @@ class LedgerTrimTests extends AbstractGatewayTest {
         String bob = uniqueName("bob");
         String v1 = "1".repeat(40);
         String v2 = "2".repeat(40);
+        long adaRepeated = oldPackSend(ada, v1);
         long adaOlder = oldPackSend(ada, v1);
         long adaLatest = oldPackSend(ada, v2);
         long bobOnly = oldPackSend(bob, v1);
@@ -284,7 +344,10 @@ class LedgerTrimTests extends AbstractGatewayTest {
         RetentionService.LedgerTrim result = retentionService.trimLedger(RetentionService.POLICY_ACTOR);
 
         assertThat(result.removed()).isGreaterThanOrEqualTo(3);
-        assertThat(survives(adaOlder)).as("superseded by a later pack send").isFalse();
+        assertThat(survives(adaRepeated))
+                .as("superseded by a later send of the same commit")
+                .isFalse();
+        assertThat(survives(adaOlder)).as("names ada if that commit is revoked").isTrue();
         assertThat(survives(anonymous)).as("no identity holds it").isFalse();
         assertThat(survives(advertisement)).isFalse();
         assertThat(survives(adaLatest)).as("what ada holds").isTrue();

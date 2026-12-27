@@ -109,7 +109,7 @@ class ForgeMirrorFailureTests extends AbstractGatewayTest {
         Path clone = newWorkDir("mirrorfail");
         assertThat(gitClone(facadeUrl(MIRRORED, pat), clone.resolve("repo")).exitCode())
                 .isZero();
-        assertThat(headSha(clone.resolve("repo"))).isEqualTo(sha);
+        assertThat(approvedHeadSha(clone.resolve("repo"))).isEqualTo(sha);
 
         assertThat(mirror.awaitQuiescence(Duration.ofSeconds(30))).isTrue();
         MirrorReport failed = mirror.report();
@@ -117,7 +117,8 @@ class ForgeMirrorFailureTests extends AbstractGatewayTest {
         assertThat(failed.reachable()).isFalse();
         // Fail-closed: an unreachable mirror is never reported as agreeing with what is served.
         assertThat(failed.inSync()).isFalse();
-        assertThat(failed.servedTip()).isEqualTo(sha);
+        // The mirror compares the commits on the wire, which are the gateway's own (GW_FACADE_0045).
+        assertThat(failed.servedTip()).isEqualTo(headSha(clone.resolve("repo")));
         assertThat(failed.lastAttemptOutcome()).isEqualTo(MirrorReport.FAILED);
         assertThat(failed.error()).isNotBlank();
         assertThat(ledgerEvents()).contains(ForgeMirrorService.EVENT_FAILED);

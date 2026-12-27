@@ -54,6 +54,7 @@ public class AutoApprovalService {
     /** Stored as the skip reason in dry-run mode, so a repeated would-approve is not ledgered again. */
     static final String WOULD_APPROVE = "would-approve";
 
+    private final NameCollisionGate nameCollisionGate;
     private final SkillsGatewayProperties properties;
     private final MarketplaceRepository marketplaceRepository;
     private final SnapshotRepository snapshotRepository;
@@ -71,6 +72,7 @@ public class AutoApprovalService {
     private final AdminAuditLogger auditLogger;
 
     public AutoApprovalService(
+            NameCollisionGate nameCollisionGate,
             SkillsGatewayProperties properties,
             MarketplaceRepository marketplaceRepository,
             SnapshotRepository snapshotRepository,
@@ -86,6 +88,7 @@ public class AutoApprovalService {
             ApprovalService approvalService,
             ApprovalRecorder recorder,
             AdminAuditLogger auditLogger) {
+        this.nameCollisionGate = nameCollisionGate;
         this.properties = properties;
         this.marketplaceRepository = marketplaceRepository;
         this.snapshotRepository = snapshotRepository;
@@ -157,7 +160,13 @@ public class AutoApprovalService {
      * surface.
      * Every refusal leaves the snapshot held and is recorded once per distinct reason.
      */
-    @Requirements({"GW_APPROVAL_0044", "GW_APPROVAL_0044.9", "GW_APPROVAL_0044.11", "GW_APPROVAL_0044.12"})
+    @Requirements({
+        "GW_APPROVAL_0044",
+        "GW_APPROVAL_0044.9",
+        "GW_APPROVAL_0044.11",
+        "GW_APPROVAL_0044.12",
+        "GW_APPROVAL_0049"
+    })
     public Outcome attempt(long snapshotId) {
         AutoMode mode = properties.approval().auto().mode();
         if (mode == AutoMode.OFF) {
@@ -190,6 +199,12 @@ public class AutoApprovalService {
         AllowedBy stillAllowedBy = settingService.effectiveAllowedBy(marketplace);
         if (stillAllowedBy != allowedBy) {
             skip(snapshot, marketplace, "not-allowed: " + stillAllowedBy.wire());
+            return Outcome.SKIPPED;
+        }
+        // A waived collision is somebody's judgement, and under four-eyes enforce its author must not be the
+        // only person behind the publication: a person approves it (GW_APPROVAL_0049).
+        if (nameCollisionGate.reliesOnWaiver(snapshot, marketplace)) {
+            skip(snapshot, marketplace, "waived-name-collision");
             return Outcome.SKIPPED;
         }
         ApprovalService.Approved approved;
@@ -311,12 +326,16 @@ public class AutoApprovalService {
                 eligible ? vetting.disabledVetters() : List.of());
     }
 
+    private final SurfaceComparisonCache comparisons = new SurfaceComparisonCache();
+
     private String surface(Marketplace marketplace, String baselineSha, String sha) {
         try (Repository quarantine = storage.quarantine(marketplace.name())) {
-            SurfaceComparison.Result result = SurfaceComparison.compare(
-                    quarantine,
-                    baselineSha == null ? null : ObjectId.fromString(baselineSha),
-                    ObjectId.fromString(sha));
+            SurfaceComparison.Result result = comparisons.get(
+                    marketplace.name() + ' ' + baselineSha + ' ' + sha,
+                    () -> SurfaceComparison.compare(
+                            quarantine,
+                            baselineSha == null ? null : ObjectId.fromString(baselineSha),
+                            ObjectId.fromString(sha)));
             return result.unchanged() ? null : "surface-changed: " + result.reason();
         } catch (IOException | RuntimeException e) {
             log.warn("Surface of {} at {} could not be compared; it stays held", marketplace.name(), sha, e);

@@ -1,3 +1,4 @@
+import { VisibleText } from "@/components/visible-text";
 import { CircleCheck, Hourglass } from "lucide-react";
 import type { MarketplaceView } from "@/api/queries";
 import { Timestamp } from "@/components/timestamp";
@@ -91,7 +92,7 @@ export function MarketplaceStatus({ marketplace }: { marketplace: MarketplaceVie
             <span className="font-medium">The last ingest failed </span>
             <Timestamp value={status.ingestFailed.at} relative />
             <span className="text-muted-foreground">, so the newest upstream commit has not been picked up: </span>
-            {status.ingestFailed.reason}
+            <VisibleText text={status.ingestFailed.reason} />
           </li>
         ) : null}
         {status.upToDate ? (

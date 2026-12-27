@@ -5461,3 +5461,203 @@ cases:
       WHEN the ledger trim runs
       THEN the first identity's older delivery of the first commit and the subdirectory listing are removed, each identity's most recent delivery of each commit survives, and the revocation report for each commit still names every identity it reached
     revision: "0.6.0"
+
+  - id: SVC_GW_AUTH_0121
+    requirement_ids: ["GW_AUTH_0095"]
+    title: An administrator's revocation ends the principal's sessions and nobody else's
+    verification: automated-test
+    description: |
+      GIVEN a principal signed in twice through the identity provider
+      WHEN an administrator revokes another principal's tokens, and then this principal's
+      THEN both sessions survive the first and neither is honoured after the second
+    revision: "0.7.0"
+
+  - id: SVC_GW_AUTH_0122
+    requirement_ids: ["GW_AUTH_0096"]
+    title: A session past the absolute lifetime is refused however active
+    verification: automated-test
+    description: |
+      GIVEN a signed-in session in continuous use under the default lifetime
+      WHEN it is used 11 hours and then 13 hours after it began
+      THEN the first request is honoured and the second is answered as signed out
+    revision: "0.7.0"
+
+  - id: SVC_GW_APPROVAL_0045
+    requirement_ids: ["GW_APPROVAL_0044.8"]
+    title: The surface comparison reads every manifest entry of a root and keeps each plugin's hooks apart
+    verification: automated-test
+    description: |
+      GIVEN two entries over one root where only the second declares extra skills, and two plugins where one already has a hook
+      WHEN a hook is added in a file only the second entry declares, and the same hook is added to the other plugin
+      THEN each comparison reports a change
+    revision: "0.7.0"
+
+  - id: SVC_GW_VETTING_0082
+    requirement_ids: ["GW_VETTING_0047"]
+    title: A hook in a command's frontmatter is part of the surface
+    verification: automated-test
+    description: |
+      GIVEN a plugin with a command
+      WHEN the command's frontmatter gains a hook
+      THEN the hook is read, so the comparison reports a change
+    revision: "0.7.0"
+
+  - id: SVC_GW_INGEST_0078
+    requirement_ids: ["GW_INGEST_0078"]
+    title: Repeated declarations are read once and an oversized read is refused
+    verification: automated-test
+    description: |
+      GIVEN repeated declarations, many plugins over one large declaration file, many hook modules sharing an import, long nested JSON keys and aliased hook arguments
+      WHEN the components are read
+      THEN each file counts once and each oversized case ends in a refusal or a reported problem
+    revision: "0.7.0"
+
+  - id: SVC_GW_INGEST_0079
+    requirement_ids: ["GW_INGEST_0079"]
+    title: A collection key is refused without being expanded
+    verification: automated-test
+    description: |
+      GIVEN frontmatter whose nested key is a list built from aliases
+      WHEN it is parsed
+      THEN it is reported malformed promptly, and a numeric key still parses
+    revision: "0.7.0"
+
+  - id: SVC_GW_INGEST_0080
+    requirement_ids: ["GW_INGEST_0080"]
+    title: A rejected oversized tree is not walked again without bounds
+    verification: automated-test
+    description: |
+      GIVEN a rejected snapshot whose tree exceeds the entry bound
+      WHEN its content and facts are read
+      THEN both stop at the bound
+    revision: "0.7.0"
+
+  - id: SVC_GW_VETTING_0083
+    requirement_ids: ["GW_VETTING_0083"]
+    title: A doubt about content never clears a decision
+    verification: automated-test
+    description: |
+      GIVEN each doubtful input\n      WHEN it is vetted or compared\n      THEN the decision objects and nothing quotes the credential
+    revision: "0.7.0"
+
+  - id: SVC_GW_VETTING_0084
+    requirement_ids: ["GW_VETTING_0084"]
+    title: What the client runs is listed, scanned or reported
+    verification: automated-test
+    description: |
+      GIVEN each such component\n      WHEN the snapshot is vetted and compared\n      THEN it is scanned or reported
+    revision: "0.7.0"
+
+  - id: SVC_GW_INGEST_0081
+    requirement_ids: ["GW_INGEST_0081"]
+    title: Reads of hostile content stay bounded
+    verification: automated-test
+    description: |
+      GIVEN oversized content for each reader\n      WHEN it is read\n      THEN the read is bounded or refused
+    revision: "0.7.0"
+
+  - id: SVC_GW_APPROVAL_0048
+    requirement_ids: ["GW_APPROVAL_0048"]
+    title: Withdrawn content stays withdrawn
+    verification: automated-test
+    description: |
+      GIVEN a withdrawn snapshot\n      WHEN content is pushed, the gateway restarts or the catalog rebuild fails\n      THEN the withdrawn content is not served again
+    revision: "0.7.0"
+
+  - id: SVC_GW_APPROVAL_0049
+    requirement_ids: ["GW_APPROVAL_0049"]
+    title: Automatic approval rests on a grant for the current upstream
+    verification: automated-test
+    description: |
+      GIVEN a marketplace with automatic approval
+      WHEN its URL changes, or a collision is only waived
+      THEN nothing is approved automatically
+    revision: "0.7.0"
+
+  - id: SVC_GW_INGEST_0082
+    requirement_ids: ["GW_INGEST_0082"]
+    title: The reviewer is shown everything
+    verification: automated-test
+    description: |
+      GIVEN text on a fence line or a repeated plugin name
+      WHEN a reviewer looks at the snapshot
+      THEN nothing new is hidden or reported unchanged
+    revision: "0.7.0"
+
+  - id: SVC_GW_AUDIT_0012
+    requirement_ids: ["GW_AUDIT_0012"]
+    title: Targets, ledger and reads do not mislead
+    verification: automated-test
+    description: |
+      GIVEN a target with a credential or a position past the head
+      WHEN it is submitted
+      THEN it is refused
+    revision: "0.7.0"
+
+  - id: SVC_GW_AUTH_0123
+    requirement_ids: ["GW_AUTH_0097"]
+    title: Machine credential rotation honours the lifetime cap
+    verification: automated-test
+    description: |
+      Rotating a never-expiring machine credential under a cap is refused and the credential is not revoked.
+    revision: "0.7.0"
+
+  - id: SVC_GW_FACADE_0052
+    requirement_ids: ["GW_FACADE_0044"]
+    title: The held-content question is bounded before parsing
+    verification: automated-test
+    description: |
+      A body over 256 KiB is answered 413.
+    revision: "0.7.0"
+
+  - id: SVC_GW_FACADE_0053
+    requirement_ids: ["GW_FACADE_0045"]
+    title: A clone holds approved commits only, before and after a revocation and an upgrade
+    verification: automated-test
+    description: |
+      On both storage backends: publishing a commit whose upstream history holds an unapproved commit
+      leaves neither that commit nor its parents in the published repository's reachable history; a
+      second publication descends from the first; revoking the first removes it from the second's
+      history; and a repository holding upstream history is rewritten so that it no longer does.
+      The served ID and the upstream one answer the revocation check alike.
+    revision: "0.11.0"
+
+  - id: SVC_GW_INGEST_0083
+    requirement_ids: ["GW_INGEST_0083"]
+    title: A new upstream starts without the old one's exceptions
+    verification: automated-test
+    description: |
+      After a URL change the marketplace has no disabled vetter toggle.
+    revision: "0.7.0"
+
+  - id: SVC_GW_APPROVAL_0050
+    requirement_ids: ["GW_APPROVAL_0050"]
+    title: A name-collision waiver covers only the pairs it accepted
+    verification: automated-test
+    description: |
+      A newcomer approved under a path waiver adds a second colliding name, and approval of that snapshot is refused.
+    revision: "0.7.0"
+
+  - id: SVC_GW_AUTH_0124
+    requirement_ids: ["GW_AUTH_0098"]
+    title: Self-minted tokens stay within the caller's marketplace reach
+    verification: automated-test
+    description: |
+      The reach derived from claims lists the mapped marketplaces, is empty for claims that map to none, and is not applied without a table.
+    revision: "0.7.0"
+
+  - id: SVC_GW_VETTING_0085
+    requirement_ids: ["GW_VETTING_0085"]
+    title: Inline and case-variant component content is not missed
+    verification: automated-test
+    description: |
+      An inline command body is returned for scanning, and a differently cased commands directory is reported.
+    revision: "0.7.0"
+
+  - id: SVC_GW_AUTH_0125
+    requirement_ids: ["GW_AUTH_0099"]
+    title: Stored roles do not follow a reassigned name
+    verification: automated-test
+    description: |
+      WHEN a second subject signs in under a name whose role a first subject has used THEN it holds no role until the name is granted again
+    revision: "0.7.0"

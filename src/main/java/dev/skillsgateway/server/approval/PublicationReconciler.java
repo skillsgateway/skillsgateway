@@ -1,6 +1,7 @@
 package dev.skillsgateway.server.approval;
 
 import dev.skillsgateway.server.admin.AdminAuditLogger;
+import dev.skillsgateway.server.catalog.CatalogService;
 import dev.skillsgateway.server.persistence.ActorType;
 import dev.skillsgateway.server.persistence.Marketplace;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
@@ -20,6 +21,7 @@ import org.eclipse.jgit.lib.Repository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -81,7 +83,18 @@ public class PublicationReconciler implements SmartInitializingSingleton {
     @Requirements({"GW_APPROVAL_0014"})
     public void afterSingletonsInstantiated() {
         reconcile("startup");
+        // A withdrawal cut short by a crash leaves the catalog holding what was withdrawn.
+        if (catalogService != null) {
+            catalogService.rebuildAfterWithdrawal();
+        }
     }
+
+    @Autowired
+    void setCatalogService(CatalogService catalogService) {
+        this.catalogService = catalogService;
+    }
+
+    private CatalogService catalogService;
 
     /**
      * Compares what the database says is approved against what storage is serving, per marketplace.
@@ -91,7 +104,7 @@ public class PublicationReconciler implements SmartInitializingSingleton {
      * <em>read</em> is skipped, because treating "I could not look" as "there is nothing there" is
      * the failure mode this method must not have.
      */
-    @Requirements({"GW_APPROVAL_0014"})
+    @Requirements({"GW_APPROVAL_0014", "GW_APPROVAL_0048"})
     public Reconciliation reconcile(String trigger) {
         List<String> repaired = new ArrayList<>();
         List<String> servedNotApproved = new ArrayList<>();
@@ -100,7 +113,16 @@ public class PublicationReconciler implements SmartInitializingSingleton {
         for (Marketplace marketplace : marketplaces) {
             if (marketplaceRepository.servingSuspended(marketplace.id())) {
                 // An administrator withdrew it and chose to serve nothing (GW_APPROVAL_0033): approved and
-                // unserved is the intended state here, not a lost publication.
+                // unserved is the intended state here, not a lost publication. Withdrawn content served
+                // anyway, as after a storage rollback, comes off the wire (GW_APPROVAL_0048).
+                for (String sha : servedShas(marketplace.name()).orElse(Set.of())) {
+                    if (snapshotRepository
+                            .findByMarketplaceAndSha(marketplace.id(), sha)
+                            .filter(snapshot -> Snapshot.REVOKED.equals(snapshot.state()))
+                            .isPresent()) {
+                        unpublishRevoked(marketplace.name(), sha);
+                    }
+                }
                 continue;
             }
             List<Snapshot> approved = snapshotRepository.approvedByMarketplace(marketplace.id());
@@ -151,6 +173,15 @@ public class PublicationReconciler implements SmartInitializingSingleton {
         return result;
     }
 
+    private void unpublishRevoked(String marketplace, String sha) {
+        try {
+            storage.unpublish(marketplace, sha);
+            report(marketplace, "publication-revoked-unpublished", sha);
+        } catch (IOException | RuntimeException e) {
+            log.error("could not take the revoked {} off '{}'", sha, marketplace, e);
+        }
+    }
+
     /**
      * The SHAs this marketplace is serving, or empty when that could not be determined.
      *
@@ -190,7 +221,8 @@ public class PublicationReconciler implements SmartInitializingSingleton {
                         .findById(snapshot.id())
                         .filter(current -> Snapshot.APPROVED.equals(current.state()) && !current.deleted())
                         .isPresent();
-                if (!stillApproved) {
+                // A withdrawal since the pass began may have chosen to serve nothing (GW_APPROVAL_0033).
+                if (!stillApproved || marketplaceRepository.servingSuspended(snapshot.marketplaceId())) {
                     return false;
                 }
                 try {

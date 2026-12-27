@@ -58,8 +58,10 @@ public class PolicyRuleService {
                 .orElseThrow(() ->
                         new ResponseStatusException(HttpStatus.NOT_FOUND, "no policy rule named '%s'".formatted(name)));
         compileOrRefuse(expression);
+        String before = detail(existing);
         PolicyRule rule = repository.update(existing.id(), description, expression, enabled, actor);
-        auditLogger.record(actor, NO_MARKETPLACE, EVENT_UPDATED, null, detail(rule));
+        auditLogger.record(
+                actor, NO_MARKETPLACE, EVENT_UPDATED, null, "was %s; now %s".formatted(before, detail(rule)));
         return rule;
     }
 
@@ -94,6 +96,6 @@ public class PolicyRuleService {
     }
 
     private static String detail(PolicyRule rule) {
-        return "rule=%s enabled=%s".formatted(rule.name(), rule.enabled());
+        return "rule=%s enabled=%s expression=%s".formatted(rule.name(), rule.enabled(), rule.expression());
     }
 }

@@ -232,7 +232,16 @@ Its cost, stated plainly: `preferred_username` is **mutable**. If someone's
 sign-in name changes, grant rows and `roles.admins` entries keyed on the old
 value stop matching, silently. That is an argument for mapping groups rather
 than granting principals — group membership follows the person, not the
-string. Where you need an identifier that never changes, `oid` is immutable and
+string.
+
+It is also **reusable**: if your directory gives a released sign-in name to another
+person, the gateway does not hand them the roles: it records the subject that first
+used a name's grants and `roles.admins` entry at your issuer, and applies them to no
+other subject until the name is granted a role again (GW_AUTH_0099 — Stored roles
+do not follow a reassigned name). A name is recorded at its first sign-in after this
+rule, so remove entries for names already released.
+
+Where you need an identifier that never changes, `oid` is immutable and
 unreadable; pick which cost you would rather pay, and be consistent.
 
 ### 4. Which claim to map
@@ -292,3 +301,14 @@ WARN … SignInFailureHandler : browser sign-in failed: registration=idp error=a
 Add yourself to `skills-gateway.roles.admins` and restart: that is configuration
 rather than a stored grant, so it cannot be revoked through the API
 and nothing is lost. Fix the mappings or the `admins` list, then re-enable.
+
+A bearer token without an `exp` claim is refused.
+
+## Tokens a person mints
+
+With the marketplace table in force, a token that a signed-in person creates, rotates into a session
+credential or rescopes can name only marketplaces their claims reach. A request that names none gets
+exactly those.
+
+Grants and `roles.admins` entries match the principal name. Keep the principal claim at `sub`, or at
+another value the provider never gives to a second person.

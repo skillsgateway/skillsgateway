@@ -526,7 +526,9 @@ skills-gateway:
   nothing, and a redirect off the registered URL's origin is refused whether
   or not a credential applies (GW_INGEST_0075 — An upstream listing or fetch
   never leaves the registered URL's origin). The forge metadata lookup and external plugin sources are always
-  anonymous.
+  anonymous. An external source fetched over HTTPS without a proxy must be
+  connected at an address the gateway checked; over plain HTTP, or through a
+  proxy, the address is not held to the check.
 - **Rotation is a restart.** The list is read once, at startup. A GitHub App's
   installation tokens renew by themselves; its key is changed by a restart.
 
@@ -1665,6 +1667,7 @@ provider exists — and a gateway with one configured refuses to start with
 | Property | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `skills-gateway.oidc.issuer` | string | _(unset)_ | ID-token issuer to require. **Required once an identity provider is configured**: the gateway refuses to start without it. |
+| `skills-gateway.oidc.session-max-lifetime` | duration | `12h` | A signed-in browser session ends this long after it began, however active. Roles from identity-provider claims are read at sign-in, so this bounds how long a removed group membership lasts. |
 
 The gateway configures its provider endpoints explicitly rather than by issuer
 discovery, and Spring Security compares an ID token's `iss` only when the

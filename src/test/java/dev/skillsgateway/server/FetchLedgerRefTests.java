@@ -40,7 +40,7 @@ class FetchLedgerRefTests extends AbstractGatewayTest {
         String url = facadeUrl(name, newPat());
         Path fresh = newWorkDir("fetch-superseded");
         Git.init().setDirectory(fresh.toFile()).setInitialBranch("main").call().close();
-        GitResult fetch = git(fresh, "fetch", url, superseded.sha());
+        GitResult fetch = git(fresh, "fetch", url, "refs/snapshots/" + superseded.sha());
         assertThat(fetch.exitCode()).as(fetch.output()).isZero();
 
         Map<String, Object> entry = uploadPackEntryFor(name, superseded.sha());

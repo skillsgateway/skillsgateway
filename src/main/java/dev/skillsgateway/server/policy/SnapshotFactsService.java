@@ -1,6 +1,7 @@
 package dev.skillsgateway.server.policy;
 
 import dev.skillsgateway.server.config.Json;
+import dev.skillsgateway.server.ingestion.BoundedTree;
 import dev.skillsgateway.server.ingestion.IngestionException;
 import dev.skillsgateway.server.ingestion.SnapshotClosure;
 import dev.skillsgateway.server.ingestion.SnapshotContentService;
@@ -16,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.ObjectLoader;
@@ -51,6 +53,8 @@ public class SnapshotFactsService {
 
     /** Fail-closed inventory bound: beyond it facts cannot be trusted, so they cannot be built. */
     static final int MAX_FILES = 20_000;
+
+    private static final long MAX_TOOL_CHARACTERS = 4L * 1024 * 1024;
 
     /** A SKILL.md larger than this cannot have its frontmatter trusted; facts fail, gate denies. */
     static final int MAX_SKILL_MD_BYTES = 256 * 1024;
@@ -260,6 +264,7 @@ public class SnapshotFactsService {
                 RevWalk walk = new RevWalk(repo)) {
             RevCommit commit = walk.parseCommit(ObjectId.fromString(snapshot.sha()));
             List<Map<String, Object>> files = files(repo, commit);
+            long toolCharacters = 0;
             for (SnapshotContentService.PluginContent plugin : content.plugins()) {
                 Map<String, Object> pluginFacts = new HashMap<>();
                 pluginFacts.put("name", Objects.toString(plugin.name(), ""));
@@ -275,7 +280,23 @@ public class SnapshotFactsService {
                     skillFacts.put("name", skill.name());
                     skillFacts.put("path", skill.path());
                     skillFacts.put("plugin", Objects.toString(plugin.name(), ""));
-                    skillFacts.put("tools", SkillFrontmatter.tools(skillMarkdown(repo, commit, skill.path())));
+                    skillFacts.put(
+                            "plugins",
+                            Stream.concat(
+                                            Stream.of(plugin),
+                                            content.plugins().stream()
+                                                    .filter(other -> other.skillsListedBy() != null
+                                                            && other.skillsListedBy()
+                                                                    .equals(plugin.name())))
+                                    .map(each -> Objects.toString(each.name(), ""))
+                                    .toList());
+                    List<String> tools = SkillFrontmatter.tools(skillMarkdown(repo, commit, skill.path()));
+                    toolCharacters += tools.stream().mapToLong(String::length).sum();
+                    if (toolCharacters > MAX_TOOL_CHARACTERS) {
+                        throw new PolicyEvaluationException("the skills' tool lists add up to more than %d characters"
+                                .formatted(MAX_TOOL_CHARACTERS));
+                    }
+                    skillFacts.put("tools", tools);
                     skills.add(skillFacts);
                 }
             }
@@ -301,18 +322,16 @@ public class SnapshotFactsService {
 
     private static List<Map<String, Object>> files(Repository repo, RevCommit commit) throws IOException {
         List<Map<String, Object>> files = new ArrayList<>();
-        try (ObjectReader reader = repo.newObjectReader();
-                TreeWalk tree = new TreeWalk(repo)) {
-            tree.addTree(commit.getTree());
-            tree.setRecursive(true);
-            while (tree.next()) {
+        try (ObjectReader reader = repo.newObjectReader()) {
+            // The bounded walk counts directories too, which a count of files does not (GW_INGEST_0080).
+            for (BoundedTree.Entry entry : BoundedTree.files(repo, commit.getTree())) {
                 if (files.size() >= MAX_FILES) {
                     throw new PolicyEvaluationException(
                             "file inventory exceeds %d entries; facts cannot be built".formatted(MAX_FILES));
                 }
                 Map<String, Object> file = new HashMap<>();
-                file.put("path", tree.getPathString());
-                file.put("size", reader.getObjectSize(tree.getObjectId(0), Constants.OBJ_BLOB));
+                file.put("path", entry.path());
+                file.put("size", reader.getObjectSize(entry.id(), Constants.OBJ_BLOB));
                 files.add(file);
             }
         }

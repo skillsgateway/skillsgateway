@@ -9,6 +9,7 @@ import dev.skillsgateway.server.persistence.FetchLogRepository;
 import dev.skillsgateway.server.persistence.WebhookDelivery;
 import dev.skillsgateway.server.persistence.WebhookDeliveryRepository;
 import dev.skillsgateway.server.persistence.WebhookSubscriberRepository;
+import dev.skillsgateway.server.webhook.TargetUrls;
 import dev.skillsgateway.server.webhook.WebhookEvent;
 import dev.skillsgateway.server.webhook.WebhookService;
 import io.github.reqstool.annotations.Requirements;
@@ -18,6 +19,7 @@ import java.io.OutputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -44,6 +46,9 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Service
 public class AuditExportService {
+
+    /** How long a failed batch rests before its next attempt. */
+    private static final Duration FAILED_RETRY = Duration.ofHours(1);
 
     private static final Logger log = LoggerFactory.getLogger(AuditExportService.class);
 
@@ -183,10 +188,18 @@ public class AuditExportService {
         if (findSinkByName(name).isPresent() || channelNameTaken(name)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "sink '%s' already exists".formatted(name));
         }
+        TargetUrls.requireNoUserinfo(url);
+        requireWithinLedger(after == null ? 0 : after);
         int clampedBatchSize =
                 Math.clamp(batchSize == null ? properties.batchSize() : batchSize, 1, properties.maxPageSize());
         CreatedSink created = createWebhookSink(name, url, after == null ? 0 : after, clampedBatchSize, secret);
-        auditLogger.record(actor, NO_MARKETPLACE, "audit-sink-created", null);
+        auditLogger.record(
+                actor,
+                NO_MARKETPLACE,
+                "audit-sink-created",
+                null,
+                "id=%d name=%s host=%s after=%d"
+                        .formatted(created.id(), name, TargetUrls.host(url), after == null ? 0 : after));
         return created;
     }
 
@@ -259,7 +272,24 @@ public class AuditExportService {
      */
     @Requirements({"GW_AUDIT_0005"})
     public Optional<AuditSink> resetCursor(long id, long cursorPosition) {
+        requireWithinLedger(cursorPosition);
         return sinkRepository.updateCursor(id, Math.max(cursorPosition, 0));
+    }
+
+    /** Past the head, entries not yet written would be skipped, and the trim would take them as sent. */
+    private void requireWithinLedger(long position) {
+        if (position > ledgerHead()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "the position is past the ledger's head, %d".formatted(ledgerHead()));
+        }
+    }
+
+    /** A sink as the ledger names it. */
+    public String describe(long id) {
+        return sinkRepository
+                .findById(id)
+                .map(sink -> "id=%d name=%s host=%s".formatted(id, sink.name(), TargetUrls.host(sinkUrl(sink))))
+                .orElse("id=" + id);
     }
 
     /** Highest ledger sequence written so far — what a sink's cursor is compared against. */
@@ -277,7 +307,8 @@ public class AuditExportService {
      * written so it can be announced in a response header rather than a trailer.
      */
     public long exportEndCursor(long after, int limit) {
-        return fetchLogRepository.cursorAfter(after, cutoff(), limit);
+        long settled = fetchLogRepository.settledMaxId().orElse(after);
+        return Math.max(after, Math.min(settled, fetchLogRepository.cursorAfter(after, cutoff(), limit)));
     }
 
     /**
@@ -327,8 +358,22 @@ public class AuditExportService {
      */
     @Requirements({"GW_AUDIT_0004"})
     public Optional<WebhookDelivery> exportBatch(AuditSink sink) {
+        // A batch that is not getting through holds the ledger trim, so it is tried again rather than
+        // left for someone to find, and nothing more is queued behind it: the entries wait in the
+        // ledger instead of piling up as copies.
+        if (deliveryRepository.retryFailedAuditBatches(
+                        sink.subscriberId(), Instant.now().minus(FAILED_RETRY))
+                > 0) {
+            log.warn("audit sink {} has a failed batch; trying it again", sink.name());
+        }
+        if (deliveryRepository.hasUndeliveredAttemptedAuditBatch(sink.subscriberId())) {
+            return Optional.empty();
+        }
+        long settled = fetchLogRepository.settledMaxId().orElse(sink.cursorPosition());
         List<FetchLogRepository.AuditEntry> entries =
-                fetchLogRepository.entriesAfter(sink.cursorPosition(), cutoff(), sink.batchSize());
+                fetchLogRepository.entriesAfter(sink.cursorPosition(), cutoff(), sink.batchSize()).stream()
+                        .filter(entry -> entry.id() <= settled)
+                        .toList();
         if (entries.isEmpty()) {
             return Optional.empty();
         }
@@ -341,8 +386,8 @@ public class AuditExportService {
                 to,
                 entries.size(),
                 entries);
-        WebhookDelivery delivery =
-                deliveryRepository.enqueue(sink.subscriberId(), WebhookEvent.AUDIT_EXPORT, serialize(batch));
+        WebhookDelivery delivery = deliveryRepository.enqueueAuditBatch(
+                sink.subscriberId(), WebhookEvent.AUDIT_EXPORT, serialize(batch), sink.cursorPosition());
         // Enqueue first, advance second: a crash in between costs a duplicate, never a gap. The
         // advance is conditional so it cannot overwrite a cursor this pass did not read — an
         // operator's replay rewind is the case that matters, and a lost advance there means the

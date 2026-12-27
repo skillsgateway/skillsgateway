@@ -205,6 +205,14 @@ abstract class AbstractGatewayTest {
     }
 
     /** Head SHA of any local repository (upstream fixture or a fresh clone). */
+    /** The approved upstream commit behind what a clone checked out (GW_FACADE_0045). */
+    protected static String approvedHeadSha(Path workTree) throws IOException {
+        try (org.eclipse.jgit.api.Git git = org.eclipse.jgit.api.Git.open(workTree.toFile())) {
+            return dev.skillsgateway.server.storage.ServedCommits.upstreamOf(
+                    git.getRepository(), git.getRepository().resolve("HEAD"));
+        }
+    }
+
     protected static String headSha(Path workTree) throws IOException {
         try (Git git = Git.open(workTree.toFile())) {
             ObjectId head = git.getRepository().resolve(Constants.HEAD);

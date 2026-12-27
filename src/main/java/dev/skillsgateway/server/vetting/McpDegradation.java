@@ -116,6 +116,8 @@ final class McpDegradation {
 
     @Requirements({"GW_VETTING_0073"})
     static String message(String skill, List<String> fields, String shipped) {
+        // Repeated for every skill, so a long plugin name is never repeated whole.
+        skill = skill.length() > 200 ? skill.substring(0, 200) + "…" : skill;
         List<String> parts = new ArrayList<>();
         if (!fields.isEmpty()) {
             parts.add("its frontmatter sets " + String.join(", ", fields) + ", which MCP clients ignore");

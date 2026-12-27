@@ -35,3 +35,10 @@ test("links_render_as_inert_text_with_the_target_visible_but_not_navigable", () 
   expect(screen.getByText(/javascript:alert\(1\)/)).toBeInTheDocument();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });
+
+/** @SVCs SVC_GW_INGEST_0082 */
+test("text_on_fence_lines_is_shown", () => {
+  render(<MarkdownView text={"```run this first\nbody\n``` and this\n```\n"} />);
+  expect(screen.getByText("run this first")).toBeInTheDocument();
+  expect(screen.getByText(/and this/)).toBeInTheDocument();
+});

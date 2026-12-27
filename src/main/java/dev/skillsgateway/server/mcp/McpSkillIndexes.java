@@ -1,6 +1,7 @@
 package dev.skillsgateway.server.mcp;
 
 import dev.skillsgateway.server.storage.GitStorage;
+import dev.skillsgateway.server.storage.ServedCommits;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -78,7 +79,7 @@ public class McpSkillIndexes {
     }
 
     /** A marketplace's served commit and its index. */
-    public record Served(String marketplace, String sha, McpSkillIndex index) {}
+    public record Served(String marketplace, String sha, String upstream, McpSkillIndex index) {}
 
     /**
      * The served commit of {@code marketplace} and its index, or empty when nothing is served. The ref
@@ -100,7 +101,8 @@ public class McpSkillIndexes {
                     McpSkillIndex index = index(repository, marketplace, sha);
                     String now = tip(repository);
                     if (sha.equals(now)) {
-                        return Optional.of(new Served(marketplace, sha, index));
+                        String upstream = ServedCommits.upstreamOf(repository, ObjectId.fromString(sha));
+                        return Optional.of(new Served(marketplace, sha, upstream, index));
                     }
                     sha = now;
                 }

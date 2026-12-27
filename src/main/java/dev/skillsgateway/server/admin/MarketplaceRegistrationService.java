@@ -1,5 +1,6 @@
 package dev.skillsgateway.server.admin;
 
+import dev.skillsgateway.server.approval.AutoApprovalSettingService;
 import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.ingestion.ForgeMetadataService;
 import dev.skillsgateway.server.ingestion.UpstreamCredentials;
@@ -11,17 +12,23 @@ import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.persistence.Snapshot;
 import dev.skillsgateway.server.persistence.SnapshotRepository;
 import dev.skillsgateway.server.storage.GitStorage;
+import dev.skillsgateway.server.vetting.Waiver;
+import dev.skillsgateway.server.vetting.WaiverService;
 import dev.skillsgateway.server.webhook.WebhookEvent;
 import dev.skillsgateway.server.webhook.WebhookService;
 import io.github.reqstool.annotations.Requirements;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.stream.Stream;
+import org.eclipse.jgit.lib.Repository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -60,6 +67,7 @@ public class MarketplaceRegistrationService {
         REPORT
     }
 
+    private final AutoApprovalSettingService autoApprovalSettingService;
     private final MarketplaceRepository marketplaceRepository;
     private final SkillsGatewayProperties properties;
     private final ForgeMetadataService forgeMetadataService;
@@ -70,7 +78,11 @@ public class MarketplaceRegistrationService {
     private final UpstreamGit upstreamGit;
     private final UpstreamCredentials upstreamCredentials;
 
+    @Autowired
+    private WaiverService waiverService;
+
     public MarketplaceRegistrationService(
+            AutoApprovalSettingService autoApprovalSettingService,
             MarketplaceRepository marketplaceRepository,
             SkillsGatewayProperties properties,
             ForgeMetadataService forgeMetadataService,
@@ -80,6 +92,7 @@ public class MarketplaceRegistrationService {
             SnapshotRepository snapshotRepository,
             UpstreamGit upstreamGit,
             UpstreamCredentials upstreamCredentials) {
+        this.autoApprovalSettingService = autoApprovalSettingService;
         this.marketplaceRepository = marketplaceRepository;
         this.properties = properties;
         this.forgeMetadataService = forgeMetadataService;
@@ -129,6 +142,7 @@ public class MarketplaceRegistrationService {
         if (marketplaceRepository.findByName(name).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "marketplace '%s' already exists".formatted(name));
         }
+        warnings = withCarriedOverAccess(name, warnings);
         UpstreamException unreadable = readUpstream(name, url, reachability);
         startFromNothing(name);
         Marketplace marketplace = marketplaceRepository.register(
@@ -154,6 +168,7 @@ public class MarketplaceRegistrationService {
      */
     @Requirements({
         "GW_INGEST_0066",
+        "GW_INGEST_0083",
         "GW_INGEST_0005",
         "GW_INGEST_0029",
         "GW_INGEST_0040",
@@ -181,6 +196,16 @@ public class MarketplaceRegistrationService {
             throw snapshotExists(name);
         }
         Marketplace changed = marketplaceRepository.findById(current.id()).orElseThrow();
+        autoApprovalSettingService.turnOffAfterUrlChange(changed, actor);
+        // What was accepted or switched off for the old upstream says nothing about the new one.
+        for (Waiver waiver : waiverService.byMarketplace(changed.id())) {
+            if (waiver.revokedAt() == null) {
+                waiverService.revoke(waiver.id(), actor);
+            }
+        }
+        for (String vetter : marketplaceRepository.dropDisabledVetterToggles(changed.id())) {
+            auditLogger.record(actor, changed, EVENT_URL_CHANGED, null, "vetter re-enabled: " + vetter);
+        }
         auditLogger.record(
                 actor,
                 changed,
@@ -214,7 +239,7 @@ public class MarketplaceRegistrationService {
                 marketplace,
                 EVENT_UPSTREAM_UNREACHABLE,
                 null,
-                unreadable.failure().describe());
+                unreadable.failure().describe().replace('\0', '\uFFFD'));
         return Stream.concat(
                         warnings.stream(),
                         Stream.of(
@@ -258,12 +283,49 @@ public class MarketplaceRegistrationService {
                     storage.unpublish(name, snapshot.sha());
                 }
             }
+            // And whatever else wrote there, such as a catalog that once had this name.
+            for (String sha : servedShas(name)) {
+                storage.unpublish(name, sha);
+            }
         } catch (IOException e) {
             throw new ResponseStatusException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
                     "could not clear what the removed marketplace '%s' left in storage".formatted(name),
                     e);
         }
+    }
+
+    private List<String> servedShas(String name) throws IOException {
+        Optional<Repository> serving = storage.publishedIfServing(name);
+        if (serving.isEmpty()) {
+            return List.of();
+        }
+        try (Repository published = serving.get()) {
+            return published.getRefDatabase().getRefsByPrefix(GitStorage.SNAPSHOT_REF_PREFIX).stream()
+                    .map(ref -> ref.getName().substring(GitStorage.SNAPSHOT_REF_PREFIX.length()))
+                    .toList();
+        }
+    }
+
+    /** Configured roles name a marketplace by name, so they carry over to whoever reuses it. */
+    private List<String> withCarriedOverAccess(String name, List<String> warnings) {
+        if (marketplaceRepository.retiredByName(name).isEmpty()) {
+            return warnings;
+        }
+        long mappings = properties.roles().mappings().stream()
+                .filter(mapping -> name.equals(mapping.marketplace()))
+                .count();
+        long grants = properties.estate().grants().stream()
+                .filter(grant -> name.equals(grant.marketplace()))
+                .count();
+        if (mappings + grants == 0) {
+            return warnings;
+        }
+        List<String> all = new ArrayList<>(warnings);
+        all.add(("'%s' was used by a removed marketplace and the configuration still names it (%d roles.mappings,"
+                        + " %d estate.grants): that access applies to this one")
+                .formatted(name, mappings, grants));
+        return all;
     }
 
     /**
@@ -311,6 +373,11 @@ public class MarketplaceRegistrationService {
      */
     @Requirements({"GW_INGEST_0054"})
     private static void requireNoUserinfo(String url) {
+        if (url.indexOf('?') >= 0 || url.indexOf('#') >= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "a clone URL takes no query or fragment: whatever it carries is shown to every session");
+        }
         boolean userinfo;
         try {
             userinfo = new URI(url).getRawUserInfo() != null;

@@ -52,15 +52,10 @@ jobs:
     # release.yml (`inputs.version` set) ever reaches GHCR: the published tag
     # namespace holds released versions only, never a moving per-commit tag.
     runs-on: ubuntu-latest
+    # This job runs the build and its dependencies on every trigger, so it holds
+    # no right to publish or to attest: the publish job below does.
     permissions:
       contents: read
-      # Publishing runs only from release.yml (never from a push, a schedule or
-      # a bare dispatch); these cover the GHCR push, the attestations and the
-      # storage record that lists the image in the org's linked artifacts.
-      packages: write
-      id-token: write
-      attestations: write
-      artifact-metadata: write
     services:
       postgres:
         image: postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
@@ -101,6 +96,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -118,7 +114,11 @@ jobs:
       # stage on an amd64 runner. Only the runtime build is emulated; the jar is
       # copied in unchanged, and nothing emulated is ever measured or timed.
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          image: docker.io/tonistiigi/binfmt:latest@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit:buildx-stable-1@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
 
       - name: Build the marketplace fixture
         # Plain git, built here rather than fetched: no network dependency and
@@ -382,61 +382,6 @@ jobs:
             || { echo "a pass-through object was closed"; exit 1; }
           echo "values schema refuses what it should and nothing else"
 
-      # --- Publication: only the smoke-tested image, and only from release.yml.
-      #
-      # One build produces both platforms and pushes them as a single tagged
-      # multi-arch index. The platform manifests exist in the registry only as
-      # the untagged children of that index, so GHCR's tagged-versions listing
-      # holds one entry per release rather than three -- the same property the
-      # push-by-digest matrix this replaces was built to preserve, reached
-      # without a cross-job digest handoff because there is only one job now.
-      - name: Log in to GHCR
-        if: inputs.version != ''
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Push the multi-arch image
-        if: inputs.version != ''
-        id: push
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          IMAGE=ghcr.io/skillsgateway/skillsgateway
-          docker buildx build --platform linux/amd64,linux/arm64 \
-            --metadata-file metadata.json \
-            --tag "$IMAGE:$VERSION" --push .
-          DIGEST=$(python3 -c 'import json,sys; print(json.load(open("metadata.json"))["containerimage.digest"])')
-          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
-          {
-            echo "## Published multi-arch image"
-            echo '```'
-            echo "$IMAGE@$DIGEST"
-            echo '```'
-            echo "Tag: $VERSION"
-            echo "Platforms: linux/amd64, linux/arm64"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Attest SBOM
-        if: inputs.version != ''
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ghcr.io/skillsgateway/skillsgateway
-          subject-digest: ${{ steps.push.outputs.digest }}
-          sbom-path: target/classes/META-INF/sbom/application.cdx.json
-          push-to-registry: true
-
-      - name: Attest build provenance
-        if: inputs.version != ''
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ghcr.io/skillsgateway/skillsgateway
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
-
       - name: Export image
         run: docker save skills-gateway:ci | gzip > skills-gateway-image.tar.gz
 
@@ -459,3 +404,103 @@ jobs:
           path: target/classes/META-INF/sbom/application.cdx.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload the jar for publication
+        if: inputs.version != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: skills-gateway-jar
+          path: target/skills-gateway-server-*.jar
+          if-no-files-found: error
+          retention-days: 1
+
+  # --- Publication: only what the job above built and smoke-tested, and only
+  # from release.yml. It runs no build tool and no dependency: it packages the
+  # jar that job produced.
+  #
+  # One build produces both platforms and pushes them as a single tagged
+  # multi-arch index. The platform manifests exist in the registry only as
+  # the untagged children of that index, so GHCR's tagged-versions listing
+  # holds one entry per release rather than three.
+  publish:
+    name: Publish the container image
+    needs: image
+    if: inputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The GHCR push, the attestations and the storage record that lists the
+      # image in the org's linked artifacts.
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the smoke-tested jar
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: skills-gateway-jar
+          path: target
+
+      - name: Download the SBOM
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom-cyclonedx-container
+          path: target/classes/META-INF/sbom
+
+      # QEMU is what lets the arm64 leg of the multi-arch build run its jlink
+      # stage on an amd64 runner. Only the runtime build is emulated; the jar is
+      # copied in unchanged, and nothing emulated is ever measured or timed.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          image: docker.io/tonistiigi/binfmt:latest@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit:buildx-stable-1@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the multi-arch image
+        id: push
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          IMAGE=ghcr.io/skillsgateway/skillsgateway
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --metadata-file metadata.json \
+            --tag "$IMAGE:$VERSION" --push .
+          DIGEST=$(python3 -c 'import json,sys; print(json.load(open("metadata.json"))["containerimage.digest"])')
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Published multi-arch image"
+            echo '```'
+            echo "$IMAGE@$DIGEST"
+            echo '```'
+            echo "Tag: $VERSION"
+            echo "Platforms: linux/amd64, linux/arm64"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Attest SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/skillsgateway/skillsgateway
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: target/classes/META-INF/sbom/application.cdx.json
+          push-to-registry: true
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/skillsgateway/skillsgateway
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

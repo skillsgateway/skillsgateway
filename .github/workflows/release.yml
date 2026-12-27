@@ -200,6 +200,12 @@ jobs:
           # it compute the WRONG version rather than fail.
           fetch-depth: 0
 
+      # A branch may carry the version's name; what was checked out must be what the tag names.
+      - name: Check the checkout is the released tag
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$VERSION^{commit}")"
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin

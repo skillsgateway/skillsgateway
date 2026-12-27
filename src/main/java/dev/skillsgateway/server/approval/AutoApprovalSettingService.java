@@ -164,6 +164,11 @@ public class AutoApprovalSettingService {
         return view(marketplace, Instant.now());
     }
 
+    /** Whether automatic approval is turned on, whatever allows or refuses it. */
+    public boolean enabled(String name) {
+        return repository.find(find(name).id()).enabled();
+    }
+
     /** What would allow an attempt right now, without writing anything. */
     @Requirements({"GW_APPROVAL_0044.1", "GW_APPROVAL_0044.3", "GW_APPROVAL_0044.4"})
     public AllowedBy effectiveAllowedBy(Marketplace marketplace) {
@@ -209,7 +214,12 @@ public class AutoApprovalSettingService {
     @Transactional
     @Requirements({"GW_APPROVAL_0044.14"})
     public boolean turnOffAfterWithdrawal(String name, String actor, String reason) {
-        Marketplace marketplace = find(name);
+        return turnOffAfterWithdrawal(find(name), actor, reason);
+    }
+
+    /** As above, for a marketplace already in hand: one being removed can no longer be found by name. */
+    @Transactional
+    public boolean turnOffAfterWithdrawal(Marketplace marketplace, String actor, String reason) {
         repository.lock(marketplace.id());
         if (!repository.find(marketplace.id()).enabled()) {
             return false;
@@ -221,6 +231,19 @@ public class AutoApprovalSettingService {
         auditLogger.record(
                 actor, marketplace, EVENT_CHANGED, null, "enabled=false (its automatic approvals were withdrawn)");
         return true;
+    }
+
+    /** A grant and an exemption were given for one upstream, so neither follows the marketplace to another. */
+    @Transactional
+    @Requirements({"GW_APPROVAL_0049"})
+    public void turnOffAfterUrlChange(Marketplace marketplace, String actor) {
+        repository.lock(marketplace.id());
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        repository.findOpen(marketplace.id()).ifPresent(exemption -> revoke(marketplace, exemption, actor, now));
+        if (repository.find(marketplace.id()).enabled()) {
+            repository.save(marketplace.id(), new StoredSetting(false, actor, now, "the upstream URL changed", null));
+            auditLogger.record(actor, marketplace, EVENT_CHANGED, null, "enabled=false (the upstream URL changed)");
+        }
     }
 
     /** A setting declared in the estate, applied as the reconciler. */
@@ -387,7 +410,18 @@ public class AutoApprovalSettingService {
         if (internalSources.isInternal(marketplace.url())) {
             return AllowedBy.INTERNAL_SOURCE;
         }
-        return active.isPresent() ? AllowedBy.EXEMPTION : AllowedBy.NONE;
+        if (active.isEmpty()) {
+            return AllowedBy.NONE;
+        }
+        // The exemption is a grant too: who opened it must not be the registrant either, unless a
+        // different administrator then turned the setting on.
+        String opener = active.get().createdBy();
+        if (fourEyesGate.enforcing()
+                && !fourEyesGate.grantConflicts(marketplace, opener).isEmpty()
+                && (opener.equals(stored.setBy()) || EstateReconciler.ACTOR.equals(stored.setBy()))) {
+            return AllowedBy.AWAITING_SECOND_ADMINISTRATOR;
+        }
+        return AllowedBy.EXEMPTION;
     }
 
     private static void validateOn(String reason, Instant expiresAt, Instant now) {

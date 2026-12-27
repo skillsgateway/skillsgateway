@@ -118,14 +118,15 @@ final class DependencyManifests {
             String line = lines[i].strip();
             Matcher header = SECTION.matcher(InterruptibleText.of(line));
             if (header.matches()) {
-                section = header.group(1).strip();
+                section = header.group(1).replaceAll("[\"' ]", "");
                 sectionLine = i + 1;
                 continue;
             }
             if (section == null || line.isEmpty() || line.startsWith("#")) {
                 continue;
             }
-            Matcher array = ARRAY.matcher(InterruptibleText.of(line));
+            // A quoted key names the same entry as a bare one.
+            Matcher array = ARRAY.matcher(InterruptibleText.of(line.replaceFirst("^[\"']([\\w.-]+)[\"']", "$1")));
             boolean projectDependencies = section.equals("project")
                     && array.matches()
                     && array.group(1).equals("dependencies");
@@ -150,7 +151,7 @@ final class DependencyManifests {
             String line = lines[i].strip();
             Matcher header = SECTION.matcher(InterruptibleText.of(line));
             if (header.matches()) {
-                section = header.group(1).strip();
+                section = header.group(1).replaceAll("[\"' ]", "");
                 sectionLine = i + 1;
                 if (CARGO_ONE.matcher(InterruptibleText.of(section)).matches()) {
                     return new Declaration(sectionLine, "Cargo");

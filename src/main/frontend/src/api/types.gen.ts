@@ -1390,7 +1390,7 @@ export interface paths {
         post?: never;
         /**
          * Revoke all of a principal's personal tokens
-         * @description Revokes every live personal access token and session credential the principal holds, effective on each one's next request. Machine credentials are left alone. The revocation is audit-logged with the ids it revoked, including when there were none.
+         * @description Revokes every live personal access token and session credential the principal holds and ends every browser session of theirs, effective on each one's next request. Machine credentials are left alone. The revocation is audit-logged with the ids it revoked, including when there were none.
          */
         delete: operations["revokeAll"];
         options?: never;
@@ -3570,10 +3570,10 @@ export interface components {
         /** @description A skill withheld from MCP */
         McpWithheldSkill: {
             /**
-             * @description Why it is withheld: over the extension's 512-file or 16 MiB limit, a frontmatter without a name and a description or that cannot be written as JSON, a name that differs from the directory or breaks the naming rules, or a URI equal to, or a directory of, another served skill's, or a file whose name no skill URI can carry
+             * @description Why it is withheld: over the extension's 512-file or 16 MiB limit, a frontmatter without a name and a description or that cannot be written as JSON, a name that differs from the directory or breaks the naming rules, a skill past the commit's limit of 1000 skills or 256 MiB of files, or a URI equal to, or a directory of, another served skill's, or a file whose name no skill URI can carry
              * @enum {string}
              */
-            reason?: "too-many-files" | "too-large" | "name-mismatch" | "invalid-frontmatter" | "uri-collision" | "invalid-path";
+            reason?: "too-many-files" | "too-large" | "name-mismatch" | "invalid-frontmatter" | "uri-collision" | "invalid-path" | "index-limit";
             /** @description The skill's directory name */
             skill?: string;
         };
@@ -3769,6 +3769,8 @@ export interface components {
             name?: string;
             /** @description Skills found under <source>/skills/ */
             skills?: components["schemas"]["SkillInfo"][];
+            /** @description The earlier plugin entry that lists this entry's skills, when the two share a source; else null */
+            skillsListedBy?: string;
             /** @description Relative source path inside the marketplace repository */
             source?: string;
         };
@@ -4103,6 +4105,11 @@ export interface components {
         };
         /** @description The personal tokens an administrative revocation revoked */
         RevokedTokens: {
+            /**
+             * Format: int32
+             * @description How many browser sessions of the principal were ended
+             */
+            endedSessions?: number;
             /** @description The principal whose tokens were revoked */
             principal?: string;
             /** @description Ids of the tokens that were live and are now revoked; empty when none were */
@@ -5899,6 +5906,15 @@ export interface operations {
             };
             /** @description Marketplace not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A pass of this marketplace is running, or ran by request within a minute */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,6 +1,7 @@
 package dev.skillsgateway.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.skillsgateway.server.approval.PublicationReconciler;
 import dev.skillsgateway.server.approval.RevocationService;
@@ -92,5 +93,33 @@ class ServeNothingPersistsTests extends AbstractGatewayTest {
         assertThat(storage.publishedIfServing(name))
                 .as("the returned predecessor was not repaired")
                 .isPresent();
+    }
+
+    @Test
+    @SVCs({"SVC_GW_APPROVAL_0048"})
+    void a_revoked_snapshot_served_again_comes_off_the_wire_at_reconciliation() throws Exception {
+        String name = uniqueName("revokedserved");
+        Registered first = registerAndIngest(name, createUpstream(DEFAULT_MANIFEST));
+        approve(first.snapshot().id());
+        revocationService.revoke(first.snapshot().id(), "compromised", RevocationService.ServeAfter.NOTHING, "root");
+        // As after a rollback to a storage that predates the withdrawal.
+        storage.publish(name, first.snapshot().sha());
+
+        reconciler.reconcile("startup");
+
+        assertThat(storage.publishedIfServing(name)).isEmpty();
+    }
+
+    @Test
+    @SVCs({"SVC_GW_APPROVAL_0048"})
+    void a_withdrawal_reason_the_database_cannot_hold_is_refused_before_anything_changes() throws Exception {
+        String name = uniqueName("nulreason");
+        Registered first = registerAndIngest(name, createUpstream(DEFAULT_MANIFEST));
+        approve(first.snapshot().id());
+
+        assertThatThrownBy(() -> revocationService.revoke(
+                        first.snapshot().id(), "bad\0", RevocationService.ServeAfter.NOTHING, "root"))
+                .hasMessageContaining("NUL");
+        assertThat(storage.publishedIfServing(name)).isPresent();
     }
 }

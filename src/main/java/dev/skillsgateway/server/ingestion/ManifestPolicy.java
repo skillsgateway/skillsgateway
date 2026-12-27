@@ -116,6 +116,10 @@ public final class ManifestPolicy {
             return rejected(
                     "%s declares %d plugins; at most %d are accepted".formatted(MANIFEST, plugins.size(), MAX_PLUGINS));
         }
+        if (root.path("metadata").has("pluginRoot")) {
+            // It moves every plugin's directory, and no reader here applies it (GW_VETTING_0084).
+            return rejected(MANIFEST + " sets metadata.pluginRoot, which this gateway does not apply");
+        }
         List<Admitted> admitted = new ArrayList<>();
         int index = 0;
         for (JsonNode plugin : plugins) {
@@ -123,6 +127,9 @@ public final class ManifestPolicy {
                 return rejected("plugin entry is not a JSON object");
             }
             String name = plugin.path("name").isString() ? plugin.get("name").asString("") : "<unnamed>";
+            if (name.length() > MAX_PLUGIN_NAME) {
+                return rejected("%s names a plugin in more than %d characters".formatted(MANIFEST, MAX_PLUGIN_NAME));
+            }
             switch (admission.decide(PluginSource.parse(plugin.get("source")), name, admitted.size())) {
                 case ExternalSourceAdmission.Decision.Local ignored -> {
                     /* resolves inside the served snapshot already */
@@ -140,6 +147,9 @@ public final class ManifestPolicy {
 
     /** Far more plugins than a marketplace ships, and few enough to read each (GW_INGEST_0074). */
     public static final int MAX_PLUGINS = 1_000;
+
+    /** Far longer than any plugin's name (GW_INGEST_0080). */
+    public static final int MAX_PLUGIN_NAME = 256;
 
     /** The violation for a source this gateway admitted and has not turned into content it serves. */
     static String unresolved(String pluginName, String cloneUrl) {

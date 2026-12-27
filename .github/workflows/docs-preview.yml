@@ -14,6 +14,7 @@ on:
     paths:
       - 'docs/manual/**'
       - 'docs/requirements.txt'
+      - 'docs/requirements.in'
       - 'mkdocs.yml'
       - 'mkdocs-print.yml'
       - '.github/workflows/docs-preview.yml'
@@ -44,7 +45,7 @@ jobs:
           python-version: '3.15.3'
 
       - name: Install the documentation toolchain
-        run: pip install -r docs/requirements.txt htmlark
+        run: pip install -r docs/requirements.txt
 
       # The same gate contributors run locally, then the single-file cut:
       # print-site (mkdocs-print.yml) concatenates the pages into one

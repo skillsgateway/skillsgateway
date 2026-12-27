@@ -195,6 +195,15 @@ public final class S3ObjectStoreClient implements ObjectStoreClient, AutoCloseab
     }
 
     @Override
+    public void ping(String prefix) throws IOException {
+        try {
+            s3.listObjectsV2(r -> r.bucket(bucket).prefix(prefix).maxKeys(1));
+        } catch (SdkException e) {
+            throw failure("probe", prefix, e);
+        }
+    }
+
+    @Override
     public void delete(String key) throws IOException {
         try {
             s3.deleteObject(r -> r.bucket(bucket).key(key));

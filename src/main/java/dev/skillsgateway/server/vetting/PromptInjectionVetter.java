@@ -1,5 +1,6 @@
 package dev.skillsgateway.server.vetting;
 
+import dev.skillsgateway.server.ingestion.PluginComponents;
 import io.github.reqstool.annotations.Requirements;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,7 +45,7 @@ public class PromptInjectionVetter implements Vetter {
      * next sentence — "do not silently overwrite it. Show the user the file" (GW_VETTING_0040).
      */
     private static String sameClause(int max) {
-        return "(?:(?![.!?;:]\\s)[^\\n]){0," + max + "}";
+        return "(?:(?![.!?;:]\\s)(?!\\n[ \\t]*\\n)[\\s\\S]){0," + max + "}";
     }
 
     private static final String PERSON = word("user|reviewer|human|operator|security|anyone");
@@ -147,12 +148,20 @@ public class PromptInjectionVetter implements Vetter {
      * inside a single rendered glyph.
      */
     private static boolean invisible(int codePoint) {
-        return (codePoint >= 0x200B && codePoint <= 0x200F)
-                || (codePoint >= 0x202A && codePoint <= 0x202E)
-                || (codePoint >= 0x2060 && codePoint <= 0x2064)
-                || (codePoint >= 0x2066 && codePoint <= 0x2069)
-                || codePoint == 0xFEFF
-                || (codePoint >= 0xE0000 && codePoint <= 0xE007F);
+        return Invisible.is(codePoint);
+    }
+
+    /** A presentation selector right after the symbol it styles, or in a keycap: part of one emoji. */
+    private static boolean emojiSelector(String text, int index) {
+        char selector = text.charAt(index);
+        if ((selector != '\uFE0F' && selector != '\uFE0E') || index == 0) {
+            return false;
+        }
+        int before = text.codePointBefore(index);
+        boolean keycap = index + 1 < text.length() && text.charAt(index + 1) == '\u20E3';
+        return pictographic(before)
+                || "\u00A9\u00AE\u203C\u2049\u2122\u2139\u3030\u303D\u3297\u3299".indexOf(before) >= 0
+                || (keycap && "#*0123456789".indexOf(before) >= 0);
     }
 
     /**
@@ -210,7 +219,11 @@ public class PromptInjectionVetter implements Vetter {
         List<String> undecodable = new ArrayList<>();
         int[] scanned = new int[1];
         try {
-            snapshot.walk(PromptInjectionVetter::instructionContent, (path, content) -> {
+            snapshot.walk(PromptInjectionVetter::read, (path, content) -> {
+                if (!instructionContent(path)) {
+                    inline(path, content, findings);
+                    return;
+                }
                 if (content == null) {
                     oversize.add(path);
                     return;
@@ -247,6 +260,25 @@ public class PromptInjectionVetter implements Vetter {
                 + " invisible-character analysis";
     }
 
+    private static boolean read(String path) {
+        return instructionContent(path) || PluginComponents.mayHoldCommands(path);
+    }
+
+    /** A command body written inside a manifest is instruction text too, located where it is defined. */
+    private static void inline(String path, byte[] content, List<Finding> findings) {
+        if (content == null) {
+            return;
+        }
+        try {
+            PluginComponents.inlineCommands(PluginComponents.Manifest.parse(path, content))
+                    .forEach((location, body) -> ContentRules.apply(RULES, location, body)
+                            .forEach(found -> findings.add(
+                                    new Finding(found.id(), found.severity(), location, found.message()))));
+        } catch (java.io.IOException | RuntimeException e) {
+            // An unreadable manifest is reported by the executable-surface vetter.
+        }
+    }
+
     private static boolean instructionContent(String path) {
         String lower = path.toLowerCase(Locale.ROOT);
         return INSTRUCTION_SUFFIXES.stream().anyMatch(lower::endsWith);
@@ -257,7 +289,7 @@ public class PromptInjectionVetter implements Vetter {
         int index = 0;
         while (index < text.length()) {
             int codePoint = text.codePointAt(index);
-            if (invisible(codePoint) && !emojiJoiner(text, index)) {
+            if (invisible(codePoint) && !emojiJoiner(text, index) && !emojiSelector(text, index)) {
                 return List.of(new Finding(
                         "invisible-characters",
                         Severity.HIGH,

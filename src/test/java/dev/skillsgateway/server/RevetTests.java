@@ -182,7 +182,7 @@ class RevetTests extends AbstractGatewayTest {
         Path clone = newWorkDir("revetwarnclone");
         GitResult cloned = gitClone(facadeUrl(name, newPat()), clone.resolve("repo"));
         assertThat(cloned.exitCode()).as(cloned.output()).isZero();
-        assertThat(headSha(clone.resolve("repo"))).isEqualTo(sha);
+        assertThat(approvedHeadSha(clone.resolve("repo"))).isEqualTo(sha);
 
         // But it was announced: warn mode's only output is the record, so the record must be there.
         assertThat(fetchLogRepository.list())

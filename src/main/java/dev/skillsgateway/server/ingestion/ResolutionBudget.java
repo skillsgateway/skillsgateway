@@ -3,6 +3,7 @@ package dev.skillsgateway.server.ingestion;
 import dev.skillsgateway.server.config.SkillsGatewayProperties.ResolutionBudgets;
 import io.github.reqstool.annotations.Requirements;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 
 /**
@@ -48,6 +49,12 @@ public final class ResolutionBudget {
     /** How many redirect hops one request may take. */
     public int maxRedirects() {
         return limits.maxRedirects();
+    }
+
+    /** What is left of the deadline, never negative. */
+    Duration timeLeft() {
+        Duration left = Duration.between(clock.instant(), deadline);
+        return left.isNegative() ? Duration.ZERO : left;
     }
 
     /** Returns why the resolution may not continue, or {@code null} while there is time left. */

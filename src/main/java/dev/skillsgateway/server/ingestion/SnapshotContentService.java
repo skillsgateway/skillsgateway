@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.ObjectLoader;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
@@ -102,11 +103,27 @@ public class SnapshotContentService {
             @Schema(
                     description = "LSP servers the plugin provides (GW_INGEST_0045), each a local process Claude Code"
                             + " starts for matching files; empty when there are none")
-            List<PluginComponents.Component> lspServers) {
+            List<PluginComponents.Component> lspServers,
+
+            @Schema(
+                    description = "The earlier plugin entry that lists this entry's skills, when the two share a"
+                            + " source; else null")
+            String skillsListedBy) {
 
         /** A plugin with skills only: what the content diff compares, which has no use for components. */
-        PluginContent(String name, String description, String source, List<SkillInfo> skills) {
-            this(name, description, source, skills, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        PluginContent(String name, String description, String source, List<SkillInfo> skills, String skillsListedBy) {
+            this(
+                    name,
+                    description,
+                    source,
+                    skills,
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    skillsListedBy);
         }
     }
 
@@ -279,28 +296,54 @@ public class SnapshotContentService {
         // One walk for every plugin's skills, and each source root listed once (GW_INGEST_0074): a
         // manifest repeating one source would otherwise list its skills once per entry.
         List<String> skillFiles = skillFiles(repo, commit);
-        java.util.Set<String> listedRoots = new java.util.HashSet<>();
+        Map<String, String> listedRoots = new HashMap<>();
+        java.util.Set<String> declaredSkills = new java.util.HashSet<>();
         int readable = Math.min(entries.size(), ManifestPolicy.MAX_PLUGINS);
         for (int i = 0; i < readable; i++) {
             JsonNode plugin = entries.get(i);
             String name = plugin.path("name").asString(null);
+            // Repeated once for each skill in the facts and in the diff (GW_INGEST_0080).
+            if (name != null && name.length() > ManifestPolicy.MAX_PLUGIN_NAME) {
+                throw new IOException(
+                        "a plugin name is longer than %d characters".formatted(ManifestPolicy.MAX_PLUGIN_NAME));
+            }
             String description = plugin.path("description").asString(null);
             String source =
                     plugin.path("source").isString() ? plugin.get("source").asString("") : null;
-            List<SkillInfo> skills =
-                    source == null || !listedRoots.add(normalize(source)) ? List.of() : skills(skillFiles, source);
+            String sharedRoot = source == null ? null : PluginComponents.normalizeRoot(source);
+            boolean listedEarlier = source != null && listedRoots.containsKey(sharedRoot);
+            List<SkillInfo> skills = source == null || listedEarlier ? List.of() : skills(skillFiles, source);
+            String skillsListedBy = listedEarlier ? listedRoots.get(sharedRoot) : null;
+            if (source != null && !skills.isEmpty()) {
+                listedRoots.put(sharedRoot, Objects.toString(name, ""));
+            } else if (source != null && !listedEarlier) {
+                listedRoots.put(sharedRoot, null);
+            }
             String root = PluginComponents.normalizeRoot(source);
             if (files == null || root == null) {
-                plugins.add(new PluginContent(name, description, source, skills));
+                plugins.add(new PluginContent(name, description, source, skills, skillsListedBy));
                 continue;
             }
-            PluginComponents.Components components =
-                    PluginComponents.read(files, root, manifest, PluginComponents.entryPointer(i), cache);
+            PluginComponents.Components components;
+            try {
+                components = PluginComponents.read(files, root, manifest, PluginComponents.entryPointer(i), cache);
+            } catch (PluginComponents.TooMany e) {
+                throw new IOException(e.getMessage(), e);
+            }
+            // Skills declared elsewhere than skills/ count as the plugin's too (GW_VETTING_0084).
+            String standard = root.isEmpty() ? "skills/" : root + "/skills/";
+            List<SkillInfo> all = new ArrayList<>(skills);
+            for (String path : components.skillFiles()) {
+                if (!path.startsWith(standard) && path.contains("/") && declaredSkills.add(path)) {
+                    String directory = path.substring(0, path.lastIndexOf('/'));
+                    all.add(new SkillInfo(directory.substring(directory.lastIndexOf('/') + 1), path));
+                }
+            }
             plugins.add(new PluginContent(
                     name,
                     description,
                     source,
-                    skills,
+                    all,
                     components.commands(),
                     components.agents(),
                     components.hooks().stream()
@@ -308,7 +351,8 @@ public class SnapshotContentService {
                             .toList(),
                     components.hookModules(),
                     components.mcpServers(),
-                    components.lspServers()));
+                    components.lspServers(),
+                    skillsListedBy));
         }
         return List.copyOf(plugins);
     }
@@ -330,12 +374,9 @@ public class SnapshotContentService {
 
         static TreeFiles of(Repository repo, RevCommit commit) throws IOException {
             Map<String, ObjectId> blobs = new java.util.LinkedHashMap<>();
-            try (TreeWalk tree = new TreeWalk(repo)) {
-                tree.addTree(commit.getTree());
-                tree.setRecursive(true);
-                while (tree.next()) {
-                    blobs.put(tree.getPathString(), tree.getObjectId(0).copy());
-                }
+            // Bounded: this read is reachable for a snapshot that was rejected for its size (GW_INGEST_0080).
+            for (BoundedTree.Entry file : BoundedTree.files(repo, commit.getTree())) {
+                blobs.put(file.path(), file.id());
             }
             return new TreeFiles(repo, java.util.Collections.unmodifiableMap(blobs));
         }
@@ -382,7 +423,7 @@ public class SnapshotContentService {
                     ? side(
                             repo,
                             walk.parseCommit(ObjectId.fromString(baseline.get().sha())))
-                    : new Side(List.of(), Map.of());
+                    : new Side(List.of(), Map.of(), Map.of());
             return compare(snapshot, baseline.orElse(null), current, base);
         } catch (IOException e) {
             throw new IngestionException(
@@ -391,22 +432,51 @@ public class SnapshotContentService {
     }
 
     /** One commit's inventory, with the tree object of every skill directory keyed plugin/skill. */
-    private record Side(List<PluginContent> plugins, Map<String, ObjectId> skillTrees) {}
+    private record Side(List<PluginContent> plugins, Map<String, ObjectId> skillTrees, Map<String, JsonNode> entries) {}
 
     private static Side side(Repository repo, RevCommit commit) throws IOException {
         List<PluginContent> plugins = plugins(repo, commit, false);
-        Map<String, ObjectId> trees = new HashMap<>();
+        Map<String, List<String>> wanted = new HashMap<>();
         for (PluginContent plugin : plugins) {
             for (SkillInfo skill : plugin.skills()) {
                 String directory = skill.path().substring(0, skill.path().lastIndexOf('/'));
-                try (TreeWalk tree = TreeWalk.forPath(repo, directory, commit.getTree())) {
-                    if (tree != null) {
-                        trees.put(key(plugin.name(), skill.name()), tree.getObjectId(0));
+                wanted.computeIfAbsent(directory, key -> new ArrayList<>()).add(key(plugin.name(), skill.name()));
+            }
+        }
+        // One walk for every skill's tree, rather than a lookup from the root for each (GW_INGEST_0081).
+        Map<String, ObjectId> trees = new HashMap<>();
+        try (TreeWalk tree = new TreeWalk(repo)) {
+            tree.addTree(commit.getTree());
+            tree.setRecursive(false);
+            while (!wanted.isEmpty() && tree.next()) {
+                if (tree.isSubtree()) {
+                    List<String> keys = wanted.remove(tree.getPathString());
+                    if (keys != null) {
+                        ObjectId id = tree.getObjectId(0);
+                        keys.forEach(key -> trees.put(key, id));
                     }
+                    tree.enterSubtree();
                 }
             }
         }
-        return new Side(plugins, Map.copyOf(trees));
+        return new Side(plugins, Map.copyOf(trees), entries(repo, commit));
+    }
+
+    private static Map<String, JsonNode> entries(Repository repo, RevCommit commit) throws IOException {
+        byte[] bytes = readFile(repo, commit, PluginComponents.MANIFEST_PATH);
+        Map<String, JsonNode> entries = new HashMap<>();
+        if (bytes != null) {
+            for (JsonNode entry : PluginComponents.Manifest.parse(PluginComponents.MANIFEST_PATH, bytes)
+                    .root()
+                    .path("plugins")) {
+                entries.put(entry.path("name").asString(""), entry);
+            }
+        }
+        return entries;
+    }
+
+    private static boolean repeated(List<PluginContent> plugins, String name) {
+        return plugins.stream().filter(plugin -> plugin.name().equals(name)).count() > 1;
     }
 
     private static ContentDiff compare(Snapshot snapshot, Snapshot baseline, Side current, Side base) {
@@ -422,7 +492,13 @@ public class SnapshotContentService {
             PluginContent previous = named(base.plugins(), plugin.name());
             List<SkillDiff> skills = new ArrayList<>();
             for (SkillInfo skill : plugin.skills()) {
-                skills.add(classify(plugin.name(), skill, current, base, movedFrom));
+                SkillDiff classified = classify(plugin.name(), skill, current, base, movedFrom);
+                // Two plugins of one name share their skills' keys, so "unchanged" cannot be told apart.
+                if (UNCHANGED.equals(classified.status()) && repeated(current.plugins(), plugin.name())) {
+                    classified =
+                            new SkillDiff(classified.name(), classified.path(), CHANGED, classified.movedFromPlugin());
+                }
+                skills.add(classified);
             }
             if (previous != null) {
                 for (SkillInfo gone : previous.skills()) {
@@ -433,6 +509,12 @@ public class SnapshotContentService {
                 }
             }
             String status = previous == null ? ADDED : pluginStatus(plugin, previous, skills);
+            // The whole entry, so added hooks or servers count; names repeated in a manifest keep the last.
+            if (UNCHANGED.equals(status)
+                    && !Objects.equals(
+                            current.entries().get(plugin.name()), base.entries().get(plugin.name()))) {
+                status = CHANGED;
+            }
             plugins.add(
                     new PluginDiff(plugin.name(), plugin.description(), plugin.source(), status, List.copyOf(skills)));
             count(counts, skills);
@@ -570,7 +652,10 @@ public class SnapshotContentService {
     }
 
     private static List<SkillInfo> skills(List<String> skillFiles, String source) {
-        String prefix = normalize(source);
+        String prefix = PluginComponents.normalizeRoot(source);
+        if (prefix == null) {
+            return List.of();
+        }
         String skillsRoot = prefix.isEmpty() ? "skills" : prefix + "/skills";
         List<SkillInfo> skills = new ArrayList<>();
         for (String path : skillFiles) {
@@ -590,15 +675,11 @@ public class SnapshotContentService {
             if (tree == null) {
                 return null;
             }
-            return repo.open(tree.getObjectId(0)).getBytes();
+            ObjectLoader loader = repo.open(tree.getObjectId(0));
+            if (loader.getSize() > PluginComponents.MAX_DECLARATION_BYTES) {
+                throw new IOException(path + " is larger than the gateway reads");
+            }
+            return loader.getBytes();
         }
-    }
-
-    private static String normalize(String source) {
-        String normalized = source;
-        if (normalized.startsWith("./")) {
-            normalized = normalized.substring(2);
-        }
-        return normalized.replaceAll("/+$", "");
     }
 }

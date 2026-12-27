@@ -2,7 +2,9 @@ package dev.skillsgateway.server.auth;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import dev.skillsgateway.server.admin.AdminAuditLogger;
+import dev.skillsgateway.server.config.SkillsGatewayProperties;
 import dev.skillsgateway.server.persistence.AccessToken;
+import dev.skillsgateway.server.persistence.WebhookSubscriberRepository;
 import dev.skillsgateway.server.roles.RoleService;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,6 +13,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Provisioning and administration of machine API credentials (GW_AUTH_0020, GW_AUTH_0024).
@@ -50,6 +54,12 @@ public class MachineTokenController {
     private final TokenService tokenService;
     private final RoleService roleService;
     private final AdminAuditLogger auditLogger;
+
+    @Autowired
+    private SkillsGatewayProperties properties;
+
+    @Autowired
+    private WebhookSubscriberRepository subscribers;
 
     public MachineTokenController(TokenService tokenService, RoleService roleService, AdminAuditLogger auditLogger) {
         this.tokenService = tokenService;
@@ -142,6 +152,11 @@ public class MachineTokenController {
     public ResponseEntity<TokenService.IssuedToken> create(
             @RequestBody CreateMachineCredentialRequest request, Authentication authentication) {
         roleService.requireAdmin(authentication);
+        // A credential named after an administrator would act, and be recorded, as that person.
+        if (request.principal() != null && properties.roles().admins().contains(request.principal())) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_CONTENT, "the principal is a configured administrator");
+        }
         TokenService.IssuedToken issued = tokenService.createMachineCredential(
                 request.principal(),
                 request.name(),
@@ -308,6 +323,16 @@ public class MachineTokenController {
                 "machine-credential-revoked",
                 null,
                 "credential %d '%s' principal=%s".formatted(id, credential.name(), credential.principal()));
+        // What it registered would otherwise keep receiving after the credential is gone.
+        List<String> disabled = subscribers.disableRegisteredBy(id);
+        if (!disabled.isEmpty()) {
+            auditLogger.record(
+                    authentication.getName(),
+                    NO_MARKETPLACE,
+                    "machine-credential-revoked",
+                    null,
+                    "disabled subscribers it registered: " + String.join(",", disabled));
+        }
         return ResponseEntity.noContent().build();
     }
 
@@ -317,8 +342,16 @@ public class MachineTokenController {
                 NO_MARKETPLACE,
                 event,
                 null,
-                "credential %d '%s' scopes=%s expires=%s"
-                        .formatted(issued.id(), issued.name(), issued.apiScopes(), issued.expiresAt()));
+                "credential %d '%s' principal=%s scopes=%s expires=%s"
+                        .formatted(
+                                issued.id(),
+                                issued.name(),
+                                tokenService
+                                        .findMachineCredential(issued.id())
+                                        .map(AccessToken::principal)
+                                        .orElse(null),
+                                issued.apiScopes(),
+                                issued.expiresAt()));
     }
 
     /** A refused scope or lifetime is 422, the same shape the personal-token surface uses. */

@@ -1,3 +1,4 @@
+import { VisibleText } from "@/components/visible-text";
 import { toast } from "sonner";
 import {
   useBulkMcpSettings,
@@ -150,7 +151,8 @@ export function McpSettingsCard({
               testId="marketplace-mcp-command"
             />
             <p className="text-xs text-muted-foreground">
-              Use a token limited to this marketplace; the same tokens as for git work here.
+              Use a token limited to this marketplace; the same tokens as for git work here. The command leaves it
+              in the client&apos;s configuration, and other local users can see it in the process list while it runs.
             </p>
           </div>
         ) : null}
@@ -177,7 +179,7 @@ export function McpSettingsCard({
                   key={skill.skill}
                   className="rounded-md border bg-muted px-2 py-0.5 text-xs"
                 >
-                  {skill.skill}: {withheldReasonText(skill.reason)}
+                  <VisibleText text={skill.skill} />: {withheldReasonText(skill.reason)}
                 </li>
               ))}
             </ul>

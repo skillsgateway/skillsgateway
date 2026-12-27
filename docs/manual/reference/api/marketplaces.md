@@ -163,6 +163,10 @@ keeps from approving its content. The ledger records
 `marketplace-url-changed` with the previous and the new URL. A URL identical to
 the stored one is answered `200` as it stands, and nothing is recorded.
 
+The change also revokes the marketplace's active waivers and removes its
+switched-off vetters: what was accepted for the old upstream says nothing about
+the new one.
+
 | Status | Cause |
 | --- | --- |
 | 200 | Changed, or already the URL given. |
@@ -504,7 +508,9 @@ because reviewing must not require serving.
              "lspServers":[{"name":"go","path":"plugins/acme-tools/.lsp.json:2"}]}]}
 ```
 
-Every list is present and empty when the plugin has none.
+Every list is present and empty when the plugin has none. A plugin whose source
+an earlier entry already listed has no skills of its own; `skillsListedBy` names
+that entry, else it is `null`.
 
 - **Commands and agents** come from `commands/` and `agents/`, or from the
   paths `plugin.json` declares instead.
@@ -1372,6 +1378,7 @@ and the individual `results`.
 | --- | --- |
 | 200 | What the pass re-vetted and concluded. |
 | 404 | Unknown marketplace. |
+| 409 | A pass of this marketplace is running, or ran by request within the last minute. |
 
 ### `GET /snapshots/{id}/fetchers`
 

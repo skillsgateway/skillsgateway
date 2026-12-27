@@ -31,6 +31,9 @@ final class McpFrontmatterJson {
     /** Values written out, repetitions included: far more than any real frontmatter holds. */
     static final int MAX_VALUES = 10_000;
 
+    /** Characters written out, keys and repetitions included. */
+    static final int MAX_CHARACTERS = 128 * 1024;
+
     private McpFrontmatterJson() {}
 
     /** The JSON form of {@code fields}, or empty when it has none (see the class description). */
@@ -47,11 +50,20 @@ final class McpFrontmatterJson {
 
         private final Set<Object> path = Collections.newSetFromMap(new IdentityHashMap<>());
         private int values;
+        private long characters;
 
         private Map<String, Object> map(Map<?, ?> map, int depth) {
             enter(map, depth);
             Map<String, Object> converted = new LinkedHashMap<>();
-            map.forEach((key, item) -> converted.put(String.valueOf(key), value(item, depth + 1)));
+            map.forEach((key, item) -> {
+                // A collection key would be printed in full, outside every limit here (GW_INGEST_0081).
+                if (key instanceof Map<?, ?> || key instanceof Collection<?> || key instanceof byte[]) {
+                    throw new Unwritable();
+                }
+                String name = String.valueOf(key);
+                count(name.length());
+                converted.put(name, value(item, depth + 1));
+            });
             path.remove(map);
             return Collections.unmodifiableMap(converted);
         }
@@ -71,9 +83,23 @@ final class McpFrontmatterJson {
                     yield Collections.unmodifiableList(converted);
                 }
                 case Date date -> date.toInstant().atOffset(ZoneOffset.UTC).toString();
-                case byte[] binary -> Base64.getEncoder().encodeToString(binary);
+                case byte[] binary -> {
+                    count(binary.length * 4L / 3);
+                    yield Base64.getEncoder().encodeToString(binary);
+                }
+                case String text -> {
+                    count(text.length());
+                    yield text;
+                }
                 default -> value;
             };
+        }
+
+        private void count(long written) {
+            characters += written;
+            if (characters > MAX_CHARACTERS) {
+                throw new Unwritable();
+            }
         }
 
         /** Marks a container as being written, refusing one already on the path or one too deep. */

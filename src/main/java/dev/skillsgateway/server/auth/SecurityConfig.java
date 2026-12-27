@@ -33,6 +33,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
@@ -273,7 +274,7 @@ public class SecurityConfig {
      */
     @Bean
     @Order(6)
-    @Requirements({"GW_AUTH_0002", "GW_AUTH_0030"})
+    @Requirements({"GW_AUTH_0002", "GW_AUTH_0030", "GW_AUTH_0096"})
     public SecurityFilterChain webChain(
             HttpSecurity http,
             SkillsGatewayProperties properties,
@@ -311,6 +312,8 @@ public class SecurityConfig {
                                             .matcher("/actuator/**")))));
             return http.build();
         }
+        http.addFilterBefore(
+                new SessionLifetimeFilter(properties.oidc().sessionMaxLifetime()), SecurityContextHolderFilter.class);
         http.authorizeHttpRequests(authorize -> authorize
                         // The aggregate and the two probe groups, and nothing else under
                         // /actuator: an orchestrator cannot carry a session, so a probe path that

@@ -166,7 +166,25 @@ Repository resolution opens only the published path and returns nothing unless
 but never approved therefore returns **404**: there is nothing to serve, and the
 quarantine repository is not reachable from here by any code path.
 
-The served SHA changes only when a reviewer approves a snapshot.
+The served SHA changes only when a reviewer approves or revokes a snapshot.
+
+### The served commits are the gateway's own
+
+For each approved snapshot the gateway serves a commit of its own: the same
+files, author, committer and message as the upstream commit, without its parents
+or signature, plus a `gateway-upstream` header naming it. Its parent is the
+commit served before, so `git pull` works and a clone holds approved commits
+only. Nothing else in the upstream history is reachable, whether it was never
+approved, was rejected or was revoked.
+
+- The served commit ID differs from the upstream one. `refs/snapshots/<sha>`
+  keeps the upstream ID in its name, the ledger and the API record the upstream
+  ID, and the [revocation check](#checking-content-you-already-hold) accepts
+  either. Checking out an upstream commit ID in a clone does not work; fetch
+  `refs/snapshots/<sha>` instead.
+- Revoking a snapshot removes its commit from the history of the ones approved
+  after it, which get new IDs. A clone then needs `git fetch` and
+  `git reset --hard origin/main`. History already downloaded cannot be recalled.
 
 !!! note "Revocation removes both refs"
 
@@ -259,7 +277,7 @@ cookie is honoured, and none is set.
 | --- | --- |
 | `marketplace` | The name as it appears in the fetch URL, validated against `^[a-z0-9][a-z0-9_-]{0,62}$`. |
 | `sha` | A full 40-character commit id. An abbreviation is refused. |
-| `holdings` | At most **256** pairs per request. |
+| `holdings` | At most **256** pairs per request. A body over 256 KiB is answered **413** unread. |
 
 ### Response
 
@@ -337,3 +355,8 @@ How to deploy the check across a fleet is in
 | 404 with an odd name | The name failed `^[a-z0-9][a-z0-9_-]{0,62}$` — the character set, or longer than 63 characters. |
 | `git push` rejected | Expected — the facade is read-only by construction, and the gateway accepts no push anywhere. Keep your own skills on a forge and register it as an upstream. |
 | Client keeps getting an old SHA | Also expected. The published ref moves only on approval. |
+
+## Transfer and reading limits
+
+A transfer from an upstream over HTTP stops at 2 GiB or after 15 minutes. A clone URL with a query
+or fragment is refused.

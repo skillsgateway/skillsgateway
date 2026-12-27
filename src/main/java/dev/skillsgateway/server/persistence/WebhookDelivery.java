@@ -36,4 +36,20 @@ public record WebhookDelivery(
     public static final String PENDING = "pending";
     public static final String DELIVERED = "delivered";
     public static final String FAILED = "failed";
+
+    /** For a listing that may not show the body. */
+    public WebhookDelivery withoutPayload() {
+        return new WebhookDelivery(
+                id,
+                subscriberId,
+                event,
+                null,
+                state,
+                attempts,
+                nextAttemptAt,
+                lastStatus,
+                lastError,
+                createdAt,
+                updatedAt);
+    }
 }

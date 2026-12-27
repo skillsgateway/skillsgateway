@@ -25,10 +25,15 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class ApprovalService {
@@ -53,6 +58,10 @@ public class ApprovalService {
     private final ApplicationEventPublisher events;
     private final NameCollisionGate nameCollisionGate;
     private final PublicationLock publicationLock;
+
+    @Autowired
+    @Lazy
+    private AutoApprovalSettingService autoApprovalSettings;
 
     public ApprovalService(
             GitStorage storage,
@@ -241,6 +250,8 @@ public class ApprovalService {
     }
 
     private Approved doApprove(long snapshotId, String reviewer, ApprovalOverride overrideRequest) {
+        // The database cannot store it, and the override's record is written after publication (GW_APPROVAL_0048).
+        requireStorable(overrideRequest.reason());
         // The state machine comes first: a snapshot that is neither held nor revoked is unapprovable
         // for a reason that has nothing to do with vetting, and saying "vetting blocked it" would
         // be wrong.
@@ -322,15 +333,27 @@ public class ApprovalService {
         } catch (IOException | RuntimeException stageFailed) {
             throw new ApprovalException("publish failed for snapshot %d".formatted(snapshotId), stageFailed);
         }
+        AtomicReference<List<WaiverEvaluation.Suppression>> atDecision = new AtomicReference<>(applied);
         Snapshot decided;
         try {
             // Then the decision and the served references together, under the marketplace's
             // publication lock (GW_APPROVAL_0032): a withdrawal waits for both, or this waits for it and
             // the compare-and-set decision refuses. Publication is one seam operation
             // (GW_FACADE_0015), and a refusal rolls the decision back with it (GW_APPROVAL_0012).
+            boolean overridden = override != null;
+            List<WaiverEvaluation.Suppression> judged = applied;
             decided = publicationLock.holding(marketplace.id(), () -> {
-                Snapshot transitioned = nameCollisionGate.guarded(
-                        current, () -> snapshotRepository.decide(current, Snapshot.APPROVED, reviewer));
+                Snapshot transitioned = nameCollisionGate.guarded(current, () -> {
+                    // Withdrawn while this approval waited: nothing is published automatically any more.
+                    if (AutoApprovalService.ACTOR.equals(reviewer)
+                            && autoApprovalSettings != null
+                            && !autoApprovalSettings.enabled(marketplace.name())) {
+                        throw new IllegalStateException(
+                                "automatic approval was turned off for '%s'".formatted(marketplace.name()));
+                    }
+                    atDecision.set(requireStillClear(current, marketplace, reviewer, overridden, judged));
+                    return snapshotRepository.decide(current, Snapshot.APPROVED, reviewer);
+                });
                 try {
                     storage.commitPublication(marketplace.name(), transitioned.sha());
                 } catch (IOException | RuntimeException publishFailed) {
@@ -346,6 +369,7 @@ public class ApprovalService {
         } catch (PublicationRefused refused) {
             throw new ApprovalException("publish failed for snapshot %d".formatted(snapshotId), refused.getCause());
         }
+        applied = atDecision.get();
         String sha = decided.sha();
         // The override marker is written only once the publication has actually landed (GW_VETTING_0028):
         // the snapshot is now served over a vetting failure, so the standing marker that says so
@@ -390,6 +414,12 @@ public class ApprovalService {
         // fails leaves it landed.
         events.publishEvent(new ServedContentChangedEvent(marketplace.name(), "snapshot-approved"));
         return new Approved(decided, applied, ingestionAge, conflicts, overrideRecord, reversalRecord, staleness);
+    }
+
+    static void requireStorable(String reason) {
+        if (reason != null && reason.indexOf(0) >= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "a reason may not contain a NUL character");
+        }
     }
 
     /**
@@ -609,6 +639,25 @@ public class ApprovalService {
                     "mode=ENFORCE, refused, conflicts=" + FourEyesGate.describe(refused.conflicts()));
             throw refused;
         }
+    }
+
+    /** A waiver may be revoked, expire or appear while the approval waits for the lock. */
+    private List<WaiverEvaluation.Suppression> requireStillClear(
+            Snapshot current,
+            Marketplace marketplace,
+            String reviewer,
+            boolean overridden,
+            List<WaiverEvaluation.Suppression> judged) {
+        WaiverEvaluation.Effect effect = waiverService.evaluate(current);
+        if (effect.blocked() && !overridden) {
+            throw new VettingBlockedException(current.id(), effect.blockingVetters(), effect.uncovered());
+        }
+        List<WaiverEvaluation.Suppression> now =
+                concat(effect.suppressions(), requireNoNameCollision(current, marketplace, reviewer));
+        if (!judged.containsAll(now)) {
+            requireFourEyes(current, marketplace, now, reviewer);
+        }
+        return now;
     }
 
     /**

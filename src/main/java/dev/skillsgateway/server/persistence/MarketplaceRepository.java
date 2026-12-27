@@ -326,6 +326,24 @@ public class MarketplaceRepository {
         return UrlChange.CHANGED;
     }
 
+    /** What a virtual catalog revision carried of one marketplace. */
+    public void recordCatalogConstituent(String catalogSha, long marketplaceId, String sha) {
+        jdbc.sql("INSERT INTO catalog_constituents (catalog_sha, marketplace_id, sha)"
+                        + " VALUES (:catalog, :marketplace, :sha) ON CONFLICT DO NOTHING")
+                .param("catalog", catalogSha)
+                .param("marketplace", marketplaceId)
+                .param("sha", sha)
+                .update();
+    }
+
+    /** Removes this marketplace's own switched-off vetters and returns their names. */
+    public List<String> dropDisabledVetterToggles(long id) {
+        return jdbc.sql("DELETE FROM vetter_toggles WHERE marketplace_id = :id AND NOT enabled RETURNING vetter")
+                .param("id", id)
+                .query(String.class)
+                .list();
+    }
+
     /** Removed marketplaces that held this name, most recent first (GW_INGEST_0035). */
     @Requirements({"GW_INGEST_0035"})
     public List<Marketplace> retiredByName(String name) {

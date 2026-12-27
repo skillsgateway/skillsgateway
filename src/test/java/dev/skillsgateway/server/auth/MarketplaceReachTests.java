@@ -198,4 +198,14 @@ class MarketplaceReachTests {
         assertThat(reach.permits(idp(Map.of("groups", "g")), "my-catalog")).isTrue();
         assertThat(reach.permits(idp(Map.of("groups", "g")), "not-yet")).isTrue();
     }
+
+    @Test
+    @SVCs({"SVC_GW_AUTH_0124"})
+    void reachOfClaimsBoundsWhatASelfMintedTokenMayName() {
+        assertThat(mapped().reachOf(Map.of("groups", List.of("grp-a"))))
+                .hasValueSatisfying(reach -> assertThat(reach).containsExactlyInAnyOrder("alpha", "gamma"));
+        assertThat(mapped().reachOf(Map.of()))
+                .hasValueSatisfying(reach -> assertThat(reach).isEmpty());
+        assertThat(empty().reachOf(Map.of("groups", List.of("grp-a")))).isEmpty();
+    }
 }

@@ -102,7 +102,9 @@ class McpSkillReader {
             McpTarget target = locate(request, uri).orElseThrow(() -> unknownResource(uri));
             McpSkillIndex.SkillFile file = target.file().orElseThrow(() -> unknownResource(uri));
             McpSchema.ReadResourceResult result;
-            try (McpReadBudget.Lease lease = budget.acquire(principal(request), file.size())) {
+            McpReadBudget.Lease lease = budget.acquire(principal(request), file.size());
+            boolean kept = false;
+            try {
                 Optional<byte[]> content = indexes.read(target.served(), file);
                 if (content.isEmpty()) {
                     continue;
@@ -112,6 +114,12 @@ class McpSkillReader {
                         .ttlMs(McpSkillsSchema.TTL_MS)
                         .cacheScope(McpSkillsSchema.CACHE_SCOPE)
                         .build();
+                // The front servlet releases it once the response is written.
+                kept = request.held().add(lease);
+            } finally {
+                if (!kept) {
+                    lease.close();
+                }
             }
             boolean load = target.isSkillMd();
             record(request, target.served(), load ? EVENT_LOAD : EVENT_READ, target.detail());
@@ -195,7 +203,7 @@ class McpSkillReader {
     }
 
     private void record(McpRequest request, McpSkillIndexes.Served served, String event, String detail) {
-        record(request, served.marketplace(), served.sha(), event, detail);
+        record(request, served.marketplace(), served.upstream(), event, detail);
     }
 
     private void record(McpRequest request, String marketplace, String sha, String event, String detail) {

@@ -7,11 +7,17 @@ import dev.skillsgateway.server.persistence.WebhookSubscriber;
 import dev.skillsgateway.server.persistence.WebhookSubscriberRepository;
 import dev.skillsgateway.server.scheduling.SweepLeases;
 import io.github.reqstool.annotations.Requirements;
+import jakarta.annotation.PreDestroy;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -41,6 +47,18 @@ public class WebhookDispatcher {
     private final SweepLeases leases;
     private final RestClient restClient;
 
+    private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "webhook-dispatch");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final AtomicBoolean dispatching = new AtomicBoolean();
+
+    @PreDestroy
+    void shutdown() {
+        executor.shutdownNow();
+    }
+
     public WebhookDispatcher(
             WebhookDeliveryRepository deliveryRepository,
             WebhookSubscriberRepository subscriberRepository,
@@ -66,7 +84,16 @@ public class WebhookDispatcher {
         if (!properties.enabled()) {
             return;
         }
-        leases.runIfLeader(LEASE, properties.pollInterval(), this::pollNow);
+        // Off the shared scheduling thread: a slow receiver must not hold up re-vetting or retention.
+        if (dispatching.compareAndSet(false, true)) {
+            executor.execute(() -> {
+                try {
+                    leases.runIfLeader(LEASE, properties.pollInterval(), this::pollNow);
+                } finally {
+                    dispatching.set(false);
+                }
+            });
+        }
     }
 
     /**
@@ -87,14 +114,27 @@ public class WebhookDispatcher {
     public int dispatchDue() {
         List<Long> due = deliveryRepository.dueIds(properties.batchSize());
         int attempted = 0;
+        Map<Long, Duration> spent = new HashMap<>();
         for (long id : due) {
             // The lease keeps a claimed delivery invisible to a concurrent pass until it is either
             // completed below or the lease expires (crash recovery).
             Optional<WebhookDelivery> claimed =
                     deliveryRepository.claim(id, Instant.now().plus(leaseDuration()));
             if (claimed.isPresent()) {
-                attempt(claimed.get());
+                long subscriber = claimed.get().subscriberId();
+                // A receiver that used up its share is left alone; the claim lapses and it is retried.
+                if (spent.getOrDefault(subscriber, Duration.ZERO).compareTo(properties.timeout()) >= 0) {
+                    continue;
+                }
+                long started = System.nanoTime();
+                try {
+                    attempt(claimed.get());
+                } catch (RuntimeException e) {
+                    // One delivery must not end the pass for the rest; its lease expires and it is retried.
+                    log.error("webhook delivery {} could not be recorded", id, e);
+                }
                 attempted++;
+                spent.merge(subscriber, Duration.ofNanos(System.nanoTime() - started), Duration::plus);
             }
         }
         return attempted;
@@ -134,6 +174,11 @@ public class WebhookDispatcher {
 
     /** Exponential backoff {@code base * 2^(attempts-1)}, capped, until the attempt budget is spent. */
     private void reschedule(WebhookDelivery delivery, int attempts, Integer status, String error) {
+        // The receiver shapes this text, and the database refuses NUL.
+        if (error != null) {
+            error = error.replace('\0', ' ');
+            error = error.length() > 1_000 ? error.substring(0, 1_000) : error;
+        }
         if (attempts >= properties.maxAttempts()) {
             log.warn("webhook delivery {} failed after {} attempts: {}", delivery.id(), attempts, error);
             deliveryRepository.markFailed(delivery.id(), attempts, status, error);

@@ -83,4 +83,9 @@ public interface ObjectStoreClient {
      *     nothing outside it, so a grant scoped to the prefix is enough to start
      */
     void probe(String keyPrefix) throws IOException;
+
+    /** Fails when the bucket cannot be listed; one request, however many keys the prefix holds. */
+    default void ping(String prefix) throws IOException {
+        list(prefix);
+    }
 }

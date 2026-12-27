@@ -11,7 +11,9 @@ import dev.skillsgateway.server.storage.GitStorage;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,6 +31,13 @@ public class LicenseReportService {
     private final SnapshotRepository snapshotRepository;
     private final MarketplaceRepository marketplaceRepository;
     private final SkillsGatewayProperties properties;
+
+    private final Map<String, List<LicenseDetector.Detection>> detected = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, List<LicenseDetector.Detection>> eldest) {
+            return size() > 256;
+        }
+    };
 
     public LicenseReportService(
             GitStorage storage,
@@ -85,6 +94,26 @@ public class LicenseReportService {
                 .orElseThrow(() -> new SnapshotNotFoundException(snapshotId));
         SkillsGatewayProperties.License config = properties.vetting().license();
         LicensePolicy policy = new LicensePolicy(config);
+        List<LicenseView> licenses = detections(snapshot, marketplace).stream()
+                .map(detection -> new LicenseView(
+                        detection.spdxId(),
+                        detection.source() == LicenseDetector.Source.FILE ? "file" : "manifest",
+                        detection.location(),
+                        detection.declared(),
+                        policy.evaluate(detection)))
+                .toList();
+        return new LicenseReport(snapshot.id(), snapshot.sha(), licenses, config.allowed(), config.banned());
+    }
+
+    /** A commit's content never changes, so it is read once; the policy is applied per request. */
+    private List<LicenseDetector.Detection> detections(Snapshot snapshot, Marketplace marketplace) {
+        String key = marketplace.name() + '\0' + snapshot.sha();
+        synchronized (detected) {
+            List<LicenseDetector.Detection> known = detected.get(key);
+            if (known != null) {
+                return known;
+            }
+        }
         try (QuarantineSnapshot content = new QuarantineSnapshot(
                 snapshot.id(),
                 marketplace.name(),
@@ -92,18 +121,14 @@ public class LicenseReportService {
                 properties.vetting().maxFileBytes(),
                 properties.vetting().contentCacheBytes(),
                 storage.quarantine(marketplace.name()))) {
-            List<LicenseView> licenses = LicenseDetector.detect(content).stream()
-                    .map(detection -> new LicenseView(
-                            detection.spdxId(),
-                            detection.source() == LicenseDetector.Source.FILE ? "file" : "manifest",
-                            detection.location(),
-                            detection.declared(),
-                            policy.evaluate(detection)))
-                    .toList();
-            return new LicenseReport(snapshot.id(), snapshot.sha(), licenses, config.allowed(), config.banned());
+            List<LicenseDetector.Detection> found = LicenseDetector.detect(content);
+            synchronized (detected) {
+                detected.put(key, found);
+            }
+            return found;
         } catch (IOException e) {
             throw new IngestionException(
-                    "cannot read licenses of snapshot %d (%s)".formatted(snapshotId, snapshot.sha()), e);
+                    "cannot read licenses of snapshot %d (%s)".formatted(snapshot.id(), snapshot.sha()), e);
         }
     }
 }

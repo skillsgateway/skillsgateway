@@ -67,6 +67,11 @@ public class RetentionScheduler {
             initialDelayString = "${skills-gateway.retention.compaction-interval:6h}")
     public void compact() {
         if (!properties.enabled()) {
+            // Same schedule and lease: storage that is never collected only grows, retention or not.
+            leases.runIfLeader(
+                    COMPACT_LEASE,
+                    properties.compactionInterval().multipliedBy(2),
+                    retentionService::collectUnprompted);
             return;
         }
         // Twice the interval: this pass runs git gc, which can legitimately outlast one period, and

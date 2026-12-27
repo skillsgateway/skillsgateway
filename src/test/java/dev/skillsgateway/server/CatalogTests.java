@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dev.skillsgateway.server.approval.RevocationService;
 import dev.skillsgateway.server.catalog.CatalogService;
+import dev.skillsgateway.server.persistence.FetchLogRepository;
+import dev.skillsgateway.server.persistence.Snapshot;
 import dev.skillsgateway.server.vetting.RevetService;
 import dev.skillsgateway.server.vetting.WaiverScope;
 import dev.skillsgateway.server.vetting.WaiverService;
@@ -337,5 +339,21 @@ class CatalogTests extends AbstractGatewayTest {
                 .extracting(CatalogService.Constituent::marketplace)
                 .as("the withdrawn marketplace is back in the catalog")
                 .doesNotContain(name);
+    }
+
+    /** What a catalog clone delivered counts against the marketplace whose commit it carried. */
+    @Test
+    @Order(9)
+    void a_catalog_fetch_is_in_the_affected_report_of_its_constituents() throws Exception {
+        Registered registered = registerAndIngest(uniqueName("catfetch"), createUpstream(DEFAULT_MANIFEST));
+        Snapshot approved = approve(registered.snapshot().id());
+        String catalogUser = uniqueName("catalog-only");
+        String token = tokenService.create(catalogUser, "test").token();
+        assertThat(gitClone(facadeUrl(CATALOG, token), newWorkDir("catfetch")).exitCode())
+                .isZero();
+
+        assertThat(fetchLogRepository.fetchersOf(registered.marketplace().id(), approved.sha()))
+                .extracting(FetchLogRepository.Fetcher::principal)
+                .contains(catalogUser);
     }
 }

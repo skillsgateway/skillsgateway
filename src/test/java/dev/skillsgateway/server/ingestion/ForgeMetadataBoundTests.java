@@ -71,4 +71,14 @@ class ForgeMetadataBoundTests {
                         .map(m -> m.description().length()))
                 .isEmpty();
     }
+
+    /** PostgreSQL holds no NUL, so one in a description would fail the write that records it. */
+    @Test
+    void a_nul_in_a_description_is_replaced() {
+        answer("skills\\u0000for everyone");
+
+        assertThat(new ForgeMetadataService().resolve(cloneUrl()))
+                .hasValueSatisfying(
+                        metadata -> assertThat(metadata.description()).doesNotContain("\0"));
+    }
 }

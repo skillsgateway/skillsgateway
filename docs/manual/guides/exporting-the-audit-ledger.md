@@ -163,11 +163,16 @@ row, and only then advances the cursor. A crash between the two costs a
 **duplicate**, never a gap. De-duplicate on each entry's ledger `id`; the
 delivery-id header remains the transport-level de-duplication key.
 
-!!! warning "A permanently failing sink stalls at its cursor"
+!!! warning "A failing sink pauses until it takes its batch"
 
-    If the dispatcher exhausts the attempt budget the delivery is marked
-    `failed` and the exporter does **not** rewind — a poisoned batch would
-    otherwise loop forever. Fix the receiver, then replay explicitly.
+    While a batch has a failed attempt and is not delivered, the exporter queues
+    nothing more for that sink. A batch whose attempt budget is exhausted is
+    marked `failed`, then tried once more every hour (on an export pass) until
+    it is delivered, so fixing the receiver is enough. Entries stay in the
+    ledger and hold the [ledger trim](snapshot-retention.md#7-bound-the-audit-ledger)
+    meanwhile; watch `skills_gateway.ledger.export_lag_seconds`. If the batch
+    itself cannot be accepted, for example because it is too large, lower the
+    batch size and replay from before it, which discards the failed batch.
 
 ## Replay
 
@@ -192,7 +197,8 @@ the updated sink, **404** if the sink is unknown.
 
     If [ledger retention](snapshot-retention.md#7-bound-the-audit-ledger) is
     enabled, trimming removes only entries **every** enabled sink has already
-    taken. So rewinding an existing sink can never ask for something it was not
+    been delivered: a batch still queued or failed holds the trim there, and so
+    does a cursor moved forward past entries, until the cursor is moved back. So rewinding an existing sink can never ask for something it was not
     handed once — but a sink **registered later**, starting at position `0`,
     receives the ledger from the oldest surviving entry rather than from the
     beginning of time.
@@ -230,6 +236,11 @@ single-statement inserts that commit in milliseconds, so the settling window has
 orders of magnitude of headroom, and the price is bounded staleness instead of a
 silently skipped entry.
 
+A transaction that holds a sequence for longer than the lag is covered too: before
+reading, the exporter takes a share lock on the ledger, which waits for writers in
+flight, and exports nothing past what was committed then. If a writer holds on for
+more than two seconds the pass exports nothing and tries again.
+
 !!! warning "Do not tune the lag to zero"
 
     A shorter lag narrows the settling window; zero removes it, and the export
@@ -238,3 +249,9 @@ silently skipped entry.
 
 The rest of the exporter tuning — poll interval, batch size, page-size caps — is
 in [Configuration](../reference/configuration.md#audit-export).
+
+## What is refused
+
+A sink or webhook URL that embeds a credential (`user:password@`) is refused. A
+cursor past the ledger's head is refused. An export stops before an entry that has
+not yet settled, even if later ones have.

@@ -4,7 +4,9 @@
 
 The held-until-approved gate between quarantine and served content: manual
 approval decisions by reviewers and the provenance record of every approval.
+
 ## Requirements
+
 ### Requirement: GW_APPROVAL_0001
 The system SHALL implement GW_APPROVAL_0001.
 
@@ -365,6 +367,10 @@ The system SHALL implement GW_APPROVAL_0044.8.
 - **WHEN** SVC_GW_APPROVAL_0044.8 is run
 - **THEN** it passes
 
+#### Scenario: SVC_GW_APPROVAL_0045
+- **WHEN** SVC_GW_APPROVAL_0045 is run
+- **THEN** it passes
+
 ### Requirement: GW_APPROVAL_0044.9
 The system SHALL implement GW_APPROVAL_0044.9.
 
@@ -412,4 +418,25 @@ The system SHALL implement GW_APPROVAL_0044.15.
 
 #### Scenario: SVC_GW_APPROVAL_0044.15
 - **WHEN** SVC_GW_APPROVAL_0044.15 is run
+- **THEN** it passes
+
+### Requirement: GW_APPROVAL_0048
+The system SHALL implement GW_APPROVAL_0048.
+
+#### Scenario: SVC_GW_APPROVAL_0048
+- **WHEN** SVC_GW_APPROVAL_0048 is run
+- **THEN** it passes
+
+### Requirement: GW_APPROVAL_0049
+The system SHALL implement GW_APPROVAL_0049.
+
+#### Scenario: SVC_GW_APPROVAL_0049
+- **WHEN** SVC_GW_APPROVAL_0049 is run
+- **THEN** it passes
+
+### Requirement: GW_APPROVAL_0050
+The system SHALL implement GW_APPROVAL_0050.
+
+#### Scenario: SVC_GW_APPROVAL_0050
+- **WHEN** SVC_GW_APPROVAL_0050 is run
 - **THEN** it passes

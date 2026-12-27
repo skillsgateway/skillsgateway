@@ -217,11 +217,13 @@ An unknown principal lists nothing. Machine credentials are listed under
 ### `DELETE /api/v1/tokens/principals/{principal}`
 
 Revokes every live personal access token and session credential of the
-principal, effective on each one's next request. Machine credentials are left
+principal and ends every browser session of theirs, effective on each one's next
+request. A principal the identity provider still admits can sign in again, so
+offboard them there first. Machine credentials are left
 alone; revoke those one by one under `/api/v1/tokens/machine`.
 
 ```json
-{"principal":"alice@example.com","revokedTokenIds":[3,9]}
+{"principal":"alice@example.com","revokedTokenIds":[3,9],"endedSessions":1}
 ```
 
 The revocation is recorded on the ledger as `principal-tokens-revoked`, with
@@ -472,7 +474,9 @@ actions to and what a role grant names.
 The cap is `skills-gateway.tokens.max-ttl` when set, and otherwise a built-in
 **1 year**; see [Configuration](../configuration.md). The cleartext is returned
 exactly once. A rotation keeps the grant exactly, so a credential that never
-expires still does not after it is rotated.
+expires still does not after it is rotated. Where `max-ttl` is set, a credential
+that never expires or that outlives the cap is not rotated (**409**): issue a new
+one.
 
 ### `GET /api/v1/tokens/machine`
 

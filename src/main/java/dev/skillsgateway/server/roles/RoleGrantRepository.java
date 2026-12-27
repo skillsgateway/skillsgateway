@@ -77,4 +77,35 @@ public class RoleGrantRepository {
                         .update()
                 == 1;
     }
+
+    /** The subject a name belongs to at an issuer: the first one seen, until the name is granted again. */
+    public String bindSubject(String principal, String issuer, String subject) {
+        jdbc.sql("INSERT INTO principal_bindings (principal, issuer, subject, bound_at)"
+                        + " VALUES (:principal, :issuer, :subject, :now) ON CONFLICT (principal, issuer) DO NOTHING")
+                .param("principal", principal)
+                .param("issuer", issuer)
+                .param("subject", subject)
+                .param("now", OffsetDateTime.now())
+                .update();
+        return jdbc.sql("SELECT subject FROM principal_bindings WHERE principal = :principal AND issuer = :issuer")
+                .param("principal", principal)
+                .param("issuer", issuer)
+                .query(String.class)
+                .single();
+    }
+
+    public void forgetSubjects(String principal) {
+        jdbc.sql("DELETE FROM principal_bindings WHERE principal = :principal")
+                .param("principal", principal)
+                .update();
+    }
+
+    /** Whether the name is a machine credential's, which no person signs in as. */
+    public boolean isMachinePrincipal(String principal) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM access_tokens"
+                        + " WHERE principal = :principal AND api_scopes IS NOT NULL)")
+                .param("principal", principal)
+                .query(Boolean.class)
+                .single();
+    }
 }

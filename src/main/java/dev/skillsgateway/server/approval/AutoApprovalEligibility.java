@@ -77,8 +77,14 @@ public final class AutoApprovalEligibility {
     }
 
     /** Findings that say a surface was not read, so a clean verdict over it means nothing. */
-    static final Set<String> UNREAD_SURFACE =
-            Set.of("hook-config-unreadable", "hook-target-unscanned", "too-many-plugin-roots");
+    static final Set<String> UNREAD_SURFACE = Set.of(
+            "hook-config-unreadable",
+            "hook-target-unscanned",
+            "server-target-unscanned",
+            "skill-script-unscanned",
+            "too-many-plugin-roots",
+            "instructions-not-scanned",
+            "skill-not-scanned");
 
     private static final Set<VerdictState> DID_NOT_RUN =
             EnumSet.of(VerdictState.NOT_REACHED, VerdictState.ERROR, VerdictState.PENDING);

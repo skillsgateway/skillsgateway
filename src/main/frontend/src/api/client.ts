@@ -59,10 +59,12 @@ async function parseError(response: Response): Promise<ApiError> {
  */
 export async function signOut(): Promise<void> {
   const token = csrfToken();
-  await fetch("/logout", {
+  const response = await fetch("/logout", {
     method: "POST",
     headers: token === undefined ? {} : { [CSRF_HEADER]: token },
   });
+  // A refused sign-out must not look like a finished one.
+  if (!response.ok) throw await parseError(response);
   window.location.assign("/");
 }
 

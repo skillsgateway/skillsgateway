@@ -580,3 +580,16 @@ The database and the git storage are one estate and have to be backed up and res
 together — see
 [Backing up, restoring and upgrading](backup-and-upgrade.md), which also covers what
 startup does to the schema and what a rollout does to an in-flight fetch.
+
+## Database TLS
+
+The chart connects with `postgresql.sslMode: require`. A PostgreSQL server without
+TLS is refused; set `disable` only when the path to it is trusted. `verify-full`
+also checks the server's identity and needs its CA certificate mounted, with
+`PGSSLROOTCERT` pointing at it.
+
+## Behind a proxy, and session cookies
+
+The session cookie is marked `Secure`. Set `SKILLS_GATEWAY_COOKIE_SECURE=false` only for plain HTTP
+on a local machine. Set the chart value `trustedProxies` to a pattern matching your proxy addresses,
+so that forwarded client addresses are taken from those proxies only.

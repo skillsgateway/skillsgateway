@@ -41,6 +41,17 @@ class ManifestPolicyTests {
     }
 
     @Test
+    @SVCs({"SVC_GW_INGEST_0080"})
+    void a_plugin_name_of_unbounded_length_is_refused() {
+        String entry = "{\"name\":\"%s\",\"source\":\"./p\"}";
+        assertThat(validate(policy(true, 20), manifest(entry.formatted("n".repeat(ManifestPolicy.MAX_PLUGIN_NAME)))))
+                .isNull();
+        assertThat(validate(
+                        policy(true, 20), manifest(entry.formatted("n".repeat(ManifestPolicy.MAX_PLUGIN_NAME + 1)))))
+                .contains("characters");
+    }
+
+    @Test
     @SVCs({"SVC_GW_INGEST_0021"})
     void a_local_only_manifest_passes_the_gate() {
         assertThat(validate(policy(true, 20), manifest("{\"name\":\"hello\",\"source\":\"./plugins/hello\"}")))

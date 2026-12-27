@@ -13,11 +13,13 @@ import dev.skillsgateway.server.persistence.StagingRefSightingRepository;
 import dev.skillsgateway.server.persistence.WebhookDeliveryRepository;
 import dev.skillsgateway.server.storage.GitStorage;
 import dev.skillsgateway.server.storage.RefTransitions;
+import dev.skillsgateway.server.storage.ServedCommits;
 import dev.skillsgateway.server.webhook.WebhookEvent;
 import dev.skillsgateway.server.webhook.WebhookService;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -27,7 +29,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Ref;
@@ -259,6 +260,24 @@ public class RetentionService {
     }
 
     /**
+     * Replaced packs and write-ahead entries pile up without any purge, so a backend that collects
+     * only when asked has every repository visited. Deletes nothing a manifest still names, which is
+     * why it runs whether or not retention is on.
+     */
+    public void collectUnprompted() {
+        if (!storage.needsUnpromptedCollection()) {
+            return;
+        }
+        for (GitStorage.Role role : GitStorage.Role.values()) {
+            try {
+                storage.marketplaces(role).forEach(marketplace -> collectGarbage(role, marketplace));
+            } catch (IOException e) {
+                log.warn("could not list the {} repositories to collect", role, e);
+            }
+        }
+    }
+
+    /**
      * Permanently removes every soft-deleted snapshot whose restore window has elapsed: the pinned
      * quarantine ref goes with JGit, the repository is garbage-collected once per affected
      * marketplace so the objects the deleted tip made unreachable are reclaimed, and the record is
@@ -286,6 +305,10 @@ public class RetentionService {
                 continue;
             }
             if (!snapshotRepository.purge(snapshot.id())) {
+                // A record that is kept still had its pin removed, so its objects are collected once.
+                if (snapshotRepository.markReclaimed(snapshot.id())) {
+                    touched.add(marketplace);
+                }
                 continue;
             }
             purged++;
@@ -293,6 +316,7 @@ public class RetentionService {
             ledger(actor, snapshot, "snapshot-purged");
         }
         touched.forEach(marketplace -> collectGarbage(GitStorage.Role.QUARANTINE, marketplace));
+        collectUnprompted();
         // The other thing this pass reclaims, on the other side of the estate (GW_FACADE_0019). Its own
         // failures are its own: a sweep that cannot read the published side must not turn a
         // completed purge into a failed compaction pass.
@@ -490,13 +514,21 @@ public class RetentionService {
             }
             if (marketplaceId != null
                     && snapshotRepository
-                            .findByMarketplaceAndSha(marketplaceId, target.name())
+                            .findByMarketplaceAndSha(marketplaceId, upstreamOf(marketplace, target))
                             .isPresent()) {
                 continue;
             }
             abandoned.add(ref.getName());
         }
         return abandoned;
+    }
+
+    private String upstreamOf(String marketplace, ObjectId target) {
+        try (Repository repository = storage.published(marketplace)) {
+            return ServedCommits.upstreamOf(repository, target);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /**
@@ -552,9 +584,8 @@ public class RetentionService {
 
     /** Once per marketplace per pass; the expiry is now, so the objects go now, not in two weeks. */
     private void collectGarbage(GitStorage.Role role, String marketplace) {
-        try (Repository repository = storage.open(role, marketplace);
-                Git git = new Git(repository)) {
-            git.gc().setExpire(Instant.now()).setPrunePreserved(true).call();
+        try {
+            storage.collectGarbage(role, marketplace);
         } catch (IOException | GitAPIException e) {
             // The refs are gone, so the space is reclaimable; the next gc (this pass or JGit's own
             // auto-gc) will take it. Failing the pass here would strand later purges behind it.

@@ -180,6 +180,7 @@ public class ExternalSourceResolver {
                 budget.maxReceivedBytes(),
                 timeoutSeconds * 1000,
                 timeoutSeconds * 1000);
+        guard.stopWhen(budget::expired);
         try (Git git = new Git(quarantine)) {
             harden(
                             git.fetch()
@@ -257,6 +258,10 @@ public class ExternalSourceResolver {
             while (walk.next()) {
                 objects++;
                 depth = Math.max(depth, walk.getDepth() + 1);
+                // Past these no budget admits the source, and a few objects can name any number of paths.
+                if (objects > BoundedTree.MAX_ENTRIES || depth > BoundedTree.MAX_DEPTH) {
+                    break;
+                }
                 if (walk.isSubtree()) {
                     walk.enterSubtree();
                     continue;
@@ -270,8 +275,8 @@ public class ExternalSourceResolver {
     }
 
     private Duration remaining(ResolutionBudget budget) {
-        Duration configured = properties.ingestion().externalSources().budgets().deadline();
-        return configured.isZero() ? Duration.ofSeconds(1) : configured;
+        Duration left = budget.timeLeft();
+        return left.isZero() ? Duration.ofSeconds(1) : left;
     }
 
     /**

@@ -367,6 +367,16 @@ class StorageMigrationTests {
         private static final Map<String, Integer> OPENS = new HashMap<>();
 
         @Override
+        public boolean rewriteUpstreamHistory(String marketplace) throws IOException {
+            return delegate.rewriteUpstreamHistory(marketplace);
+        }
+
+        @Override
+        public void recordServedCommitsTo(ServedCommitRecorder recorder) {
+            delegate.recordServedCommitsTo(recorder);
+        }
+
+        @Override
         public Set<String> marketplaces(Role role) throws IOException {
             return delegate.marketplaces(role);
         }

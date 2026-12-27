@@ -1,11 +1,13 @@
 package dev.skillsgateway.server.preview;
 
+import dev.skillsgateway.server.ingestion.BoundedTree;
 import dev.skillsgateway.server.persistence.Marketplace;
 import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.persistence.Snapshot;
 import dev.skillsgateway.server.persistence.SnapshotNotFoundException;
 import dev.skillsgateway.server.persistence.SnapshotRepository;
 import dev.skillsgateway.server.storage.GitStorage;
+import dev.skillsgateway.server.storage.ServedCommits;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.ByteArrayOutputStream;
@@ -27,8 +29,11 @@ import org.eclipse.jgit.diff.DiffAlgorithm;
 import org.eclipse.jgit.diff.DiffEntry;
 import org.eclipse.jgit.diff.DiffFormatter;
 import org.eclipse.jgit.diff.Edit;
+import org.eclipse.jgit.diff.EditList;
 import org.eclipse.jgit.diff.HistogramDiff;
 import org.eclipse.jgit.diff.RawText;
+import org.eclipse.jgit.diff.Sequence;
+import org.eclipse.jgit.diff.SequenceComparator;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.FileMode;
 import org.eclipse.jgit.lib.ObjectId;
@@ -40,7 +45,9 @@ import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.treewalk.EmptyTreeIterator;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.treewalk.filter.PathFilter;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Read-only inspection of a snapshot's pinned content (GW_INGEST_0015, GW_INGEST_0016): the file tree and
@@ -63,6 +70,8 @@ public class SnapshotPreviewService {
 
     /** Per-blob text cap: defends the reviewer's browser, not a policy anyone tunes. */
     static final int MAX_TEXT_BYTES = 128 * 1024;
+
+    private static final int MAX_DIFF_LINES = 20_000;
 
     /** Page size of the flat listing and of path search. */
     static final int FILES_PAGE = 2000;
@@ -490,7 +499,19 @@ public class SnapshotPreviewService {
     private static DiffAlgorithm boundedDiff() {
         HistogramDiff histogram = new HistogramDiff();
         histogram.setFallbackAlgorithm(null);
-        return histogram;
+        // Still quadratic where unique common lines interleave with changes, so long files are not
+        // diffed line by line (GW_INGEST_0081).
+        return new DiffAlgorithm() {
+            @Override
+            public <S extends Sequence> EditList diffNonCommon(SequenceComparator<? super S> cmp, S a, S b) {
+                if (a.size() > MAX_DIFF_LINES || b.size() > MAX_DIFF_LINES) {
+                    EditList whole = new EditList();
+                    whole.add(new Edit(0, a.size(), 0, b.size()));
+                    return whole;
+                }
+                return histogram.diff(cmp, a, b);
+            }
+        };
     }
 
     /**
@@ -725,7 +746,7 @@ public class SnapshotPreviewService {
             }
             try (Repository repo = published.get()) {
                 ObjectId tip = repo.resolve("refs/heads/main");
-                return tip == null ? null : tip.name();
+                return tip == null ? null : ServedCommits.upstreamOf(repo, tip);
             }
         } catch (IOException e) {
             throw new UncheckedIOException("cannot resolve served tip of '%s'".formatted(marketplaceName), e);
@@ -734,12 +755,26 @@ public class SnapshotPreviewService {
 
     private record Resolved(Snapshot snapshot, Marketplace marketplace) {}
 
+    /** A rejected snapshot stays readable, so a preview holds it to the bounds ingest does (GW_INGEST_0081). */
+    private void requireBounded(Snapshot snapshot, Marketplace marketplace) {
+        try (Repository repo = storage.quarantine(marketplace.name());
+                RevWalk walk = new RevWalk(repo)) {
+            BoundedTree.files(
+                    repo, walk.parseCommit(ObjectId.fromString(snapshot.sha())).getTree());
+        } catch (BoundedTree.TooLarge e) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage(), e);
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot read snapshot %d".formatted(snapshot.id()), e);
+        }
+    }
+
     private Resolved resolve(long snapshotId) {
         Snapshot snapshot =
                 snapshotRepository.findById(snapshotId).orElseThrow(() -> new SnapshotNotFoundException(snapshotId));
         Marketplace marketplace = marketplaceRepository
                 .findById(snapshot.marketplaceId())
                 .orElseThrow(() -> new SnapshotNotFoundException(snapshotId));
+        requireBounded(snapshot, marketplace);
         return new Resolved(snapshot, marketplace);
     }
 }

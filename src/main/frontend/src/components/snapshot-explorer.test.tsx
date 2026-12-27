@@ -116,6 +116,8 @@ test("a_markdown_file_without_findings_keeps_its_rendered_view", async () => {
   expect(await (await pane()).findByRole("heading", { name: "Hello skill" })).toBeInTheDocument();
   expect((await pane()).queryByRole("region", { name: "Findings in this file" })).not.toBeInTheDocument();
   expect((await pane()).queryByRole("list", { name: /^Lines of/ })).not.toBeInTheDocument();
+  // What the renderer drops must still be readable.
+  expect((await pane()).getByRole("button", { name: "Source" })).toBeInTheDocument();
 });
 
 /**

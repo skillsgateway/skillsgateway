@@ -164,7 +164,7 @@ class RevetEnforceTests extends AbstractGatewayTest {
         Path again = newWorkDir("revetenfagain");
         assertThat(gitClone(facadeUrl(name, pat), again.resolve("repo")).exitCode())
                 .isZero();
-        assertThat(headSha(again.resolve("repo"))).isEqualTo(sha);
+        assertThat(approvedHeadSha(again.resolve("repo"))).isEqualTo(sha);
     }
 
     /**

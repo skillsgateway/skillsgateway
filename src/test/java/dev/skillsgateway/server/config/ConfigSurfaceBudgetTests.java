@@ -78,7 +78,9 @@ class ConfigSurfaceBudgetTests {
     // table that names marketplaces for a credential with no database row. Its claim is `roles.claim`
     // and its presence is its switch, so it costs one leaf, not three. The argument is in that change's
     // proposal, under "Stop rule".
-    private static final int BUDGET = 116;
+    // 117 since end-sessions-on-revocation: `oidc.session-max-lifetime`, how stale a session's claim-derived
+    // roles may get. It is a deployment's policy and no existing leaf states a duration for sessions.
+    private static final int BUDGET = 117;
 
     /** Where the measured breakdown is written, so a run's numbers survive for a PR body. */
     private static final Path REPORT = Path.of("target", "config-surface.txt");

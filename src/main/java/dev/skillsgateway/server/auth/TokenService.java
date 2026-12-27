@@ -302,7 +302,7 @@ public class TokenService {
      * principal is not an identity anybody logs in as, so owner-scoping would leave it
      * unrotatable by everyone.
      */
-    @Requirements({"GW_AUTH_0008", "GW_AUTH_0024"})
+    @Requirements({"GW_AUTH_0008", "GW_AUTH_0024", "GW_AUTH_0097"})
     public Optional<IssuedToken> rotateMachineCredential(long id) {
         Optional<AccessToken> found = tokenRepository.findById(id).filter(AccessToken::machineCredential);
         if (found.isEmpty()) {
@@ -312,6 +312,14 @@ public class TokenService {
         if (seen.revokedAt() != null
                 || (seen.expiresAt() != null && !seen.expiresAt().isAfter(Instant.now()))) {
             throw new TokenNotRotatableException("token %d is not live; issue a new token instead".formatted(id));
+        }
+        // A grant from before the cap would otherwise be carried over for good.
+        Duration cap = properties.tokens().maxTtl();
+        if (cap != null
+                && (seen.expiresAt() == null
+                        || seen.expiresAt().isAfter(Instant.now().plus(cap)))) {
+            throw new TokenNotRotatableException(
+                    "token %d outlives the configured maximum lifetime; issue a new token instead".formatted(id));
         }
         // The successor is built from the row the revocation returns, not from the one read above:
         // an edit of the scopes that committed in between is in it (GW_AUTH_0085).

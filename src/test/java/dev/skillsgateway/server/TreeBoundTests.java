@@ -1,9 +1,12 @@
 package dev.skillsgateway.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import dev.skillsgateway.server.ingestion.SnapshotContentService;
 import dev.skillsgateway.server.persistence.Snapshot;
+import dev.skillsgateway.server.policy.SnapshotFactsService;
 import io.github.reqstool.annotations.SVCs;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,6 +25,7 @@ import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * A snapshot's tree is walked only within a bound on its entries and depth (GW_INGEST_0072). Git stores
@@ -29,6 +33,12 @@ import org.junit.jupiter.api.Test;
  * with a hundred million paths; walking it recursively visits every one.
  */
 class TreeBoundTests extends AbstractGatewayTest {
+
+    @Autowired
+    private SnapshotContentService contentService;
+
+    @Autowired
+    private SnapshotFactsService factsService;
 
     /**
      * Adds to the upstream's main a directory {@code bomb/} that fans out ten ways over eight levels:
@@ -85,6 +95,9 @@ class TreeBoundTests extends AbstractGatewayTest {
         }
     }
 
+    @Autowired
+    private dev.skillsgateway.server.preview.SnapshotPreviewService previewService;
+
     @Test
     @SVCs({"SVC_GW_INGEST_0072"})
     void a_tree_with_too_many_paths_rejects_the_snapshot_quickly() throws Exception {
@@ -97,5 +110,26 @@ class TreeBoundTests extends AbstractGatewayTest {
 
         assertThat(snapshot.state()).isEqualTo(Snapshot.REJECTED);
         assertThat(snapshot.violation()).contains("entries");
+    }
+
+    @Test
+    @SVCs({"SVC_GW_INGEST_0080"})
+    void reads_of_a_rejected_tree_stop_at_the_same_bound() throws Exception {
+        Path upstream = createUpstream(DEFAULT_MANIFEST);
+        commitTreeBomb(upstream);
+        Snapshot snapshot = registerAndIngest(uniqueName("treeread"), upstream).snapshot();
+
+        assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
+            assertThatThrownBy(() -> contentService.content(snapshot.id()))
+                    .rootCause()
+                    .hasMessageContaining("entries");
+            assertThatThrownBy(() -> previewService.files(snapshot.id(), null, 0))
+                    .hasStackTraceContaining("entries");
+            assertThatThrownBy(() -> previewService.diff(snapshot.id(), null, 0))
+                    .hasStackTraceContaining("entries");
+            factsService.record(
+                    snapshot,
+                    marketplaceRepository.findById(snapshot.marketplaceId()).orElseThrow());
+        });
     }
 }

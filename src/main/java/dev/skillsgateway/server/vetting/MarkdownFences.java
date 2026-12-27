@@ -18,6 +18,9 @@ final class MarkdownFences {
     /** Any indentation, not CommonMark's three spaces: a fence nested in a list item is still a fence. */
     private static final Pattern OPEN = Pattern.compile("^[ \\t]*(`{3,}|~{3,})(.*)$");
 
+    /** Quote and list markers a fence may stand behind. */
+    private static final Pattern CONTAINER = Pattern.compile("^(?:[ \\t]*(?:>|[-*+][ \\t]|\\d{1,9}[.)][ \\t]))++");
+
     private MarkdownFences() {}
 
     /** Every fenced block, in order; one left open runs to the end of the file, as CommonMark reads it. */
@@ -27,7 +30,11 @@ final class MarkdownFences {
         List<Block> blocks = new ArrayList<>();
         int i = 0;
         while (i < lines.length) {
-            Matcher open = OPEN.matcher(InterruptibleText.of(lines[i]));
+            Matcher container = CONTAINER.matcher(InterruptibleText.of(lines[i]));
+            boolean contained = container.find();
+            String opening = contained ? lines[i].substring(container.end()) : lines[i];
+            boolean quoted = contained && container.group().contains(">");
+            Matcher open = OPEN.matcher(InterruptibleText.of(opening));
             if (!open.matches()
                     || (open.group(1).charAt(0) == '`' && open.group(2).contains("`"))) {
                 i++;
@@ -40,13 +47,19 @@ final class MarkdownFences {
             StringBuilder text = new StringBuilder();
             i++;
             while (i < lines.length
-                    && !close.matcher(InterruptibleText.of(lines[i])).matches()) {
-                text.append(lines[i]).append('\n');
+                    && !close.matcher(InterruptibleText.of(unquoted(lines[i], quoted)))
+                            .matches()) {
+                text.append(unquoted(lines[i], quoted)).append('\n');
                 i++;
             }
             blocks.add(new Block(first + 1, text.toString()));
             i++;
         }
         return blocks;
+    }
+
+    /** A line of a quoted block without its quote markers. */
+    private static String unquoted(String line, boolean quoted) {
+        return quoted ? line.replaceFirst("^(?:[ \\t]{0,3}> ?)++", "") : line;
     }
 }

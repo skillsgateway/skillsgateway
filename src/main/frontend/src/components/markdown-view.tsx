@@ -4,7 +4,7 @@ import { VisibleText } from "@/components/visible-text";
 /** Inline spans: `code`, **bold**, *italic*, and [text](url) shown inertly as "text (url)". */
 function inline(text: string, key: number): ReactNode {
   const parts: ReactNode[] = [];
-  const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*]+\*)|(\[[^\]]+\]\([^)]+\))/g;
+  const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*]+\*)|(\[[^\][]{1,500}\]\([^)\n]{1,2000}\))/g;
   let last = 0;
   let index = 0;
   for (const match of text.matchAll(pattern)) {
@@ -63,7 +63,7 @@ const HEADING_SIZES = [
  * as visible text rather than as markup, and links render as non-navigating text: this surface
  * inspects content, it never executes or follows it.
  *
- * @Requirements GW_APPROVAL_0005
+ * @Requirements GW_APPROVAL_0005, GW_INGEST_0082
  */
 export function MarkdownView({ text }: { text: string }) {
   const lines = text.split("\n");
@@ -98,7 +98,8 @@ export function MarkdownView({ text }: { text: string }) {
 
   for (const line of lines) {
     if (code !== null) {
-      if (line.startsWith("```")) {
+      // Only a bare fence closes a block: a fence with text after it is shown as part of it.
+      if (/^```\s*$/.test(line)) {
         blocks.push(
           <pre key={key++} className="overflow-x-auto rounded-md border bg-muted p-3 font-mono text-xs">
             <VisibleText text={code.join("\n")} />
@@ -114,6 +115,15 @@ export function MarkdownView({ text }: { text: string }) {
       flushParagraph();
       flushList();
       code = [];
+      // Whatever follows the fence is shown, so nothing an author wrote there is hidden from review.
+      const info = line.replace(/^`+/, "").trim();
+      if (info !== "") {
+        blocks.push(
+          <div key={key++} className="font-mono text-xs text-muted-foreground">
+            <VisibleText text={info} />
+          </div>,
+        );
+      }
       continue;
     }
     const heading = /^(#{1,6})\s+(.*)$/.exec(line);

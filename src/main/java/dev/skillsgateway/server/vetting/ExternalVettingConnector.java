@@ -141,8 +141,13 @@ public class ExternalVettingConnector implements Vetter {
                     .exchange((req, response) -> map(response));
         } catch (Exception e) {
             // Connection refused, DNS failure, timeout, reset, serialization error — all block.
-            log.warn("external vetting connector '{}' call to {} failed", name(), props.url(), e);
-            return Verdict.error(name(), e.getClass().getSimpleName() + ": " + e.getMessage());
+            // The class only: an HTTP client's message can quote the credential header (GW_VETTING_0083).
+            log.warn(
+                    "external vetting connector '{}' call to {} failed: {}",
+                    name(),
+                    props.url(),
+                    e.getClass().getName());
+            return Verdict.error(name(), e.getClass().getSimpleName());
         }
     }
 
@@ -185,6 +190,17 @@ public class ExternalVettingConnector implements Vetter {
         }
         String reportUrl = blankToNull(parsed.reportUrl());
         String summary = summary();
+        VerdictState implied = Verdict.of(findings).state();
+        if ((declared == VerdictState.PENDING || declared == VerdictState.FAIL) && implied != VerdictState.FAIL) {
+            // The declared state on its own must be visible, waivable and blocking (GW_VETTING_0083).
+            String word = declared == VerdictState.PENDING ? "pending" : "fail";
+            findings = new ArrayList<>(findings);
+            findings.add(new Finding(
+                    "external-verdict-" + word,
+                    Severity.HIGH,
+                    null,
+                    "the external vetter declared '%s'".formatted(word)));
+        }
         if (declared == VerdictState.PENDING) {
             // Async seam: recorded as pending, which blocks until resolved. Never a pass.
             return new Verdict(VerdictState.PENDING, findings, reportUrl, summary);

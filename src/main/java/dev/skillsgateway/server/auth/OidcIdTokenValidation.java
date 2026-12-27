@@ -1,10 +1,13 @@
 package dev.skillsgateway.server.auth;
 
+import dev.skillsgateway.server.admin.AdminAuditLogger;
 import io.github.reqstool.annotations.Requirements;
 import org.springframework.security.oauth2.client.oidc.authentication.OidcIdTokenValidator;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 
@@ -35,10 +38,24 @@ public final class OidcIdTokenValidation {
      */
     @Requirements({"GW_AUTH_0017"})
     public static OAuth2TokenValidator<Jwt> validator(ClientRegistration registration, String expectedIssuer) {
-        OAuth2TokenValidator<Jwt> standard = new OidcIdTokenValidator(registration);
+        String nameClaim =
+                registration.getProviderDetails().getUserInfoEndpoint().getUserNameAttributeName();
+        OAuth2TokenValidator<Jwt> standard = new DelegatingOAuth2TokenValidator<>(
+                new OidcIdTokenValidator(registration), notAGatewayActor(nameClaim == null ? "sub" : nameClaim));
         if (expectedIssuer == null || expectedIssuer.isBlank()) {
             return standard;
         }
         return new DelegatingOAuth2TokenValidator<>(standard, new JwtIssuerValidator(expectedIssuer.trim()));
+    }
+
+    /**
+     * Refuses a person whose principal name is one the gateway acts under: the ledger would record
+     * them as the system, and the four-eyes rule would not see them.
+     */
+    public static OAuth2TokenValidator<Jwt> notAGatewayActor(String nameClaim) {
+        return token -> AdminAuditLogger.SYSTEM_ACTORS.contains(String.valueOf((Object) token.getClaim(nameClaim)))
+                ? OAuth2TokenValidatorResult.failure(
+                        new OAuth2Error("invalid_token", "the principal name is reserved by the gateway", null))
+                : OAuth2TokenValidatorResult.success();
     }
 }

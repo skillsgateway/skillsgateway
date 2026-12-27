@@ -126,7 +126,11 @@ public class GatewayMetrics {
             return result;
         } catch (RuntimeException e) {
             observation.lowCardinalityKeyValue("outcome", "error");
-            observation.error(e);
+            // An ingest failure's messages can quote a credential, so only its class is traced.
+            observation.error(
+                    INGESTION.equals(name)
+                            ? new IllegalStateException(e.getClass().getName() + " (see the log)")
+                            : e);
             throw e;
         } finally {
             observation.stop();

@@ -87,6 +87,8 @@ class AutoApprovalServiceTests {
     private final ApprovalRecorder recorder = mock(ApprovalRecorder.class);
     private final AdminAuditLogger ledger = mock(AdminAuditLogger.class);
 
+    private final NameCollisionGate collisions = mock(NameCollisionGate.class);
+
     private AutoApprovalService service;
     private Snapshot held;
     private Marketplace marketplace;
@@ -156,6 +158,7 @@ class AutoApprovalServiceTests {
                 .thenReturn(mock(ApprovalService.Approved.class));
 
         service = new AutoApprovalService(
+                collisions,
                 properties,
                 marketplaces,
                 snapshots,
@@ -391,5 +394,16 @@ class AutoApprovalServiceTests {
 
         verify(snapshots).recordAutoApprovalSkip(SNAPSHOT, "approval-failed: approval");
         verify(snapshots).recordAutoApprovalSkip(SNAPSHOT, "approval-failed: data-access-resource-failure");
+    }
+
+    @Test
+    @SVCs({"SVC_GW_APPROVAL_0049"})
+    void aWaivedNameCollisionWaitsForAPerson() {
+        when(collisions.reliesOnWaiver(held, marketplace)).thenReturn(true);
+
+        assertThat(service.attempt(SNAPSHOT)).isEqualTo(AutoApprovalService.Outcome.SKIPPED);
+
+        verify(approvals, never()).approve(anyLong(), anyString(), any());
+        verify(snapshots).recordAutoApprovalSkip(SNAPSHOT, "waived-name-collision");
     }
 }

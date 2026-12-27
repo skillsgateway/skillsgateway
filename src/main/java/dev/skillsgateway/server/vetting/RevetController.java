@@ -2,12 +2,17 @@ package dev.skillsgateway.server.vetting;
 
 import dev.skillsgateway.server.persistence.FetchLogRepository;
 import dev.skillsgateway.server.persistence.SnapshotNotFoundException;
+import dev.skillsgateway.server.persistence.SweepLeaseRepository;
 import dev.skillsgateway.server.roles.RoleService;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.Authentication;
@@ -33,7 +38,15 @@ public class RevetController {
     private final RevetService revetService;
     private final RoleService roleService;
 
-    public RevetController(RevetService revetService, RoleService roleService) {
+    private final Set<String> running = ConcurrentHashMap.newKeySet();
+
+    /** How soon a marketplace may be re-vetted by request again: a pass runs every vetter over everything. */
+    private static final Duration MANUAL_PASS_INTERVAL = Duration.ofMinutes(1);
+
+    private final SweepLeaseRepository leases;
+
+    public RevetController(RevetService revetService, RoleService roleService, SweepLeaseRepository leases) {
+        this.leases = leases;
         this.revetService = revetService;
         this.roleService = roleService;
     }
@@ -74,9 +87,24 @@ public class RevetController {
                     + " operational answer to a vetter rule set or advisory feed that has just been updated.")
     @ApiResponse(responseCode = "200", description = "What the pass re-vetted and concluded")
     @ApiResponse(responseCode = "404", description = "Marketplace not found")
+    @ApiResponse(
+            responseCode = "409",
+            description = "A pass of this marketplace is running, or ran by request within a minute")
     public RevetService.PassResult revetMarketplace(@PathVariable String name, Authentication authentication) {
         roleService.requireApprover(authentication, name);
-        return revetService.revetMarketplace(name, authentication.getName());
+        // A pass runs the whole chain over every approved snapshot, so requests must not stack up.
+        if (!running.add(name)) {
+            throw new IllegalStateException("a re-vetting pass of '%s' is already running".formatted(name));
+        }
+        try {
+            Instant now = Instant.now();
+            if (!leases.claim("revet-manual:" + name, "request", now.plus(MANUAL_PASS_INTERVAL), now)) {
+                throw new IllegalStateException("'%s' was re-vetted by request less than a minute ago".formatted(name));
+            }
+            return revetService.revetMarketplace(name, authentication.getName());
+        } finally {
+            running.remove(name);
+        }
     }
 
     @GetMapping("/snapshots/{id}/fetchers")

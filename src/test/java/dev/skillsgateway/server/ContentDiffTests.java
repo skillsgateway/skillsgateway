@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import dev.skillsgateway.server.approval.RevocationService;
 import dev.skillsgateway.server.persistence.Snapshot;
 import io.github.reqstool.annotations.SVCs;
 import java.io.IOException;
@@ -48,6 +49,9 @@ class ContentDiffTests extends AbstractGatewayTest {
               ]
             }
             """;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private RevocationService revocationService;
 
     @Test
     @SVCs({"SVC_GW_INGEST_0022"})
@@ -166,5 +170,30 @@ class ContentDiffTests extends AbstractGatewayTest {
                 Files.delete(path);
             }
         }
+    }
+
+    /** Two entries under one name must not let a new skill pass as one the baseline already had. */
+    @Test
+    void aSkillAddedUnderARepeatedPluginNameIsNotUnchanged() throws Exception {
+        String manifest = TWO_PLUGIN_MANIFEST.replace("\"name\": \"review\"", "\"name\": \"hello\"");
+        Path upstream = createUpstream(manifest);
+        writeSkill(upstream, "plugins/review/skills/summarize", "SKILL.md", "# Summarize\n");
+        commit(upstream, "baseline");
+        Registered registered = registerAndIngest(uniqueName("diffdup"), upstream);
+        approve(registered.snapshot().id());
+
+        // Same name and content as the one the other entry already had.
+        writeSkill(upstream, "plugins/hello/skills/summarize", "SKILL.md", "# Summarize\n");
+        commit(upstream, "add a skill");
+        long next =
+                ingestionService.ingest(registered.marketplace(), "diff-test").id();
+
+        assertThat(this.<String>values(diff(next), "$.plugins[*].skills[?(@.name == 'summarize')].status"))
+                .isNotEmpty()
+                .doesNotContain("unchanged");
+        // The catalog is shared by every suite: a marketplace left claiming one name twice would
+        // collide in each later rebuild.
+        revocationService.revoke(
+                registered.snapshot().id(), "test over", RevocationService.ServeAfter.NOTHING, "diff-test");
     }
 }

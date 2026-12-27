@@ -304,6 +304,10 @@ The system SHALL implement GW_VETTING_0047.
 - **WHEN** SVC_GW_VETTING_0080 is run
 - **THEN** it passes
 
+#### Scenario: SVC_GW_VETTING_0082
+- **WHEN** SVC_GW_VETTING_0082 is run
+- **THEN** it passes
+
 ### Requirement: GW_VETTING_0048
 The system SHALL implement GW_VETTING_0048.
 
@@ -486,4 +490,25 @@ The system SHALL implement GW_VETTING_0073.
 
 #### Scenario: SVC_GW_VETTING_0081
 - **WHEN** SVC_GW_VETTING_0081 is run
+- **THEN** it passes
+
+### Requirement: GW_VETTING_0083
+The system SHALL implement GW_VETTING_0083.
+
+#### Scenario: SVC_GW_VETTING_0083
+- **WHEN** SVC_GW_VETTING_0083 is run
+- **THEN** it passes
+
+### Requirement: GW_VETTING_0084
+The system SHALL implement GW_VETTING_0084.
+
+#### Scenario: SVC_GW_VETTING_0084
+- **WHEN** SVC_GW_VETTING_0084 is run
+- **THEN** it passes
+
+### Requirement: GW_VETTING_0085
+The system SHALL implement GW_VETTING_0085.
+
+#### Scenario: SVC_GW_VETTING_0085
+- **WHEN** SVC_GW_VETTING_0085 is run
 - **THEN** it passes

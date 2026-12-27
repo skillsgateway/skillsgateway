@@ -181,6 +181,10 @@
         "existingSecret": {
           "description": "Required; a Secret with key password.",
           "type": "string"
+        },
+        "sslMode": {
+          "type": "string",
+          "enum": ["disable", "allow", "prefer", "require", "verify-ca", "verify-full"]
         }
       }
     },
@@ -235,6 +239,7 @@
         }
       }
     },
+    "trustedProxies": { "type": "string" },
     "forwardHeadersStrategy": {
       "description": "native is the name of web-server before Spring Boot 4.2, still accepted.",
       "type": "string",

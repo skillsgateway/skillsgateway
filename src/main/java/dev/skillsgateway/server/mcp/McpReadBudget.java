@@ -29,6 +29,8 @@ final class McpReadBudget {
     /** Permits are kibibytes, so the heaviest file's weight fits an {@code int}. */
     private static final long UNIT = 1024;
 
+    private static final int MAX_QUEUED = 16;
+
     private final Semaphore permits;
     private final int capacity;
     private final int share;
@@ -76,6 +78,11 @@ final class McpReadBudget {
             return entry;
         });
         long deadline = System.nanoTime() + wait.toNanos();
+        // Waiting reads hold request threads, so one identity may not queue without end.
+        if (mine.reads > MAX_QUEUED) {
+            done(principal);
+            throw busy();
+        }
         if (!tryAcquire(mine.permits, own, wait.toNanos())) {
             done(principal);
             throw busy();

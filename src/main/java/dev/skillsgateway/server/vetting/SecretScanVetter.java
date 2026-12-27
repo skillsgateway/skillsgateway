@@ -25,12 +25,16 @@ import org.springframework.stereotype.Component;
 public class SecretScanVetter implements Vetter {
 
     /** Assignment-shaped candidates: the value is entropy-tested rather than shape-tested. */
-    private static final Pattern ASSIGNED_SECRET =
-            Pattern.compile("(?i)\\b(api[_-]?key|secret|token|password|passwd|credential|private[_-]?key)\\b"
+    private static final Pattern ASSIGNED_SECRET = Pattern.compile(
+            // Names such as DB_PASSWORD or client_secret_value hold a secret too.
+            "(?i)(?<![\\w-])[\\w-]{0,40}?(api[_-]?key|secret|token|password|passwd|credential|private[_-]?key)"
+                    + "[\\w-]{0,40}"
                     + "\\s*[:=]\\s*[\"']?([A-Za-z0-9+/=_\\-]{24,})[\"']?");
 
     /** Above this, an assignment-shaped value is random enough to be a real credential. */
     private static final double ENTROPY_THRESHOLD = 4.0;
+
+    private static final int MAX_REDACTED = 16 * 1024;
 
     /** What {@link #redact} puts in place of a value the rules below would report. */
     static final String REDACTED = "[redacted]";
@@ -146,11 +150,15 @@ public class SecretScanVetter implements Vetter {
         if (text == null) {
             return null;
         }
-        String redacted = PRIVATE_KEY.matcher(text).replaceAll(REDACTED);
-        for (ContentRules.Rule rule : RULES) {
-            redacted = rule.pattern().matcher(redacted).replaceAll(REDACTED);
+        // Bounded first: what is cut is not shown, and the rules below backtrack (GW_VETTING_0083).
+        if (text.length() > MAX_REDACTED) {
+            text = text.substring(0, MAX_REDACTED) + "…";
         }
-        Matcher matcher = ASSIGNED_SECRET.matcher(redacted);
+        String redacted = PRIVATE_KEY.matcher(InterruptibleText.of(text)).replaceAll(REDACTED);
+        for (ContentRules.Rule rule : RULES) {
+            redacted = rule.pattern().matcher(InterruptibleText.of(redacted)).replaceAll(REDACTED);
+        }
+        Matcher matcher = ASSIGNED_SECRET.matcher(InterruptibleText.of(redacted));
         StringBuilder out = new StringBuilder();
         while (matcher.find()) {
             String kept = ContentRules.entropy(matcher.group(2)) >= ENTROPY_THRESHOLD

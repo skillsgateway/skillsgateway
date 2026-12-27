@@ -35,12 +35,14 @@ function HookRow({ hook }: { hook: Hook }) {
           <VisibleText text={trigger} />
         </span>
         <span className="text-muted-foreground">
-          {hook.type}
-          {hook.declaredBy && hook.declaredBy !== "plugin" ? ` · declared by ${hook.declaredBy}` : null}
+          <VisibleText text={hook.type} />
+          {hook.declaredBy && hook.declaredBy !== "plugin" ? (
+            <VisibleText text={` · declared by ${hook.declaredBy}`} />
+          ) : null}
         </span>
       </div>
       {hook.runs ? (
-        <code className="block font-mono break-all">
+        <code className="block font-mono break-all whitespace-pre-wrap">
           <VisibleText text={hook.runs} />
         </code>
       ) : null}
@@ -181,6 +183,11 @@ export function PluginInventory({ plugin }: { plugin: Plugin }) {
           <VisibleText text={plugin.description} />
         </p>
       ) : null}
+      {plugin.skillsListedBy ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Its skills are listed under <VisibleText text={plugin.skillsListedBy} />, which has the same source.
+        </p>
+      ) : null}
       {present.length === 0 ? (
         <p className="mt-2 text-xs text-muted-foreground">no components found</p>
       ) : (
@@ -218,7 +225,8 @@ export function PluginInventory({ plugin }: { plugin: Plugin }) {
               hidden={!open.has(kind)}
               className="mt-2"
             >
-              <KindList plugin={plugin} kind={kind} />
+              {/* Mounted only when open: a plugin can declare thousands of components. */}
+              {open.has(kind) ? <KindList plugin={plugin} kind={kind} /> : null}
             </div>
           ))}
         </>

@@ -171,7 +171,7 @@ the acting OIDC principal.
 | `machine-credential-revoked` | A machine API credential was revoked. | `credential {id} '{name}' principal=…`. |
 | `token-scopes-changed` | The owner changed the marketplaces a [personal access token may fetch](tokens.md#patch-tokensid), in the same transaction as the change. The actor is the owner. | `token {id} '{name}' scopes {before} -> {after}`, each side the sorted names in brackets, or `every marketplace` in words when the token fetches them all. |
 | `machine-credential-scopes-changed` | An administrator [changed the API scopes](tokens.md#patch-apiv1tokensmachineid) of a machine API credential, in the same transaction as the change. | `credential {id} '{name}' principal=… scopes {before} -> {after}`, each side the sorted scope names in brackets. |
-| `principal-tokens-revoked` | An administrator revoked every live personal token of a principal. | `principal=… tokens=[{id}, …]`. |
+| `principal-tokens-revoked` | An administrator revoked every live personal token of a principal. | `principal=… tokens=[{id}, …] sessions={count}`. |
 | `ingest-failed` | An ingest attempt failed, whatever triggered it. The principal is whoever or whatever triggered it: a person, `scheduler` or `webhook`. | The reason, root cause and next step, in one line. |
 | `marketplace-upstream-unreachable` | A marketplace declared in the estate was registered, or had its URL corrected, although its upstream could not be read. The principal is `config-reconciler`. | As above. |
 | `marketplace-url-changed` | An upstream marketplace's URL was [corrected](marketplaces.md#put-marketplacesnameurl) before its first snapshot. | `from=<previous> to=<new>`, plus ` credential=<prefix>` when an upstream credential applies. |

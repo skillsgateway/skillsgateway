@@ -11,6 +11,8 @@ import dev.skillsgateway.server.persistence.MarketplaceRepository;
 import dev.skillsgateway.server.storage.GitObjectTransfer;
 import dev.skillsgateway.server.storage.GitStorage;
 import dev.skillsgateway.server.storage.RefTransitions;
+import dev.skillsgateway.server.storage.ServedCommits;
+import dev.skillsgateway.server.storage.ServedContentChangedEvent;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.IOException;
@@ -38,6 +40,8 @@ import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -79,6 +83,9 @@ public class CatalogService {
 
     /** How many times a rebuild recomposes after losing the race to commit before it gives up. */
     private static final int MAX_REBUILD_ATTEMPTS = 5;
+
+    @Autowired(required = false)
+    private ApplicationEventPublisher events;
 
     public CatalogService(
             GitStorage storage,
@@ -155,6 +162,42 @@ public class CatalogService {
     }
 
     /**
+     * The rebuild after content was withdrawn. The catalog it could not replace still holds that
+     * content, so on a failure it stops being served until a rebuild succeeds (GW_APPROVAL_0048).
+     */
+    @Requirements({"GW_APPROVAL_0048"})
+    public void rebuildAfterWithdrawal() {
+        if (!properties.enabled()) {
+            return;
+        }
+        try {
+            rebuild();
+        } catch (IOException | RuntimeException e) {
+            log.error(
+                    "virtual catalog rebuild after a withdrawal failed; the catalog serves nothing until"
+                            + " POST /api/catalog/rebuild succeeds",
+                    e);
+            stopServing();
+        }
+    }
+
+    private void stopServing() {
+        try {
+            Optional<Repository> serving = storage.publishedIfServing(properties.name());
+            if (serving.isPresent()) {
+                try (Repository catalog = serving.get()) {
+                    ObjectId tip = catalog.resolve(MAIN);
+                    if (tip != null) {
+                        storage.unpublish(properties.name(), tip.name());
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            log.error("the virtual catalog could not be taken off the wire either", e);
+        }
+    }
+
+    /**
      * Synthesizes one parentless catalog commit from what every marketplace is serving right now
      * and moves the catalog's {@code main} to it (GW_FACADE_0003). Serialized on this instance. Across
      * instances the move is conditional on the revision the rebuild started from (GW_FACADE_0035), and a
@@ -195,7 +238,8 @@ public class CatalogService {
                                 continue;
                             }
                             vendor(catalog, published, marketplace.name(), tip, subtrees, claims);
-                            constituents.add(new Constituent(marketplace.name(), tip.name()));
+                            constituents.add(
+                                    new Constituent(marketplace.name(), ServedCommits.upstreamOf(published, tip)));
                         }
                     }
 
@@ -209,8 +253,13 @@ public class CatalogService {
                             collisions,
                             startedFrom == null ? null : startedFrom.getObjectId());
                     if (commit.isPresent()) {
+                        recordConstituents(commit.get().name(), constituents);
                         pruneInternalRefs(catalog);
                         announce(collisions);
+                        // A mirror of the catalog follows it like any other served name.
+                        if (events != null) {
+                            events.publishEvent(new ServedContentChangedEvent(name(), "catalog-rebuilt"));
+                        }
                         return new CatalogInfo(name(), commit.get().name(), Instant.now(), constituents, collisions);
                     }
                     if (attempt >= MAX_REBUILD_ATTEMPTS) {
@@ -219,6 +268,16 @@ public class CatalogService {
                     }
                 }
             }
+        }
+    }
+
+    /** So the affected-identities report can name who received a commit through this revision. */
+    private void recordConstituents(String catalogSha, List<Constituent> constituents) {
+        for (Constituent constituent : constituents) {
+            marketplaceRepository
+                    .findByName(constituent.marketplace())
+                    .ifPresent(marketplace -> marketplaceRepository.recordCatalogConstituent(
+                            catalogSha, marketplace.id(), constituent.sha()));
         }
     }
 
@@ -257,7 +316,7 @@ public class CatalogService {
                     .filter(line -> line.startsWith(COLLISION_LINE))
                     .map(line -> line.substring(COLLISION_LINE.length()).split(" ", 2))
                     .filter(parts -> parts.length == 2)
-                    .map(parts -> new Collision(parts[0], List.of(parts[1].split(","))))
+                    .map(parts -> new Collision(unescaped(parts[0]), List.of(parts[1].split(","))))
                     .toList();
             return Optional.of(new CatalogInfo(
                     name(), tip.name(), Instant.ofEpochSecond(commit.getCommitTime()), constituents, collisions));
@@ -444,7 +503,7 @@ public class CatalogService {
             // of the constituent pattern, whose second field is a 40-character SHA.
             for (Collision collision : collisions) {
                 message.append(COLLISION_LINE)
-                        .append(collision.name())
+                        .append(escaped(collision.name()))
                         .append(' ')
                         .append(String.join(",", collision.marketplaces()))
                         .append('\n');
@@ -465,6 +524,21 @@ public class CatalogService {
                     ? Optional.of(commitId)
                     : Optional.empty();
         }
+    }
+
+    /** A plugin name is the publisher's: written so that it cannot break out of its line or field. */
+    private static String escaped(String name) {
+        return name.replace("%", "%25")
+                .replace("\n", "%0A")
+                .replace("\r", "%0D")
+                .replace(" ", "%20");
+    }
+
+    private static String unescaped(String name) {
+        return name.replace("%20", " ")
+                .replace("%0D", "\r")
+                .replace("%0A", "\n")
+                .replace("%25", "%");
     }
 
     /**

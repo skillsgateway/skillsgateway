@@ -1,14 +1,26 @@
 package dev.skillsgateway.server.policy;
 
 import io.github.reqstool.annotations.Requirements;
+import java.io.StringReader;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
+import org.yaml.snakeyaml.nodes.MappingNode;
+import org.yaml.snakeyaml.nodes.Node;
+import org.yaml.snakeyaml.nodes.NodeTuple;
+import org.yaml.snakeyaml.nodes.ScalarNode;
+import org.yaml.snakeyaml.nodes.SequenceNode;
+import org.yaml.snakeyaml.representer.Representer;
 
 /**
  * Parses a skill's SKILL.md YAML frontmatter. Two readers share it: the policy facts (GW_APPROVAL_0007),
@@ -31,6 +43,7 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 public final class SkillFrontmatter {
 
     private static final String DELIMITER = "---";
+    private static final int MAX_TOOL_CHARACTERS = 16 * 1024;
     private static final String TOOLS_KEY = "allowed-tools";
 
     /** Refuses an alias bomb ("billion laughs"): SnakeYAML's own default, restated so it stays. */
@@ -72,6 +85,7 @@ public final class SkillFrontmatter {
      * The frontmatter of one SKILL.md. Never throws: an unreadable block comes back as
      * {@link Parsed#error()} so a caller can report it rather than refuse the whole snapshot.
      */
+    @Requirements({"GW_INGEST_0079"})
     public static Parsed parse(String skillMarkdown) {
         String frontmatter;
         try {
@@ -84,6 +98,16 @@ public final class SkillFrontmatter {
         }
         Object document;
         try {
+            // Decided on the node graph, before anything is built: constructing a mapping hashes its
+            // keys, and a collection key built from aliases does not finish (GW_INGEST_0079).
+            if (hasCollectionKey(new Yaml(
+                            new SafeConstructor(loaderOptions()),
+                            new Representer(new DumperOptions()),
+                            new DumperOptions(),
+                            loaderOptions())
+                    .compose(new StringReader(frontmatter)))) {
+                return new Parsed(null, "SKILL.md frontmatter has a mapping key that is not a scalar");
+            }
             document = new Yaml(new SafeConstructor(loaderOptions())).load(frontmatter);
         } catch (RuntimeException e) {
             return new Parsed(null, "malformed SKILL.md frontmatter: " + e.getMessage());
@@ -101,6 +125,32 @@ public final class SkillFrontmatter {
         return new Parsed(Collections.unmodifiableMap(fields), null);
     }
 
+    /** Whether any mapping of the graph is keyed by a collection; each node is visited once. */
+    private static boolean hasCollectionKey(Node document) {
+        Deque<Node> pending = new ArrayDeque<>();
+        Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        if (document != null) {
+            pending.add(document);
+        }
+        while (!pending.isEmpty()) {
+            Node node = pending.pop();
+            if (!seen.add(node)) {
+                continue;
+            }
+            if (node instanceof MappingNode mapping) {
+                for (NodeTuple entry : mapping.getValue()) {
+                    if (!(entry.getKeyNode() instanceof ScalarNode)) {
+                        return true;
+                    }
+                    pending.add(entry.getValueNode());
+                }
+            } else if (node instanceof SequenceNode sequence) {
+                pending.addAll(sequence.getValue());
+            }
+        }
+        return false;
+    }
+
     /** The declared tools of one SKILL.md, empty when none are declared. */
     public static List<String> tools(String skillMarkdown) {
         Parsed parsed = parse(skillMarkdown);
@@ -113,6 +163,16 @@ public final class SkillFrontmatter {
         Object declared = parsed.fields().get(TOOLS_KEY);
         if (declared == null) {
             return List.of();
+        }
+        // Aliases repeat one long string as many tools as the list is long (GW_INGEST_0081).
+        long characters = declared instanceof List<?> items
+                ? items.stream()
+                        .mapToLong(item -> item instanceof String text ? text.length() : 1)
+                        .sum()
+                : declared instanceof String text ? text.length() : 0;
+        if (characters > MAX_TOOL_CHARACTERS) {
+            throw new PolicyEvaluationException(
+                    "%s is longer than %d characters".formatted(TOOLS_KEY, MAX_TOOL_CHARACTERS));
         }
         if (declared instanceof List<?> list) {
             List<String> tools = new ArrayList<>(list.size());
@@ -145,7 +205,8 @@ public final class SkillFrontmatter {
     private static String frontmatterOf(String markdown) {
         char byteOrderMark = 0xFEFF;
         String text = !markdown.isEmpty() && markdown.charAt(0) == byteOrderMark ? markdown.substring(1) : markdown;
-        if (!(text.startsWith(DELIMITER + "\n") || text.startsWith(DELIMITER + "\r\n"))) {
+        int firstLineEnd = text.indexOf('\n');
+        if (firstLineEnd < 0 || !text.substring(0, firstLineEnd).stripTrailing().equals(DELIMITER)) {
             return null;
         }
         int bodyStart = text.indexOf('\n') + 1;
@@ -175,7 +236,10 @@ public final class SkillFrontmatter {
             if (c == '(') {
                 depth++;
             } else if (c == ')') {
-                depth = Math.max(0, depth - 1);
+                if (depth == 0) {
+                    throw new PolicyEvaluationException("allowed-tools has an unmatched parenthesis");
+                }
+                depth--;
             }
             if ((c == ',' || Character.isWhitespace(c)) && depth == 0) {
                 append(tools, current);
@@ -183,6 +247,10 @@ public final class SkillFrontmatter {
             } else {
                 current.append(c);
             }
+        }
+        if (depth != 0) {
+            // It would swallow every tool named after it.
+            throw new PolicyEvaluationException("allowed-tools has an unmatched parenthesis");
         }
         append(tools, current);
         return List.copyOf(tools);

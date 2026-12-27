@@ -138,7 +138,8 @@ public class SyncService {
                     actor);
             return snapshot;
         } catch (RuntimeException e) {
-            log.warn("{} sync of marketplace '{}' failed; retrying later", actor, marketplace.name(), e);
+            // The ingest has logged its scrubbed reason; the exception can quote a credential.
+            log.warn("{} sync of marketplace '{}' failed; retrying later", actor, marketplace.name());
             return null;
         } finally {
             marketplaceRepository.stampSyncAttempt(marketplace.id());

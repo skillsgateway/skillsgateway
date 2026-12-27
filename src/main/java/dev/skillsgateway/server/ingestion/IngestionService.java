@@ -78,7 +78,7 @@ public class IngestionService {
      * every trigger path. Entries are never removed; the estate of marketplaces is small and an
      * eviction scheme would reintroduce the race it exists to close.
      */
-    private final ConcurrentHashMap<Long, ReentrantLock> ingestLocks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, ReentrantLock> ingestLocks = new ConcurrentHashMap<>();
 
     /** The attempts this replica has claimed or is running, whose heartbeat it renews (GW_INGEST_0069). */
     private final Set<UUID> owned = ConcurrentHashMap.newKeySet();
@@ -162,10 +162,16 @@ public class IngestionService {
     }
 
     private Snapshot ingestHoldingLock(Marketplace marketplace, String actor, UUID attempt) {
-        ReentrantLock lock = ingestLocks.computeIfAbsent(marketplace.id(), id -> new ReentrantLock());
+        ReentrantLock
+                lock = // By name: the quarantine repository is the name's, so a removed marketplace and its successor
+                        // share it.
+                        ingestLocks.computeIfAbsent(marketplace.name(), name -> new ReentrantLock());
         owned.add(attempt);
         lock.lock();
         try {
+            if (marketplaceRepository.removed(marketplace.id())) {
+                throw new IngestionException("marketplace '%s' has been removed".formatted(marketplace.name()), null);
+            }
             marketplaceRepository.startIngest(marketplace.id(), attempt);
             Progress progress = stage -> marketplaceRepository.advanceIngest(marketplace.id(), attempt, stage);
             // Observation only (GW_OBSERVABILITY_0003): timing and outcome around the unchanged ingestion.
@@ -229,7 +235,6 @@ public class IngestionService {
                 : UpstreamFailure.unclassified(e);
         String reason = failure.describe();
         log.warn("ingestion of marketplace '{}' failed: {}", marketplace.name(), reason);
-        log.debug("ingestion of marketplace '{}' failed", marketplace.name(), e);
         marketplaceRepository.recordIngest(
                 marketplace.id(), attempt, Marketplace.INGEST_FAILED, reason, failureJson(failure), null);
         auditLogger.record(actor, marketplace, EVENT_INGEST_FAILED, null, reason);
@@ -378,6 +383,9 @@ public class IngestionService {
         if (shape != null) {
             return new Served(upstreamSha, shape);
         }
+        if (manifestSize(repo, upstreamSha) > PluginComponents.MAX_DECLARATION_BYTES) {
+            return new Served(upstreamSha, MANIFEST_PATH + " is larger than the gateway reads");
+        }
         byte[] manifestBytes = manifestBytes(repo, upstreamSha);
         if (manifestBytes == null) {
             return new Served(upstreamSha, "missing " + MANIFEST_PATH);
@@ -428,6 +436,11 @@ public class IngestionService {
             return tooLarge.getMessage();
         }
         for (BoundedTree.Entry file : files) {
+            // A finding locates as path:line, so such a name would be read as another file's line.
+            if (file.path().matches("(?s).*:\\d+$")) {
+                return "the tree holds a file name ending in a colon and digits, which findings cannot locate: "
+                        + file.path();
+            }
             FileMode mode = file.mode();
             if (mode == FileMode.SYMLINK) {
                 return "the tree holds a symbolic link, which the gateway does not serve: " + file.path();
@@ -468,6 +481,14 @@ public class IngestionService {
             return JSON.writeValueAsString(failure);
         } catch (JacksonException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    private static long manifestSize(Repository repo, ObjectId sha) throws IOException {
+        try (RevWalk walk = new RevWalk(repo);
+                TreeWalk tree = TreeWalk.forPath(
+                        repo, MANIFEST_PATH, walk.parseCommit(sha).getTree())) {
+            return tree == null ? 0 : repo.open(tree.getObjectId(0)).getSize();
         }
     }
 

@@ -36,9 +36,19 @@ change a generated SVG's content without changing its `.mmd` first.
 
 ## Regenerating
 
-1. Get the upstream skill: `/plugin marketplace add cathrynlavery/diagram-design`
-   and install `diagram-design@diagram-design` (or clone the repo and read
-   `skills/diagram-design/SKILL.md`). Version pinned by this workflow: 2.5.
+1. Get the upstream skill at the commit pinned here (version 2.5.20), and read
+   `skills/diagram-design/SKILL.md` from that checkout:
+
+   ```bash
+   d=$(mktemp -d)
+   git clone https://github.com/cathrynlavery/diagram-design.git "$d"
+   git -C "$d" checkout --detach 4b573616cbc0592c5d4d57ade0b22c3f72d36dcf
+   git -C "$d" rev-parse HEAD
+   ```
+
+   Stop if the printed commit differs. Do not install it from the marketplace,
+   which follows the upstream default branch. Moving the pin needs a review of
+   the new commit.
 2. Follow its **import-mermaid** flow against the changed `.mmd`
    (`scripts/mermaid_extract.py`, then redraw — never mimic Mermaid's layout).
    Dials: format `svg` (as the inline pair below), size `doc-wide`, detail

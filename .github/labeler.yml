@@ -143,6 +143,7 @@ dependencies:
           - 'src/main/java/dev/skillsgateway/server/auth/**'
           - 'src/main/java/dev/skillsgateway/server/facade/**'
           - 'src/main/java/dev/skillsgateway/server/admin/AdminController.java'
+          - 'src/main/java/dev/skillsgateway/server/admin/MarketplaceRegistrationService.java'
           - 'src/main/java/dev/skillsgateway/server/ingestion/ManifestPolicy.java'
           - 'src/main/java/dev/skillsgateway/server/ingestion/ForgeMetadataService.java'
 

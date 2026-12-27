@@ -126,6 +126,10 @@ public class EstateReconciler {
         if (estate.mcp() != null && !estate.mcp().isEmpty()) {
             entries.add(isolated("mcp", "global-defaults", () -> reconcileMcpDefaults(estate.mcp())));
         }
+        // Before marketplaces, so no approval a declaration sets off runs without the declared rules.
+        for (DeclaredPolicyRule declared : estate.policyRules()) {
+            entries.add(isolated("policy-rule", declared.name(), () -> reconcilePolicyRule(declared)));
+        }
         for (DeclaredMarketplace declared : estate.marketplaces()) {
             entries.add(isolated("marketplace", declared.name(), () -> reconcileMarketplace(declared)));
         }
@@ -138,9 +142,6 @@ public class EstateReconciler {
         }
         for (DeclaredAuditSink declared : estate.auditSinks()) {
             entries.add(isolated("audit-sink", declared.name(), () -> reconcileSink(declared)));
-        }
-        for (DeclaredPolicyRule declared : estate.policyRules()) {
-            entries.add(isolated("policy-rule", declared.name(), () -> reconcilePolicyRule(declared)));
         }
         EstateReconciliation run = EstateReconciliation.of(trigger, entries);
         lastRun.set(run);
@@ -235,6 +236,11 @@ public class EstateReconciler {
         }
         Marketplace stored = existing.get();
         List<String> changes = new ArrayList<>();
+        // An off switch goes first, so a refusal below does not leave automatic approval on.
+        autoApproval
+                .filter(request -> Boolean.FALSE.equals(request.enabled()))
+                .flatMap(request -> reconcileAutoApproval(declared.name(), request))
+                .ifPresent(changes::add);
         // Through the API's URL correction (GW_INGEST_0066), whose refusals are this entry's failure:
         // a marketplace with a snapshot, and a declared null URL.
         if (!Objects.equals(stored.url(), declared.url())) {
@@ -312,6 +318,15 @@ public class EstateReconciler {
                                         .equals(stored.expiresAt())));
         if (converged) {
             return Optional.empty();
+        }
+        // A withdrawal turned it off: a restart must not undo that (GW_APPROVAL_0048).
+        if (declared.enabled()
+                && !stored.enabled()
+                && stored.reason() != null
+                && stored.reason().startsWith("withdrawn: ")) {
+            throw validationFailure(("automatic approval of '%s' was turned off by a withdrawal; an administrator"
+                            + " turns it on again through the API")
+                    .formatted(name));
         }
         asEntryFailure(() -> settingService.setDeclared(name, declared));
         if (declared.enabled()) {

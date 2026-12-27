@@ -119,6 +119,7 @@ public final class SkillLayout {
         Set<String> claimed = new HashSet<>();
         if (manifest != null) {
             PluginComponents.Cache cache = new PluginComponents.Cache();
+            Set<String> listed = new HashSet<>();
             JsonNode entries = manifest.root().path("plugins");
             int readable = Math.min(entries.size(), ManifestPolicy.MAX_PLUGINS);
             for (int i = 0; i < readable; i++) {
@@ -131,9 +132,16 @@ public final class SkillLayout {
                 if (name == null || root == null) {
                     continue;
                 }
-                for (String skillMd : PluginComponents.read(
-                                tree, root, manifest, PluginComponents.entryPointer(i), cache)
-                        .skillFiles()) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new IllegalStateException("interrupted while listing skills");
+                }
+                // An entry that declares no skills lists what any other such entry of its root does,
+                // and those are all claimed already.
+                if (plugin.path("skills").isMissingNode() && !listed.add(root)) {
+                    continue;
+                }
+                for (String skillMd :
+                        PluginComponents.skillFiles(tree, root, manifest, PluginComponents.entryPointer(i), cache)) {
                     if (claimed.add(skillMd)) {
                         skills.add(new Skill(name, root, skillMd));
                     }

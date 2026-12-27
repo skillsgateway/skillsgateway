@@ -37,7 +37,8 @@ public sealed interface PluginSource {
                     || path.contains("://")
                     || path.startsWith("/")
                     || path.startsWith("~")
-                    || path.startsWith("\\")) {
+                    // The component readers take a backslash literally, so they would skip the plugin.
+                    || path.contains("\\")) {
                 return false;
             }
             for (String segment : path.split("[/\\\\]")) {

@@ -192,6 +192,9 @@ It names principals, not teams: the gateway knows who authenticated, and mapping
 a principal to a team is the identity provider's knowledge. Direct per-team
 notification is a follow-on; what exists today is the list an operator acts on.
 
+When a quarantine leaves a marketplace serving nothing, it stays that way until an
+approval publishes again.
+
 ## Getting a revoked snapshot back
 
 There is no un-revoke. The route back is the ordinary
@@ -241,3 +244,10 @@ deletable by an administrator and by the `superseded` criterion, never by
 it around while the consumers that fetched it before the revocation are recent.
 
 See [Snapshot retention](../reference/retention.md).
+
+## What a rule reads
+
+Command bodies written inline in `plugin.json` or the marketplace manifest are read like command
+files. A skill script that cannot be read is reported as `skill-script-unscanned`, a server bundle as
+`server-target-unscanned`, and either keeps the snapshot out of automatic approval. A `commands`,
+`agents`, `skills` or `hooks` directory that differs only in case is reported.

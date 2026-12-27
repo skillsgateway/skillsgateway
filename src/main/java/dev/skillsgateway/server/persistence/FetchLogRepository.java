@@ -10,10 +10,14 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.LongSupplier;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Append-only fetch ledger: this repository intentionally offers no update or delete. */
 @Repository
@@ -21,8 +25,11 @@ public class FetchLogRepository {
 
     private final JdbcClient jdbc;
 
-    public FetchLogRepository(JdbcClient jdbc) {
+    private final TransactionTemplate transaction;
+
+    public FetchLogRepository(JdbcClient jdbc, PlatformTransactionManager transactions) {
         this.jdbc = jdbc;
+        this.transaction = new TransactionTemplate(transactions);
     }
 
     public void append(String source, String principal, String marketplace, String event, String ref, String sha) {
@@ -252,7 +259,9 @@ public class FetchLogRepository {
         // Bound to the marketplace (GW_AUTH_0056): one commit served by two marketplaces reached two
         // audiences, and this report is read by one marketplace's approver.
         return jdbc.sql("SELECT principal, COUNT(*) AS fetches, MAX(ts) AS last_fetch FROM fetch_log"
-                        + " WHERE marketplace_id = :marketplaceId AND sha = :sha"
+                        + " WHERE (marketplace_id = :marketplaceId AND sha = :sha"
+                        + " OR event = 'upload-pack' AND sha IN (SELECT catalog_sha FROM catalog_constituents"
+                        + " WHERE marketplace_id = :marketplaceId AND sha = :sha))"
                         + " AND (event = 'upload-pack' OR " + mcpDelivery("fetch_log") + ")"
                         + " AND principal IS NOT NULL GROUP BY principal ORDER BY MAX(ts) DESC")
                 .param("marketplaceId", marketplaceId)
@@ -407,8 +416,13 @@ public class FetchLogRepository {
      * from a {@code BIGSERIAL}, which is assigned before commit, so without the cutoff a reader
      * could advance past a concurrently-inserted lower id and never see it again.
      */
+    /** Sequence and time can disagree, so nothing past an unsettled entry is handed out: it would be skipped. */
+    private static final String BELOW_UNSETTLED = " AND id < COALESCE((SELECT MIN(id) FROM fetch_log"
+            + " WHERE id > :cursor AND ts > :cutoff), 9223372036854775807)";
+
     public List<AuditEntry> entriesAfter(long cursor, Instant cutoff, int limit) {
-        return jdbc.sql("SELECT * FROM fetch_log WHERE id > :cursor AND ts <= :cutoff ORDER BY id LIMIT :limit")
+        return jdbc.sql("SELECT * FROM fetch_log WHERE id > :cursor AND ts <= :cutoff" + BELOW_UNSETTLED
+                        + " ORDER BY id LIMIT :limit")
                 .param("cursor", cursor)
                 .param("cutoff", cutoff.atOffset(ZoneOffset.UTC))
                 .param("limit", limit)
@@ -423,12 +437,30 @@ public class FetchLogRepository {
      */
     public long cursorAfter(long cursor, Instant cutoff, int limit) {
         return jdbc.sql("SELECT COALESCE(MAX(id), :cursor) FROM (SELECT id FROM fetch_log"
-                        + " WHERE id > :cursor AND ts <= :cutoff ORDER BY id LIMIT :limit) page")
+                        + " WHERE id > :cursor AND ts <= :cutoff" + BELOW_UNSETTLED
+                        + " ORDER BY id LIMIT :limit) page")
                 .param("cursor", cursor)
                 .param("cutoff", cutoff.atOffset(ZoneOffset.UTC))
                 .param("limit", limit)
                 .query(Long.class)
                 .single();
+    }
+
+    /**
+     * A sequence at or below which every entry is committed or never will be, or empty when a writer
+     * held on too long to tell. A sequence is taken before its transaction commits, so a reader that
+     * moved past an uncommitted one would never see it: the share lock waits those writers out.
+     */
+    public OptionalLong settledMaxId() {
+        try {
+            return OptionalLong.of(transaction.execute(status -> {
+                jdbc.sql("SET LOCAL lock_timeout = '2s'").update();
+                jdbc.sql("LOCK TABLE fetch_log IN SHARE MODE").update();
+                return maxId();
+            }));
+        } catch (DataAccessException busy) {
+            return OptionalLong.empty();
+        }
     }
 
     /** Highest ledger sequence written so far; 0 when the ledger is empty. */
@@ -566,11 +598,9 @@ public class FetchLogRepository {
      * shares a lease with compaction, and the first run against a ledger years deep must not hold
      * it until it finishes.
      *
-     * <p>Each identity's latest pack send of a marketplace stays (GW_RETENTION_0012): it is what
-     * {@link #latestFetchPerIdentity()} reads, so taking it would drop the identity from the
-     * staleness and presence reports. So does each identity's latest MCP delivery of a commit: an MCP
-     * client holds no clone, so that entry is what {@link #fetchersOf(long, String)} names it from when
-     * the commit is revoked.
+     * <p>Each identity's latest pack send and latest MCP delivery of a commit stay (GW_RETENTION_0012):
+     * {@link #latestFetchPerIdentity()} and {@link #fetchersOf(long, String)} read them, so taking one
+     * would drop the identity from the staleness report or from the report of a revoked commit.
      */
     @Requirements({"GW_RETENTION_0009", "GW_RETENTION_0010", "GW_RETENTION_0012"})
     public int trimChunk(Instant cutoff, long watermark, int limit) {
@@ -581,11 +611,13 @@ public class FetchLogRepository {
                         + "    OR (f.event <> 'upload-pack' AND NOT " + mcpDelivery("f") + ")"
                         + "    OR (f.event = 'upload-pack' AND EXISTS (SELECT 1 FROM fetch_log n"
                         + "     WHERE n.event = 'upload-pack' AND n.principal = f.principal"
-                        + "     AND n.marketplace = f.marketplace AND n.sha IS NOT NULL AND n.id > f.id))"
+                        + "     AND n.marketplace = f.marketplace AND n.sha = f.sha AND n.id > f.id"
+                        + "     AND n.marketplace_id IS NOT DISTINCT FROM f.marketplace_id))"
                         + "    OR (" + mcpDelivery("f") + " AND EXISTS (SELECT 1 FROM fetch_log n"
                         + "     WHERE " + mcpDelivery("n")
                         + "     AND n.principal = f.principal AND n.marketplace = f.marketplace"
-                        + "     AND n.sha = f.sha AND n.id > f.id)))"
+                        + "     AND n.sha = f.sha AND n.id > f.id"
+                        + "     AND n.marketplace_id IS NOT DISTINCT FROM f.marketplace_id)))"
                         + "  ORDER BY f.id LIMIT :limit)")
                 .param("events", TRIMMABLE_EVENTS.toArray(String[]::new))
                 .param("cutoff", OffsetDateTime.ofInstant(cutoff, ZoneOffset.UTC))

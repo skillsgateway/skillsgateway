@@ -227,7 +227,7 @@ requirements:
   - id: GW_AUDIT_0004
     title: Audit export sinks with at-least-once delivery
     significance: shall
-    description: The system shall support registering audit export sinks, each tracking its own position in the append-only ledger, and shall deliver the entries after a sink's position to that sink at least once, advancing the position only after the delivery has been durably recorded.
+    description: The system shall support registering audit export sinks, each tracking its own position in the append-only ledger, and shall deliver the entries after a sink's position to that sink at least once, advancing the position only after the delivery has been durably recorded; while a batch to a sink has a failed attempt and is not delivered, it shall queue no further batch for that sink, and shall retry a batch that exhausted its attempts until it is delivered or a replay replaces it.
     rationale: A push consumer must never silently miss a ledger entry; making the durable delivery record precede the position advance turns a crash into a duplicate rather than a gap, and per-sink positions keep consumers independent of each other.
     categories: ["functional-suitability", "reliability", "security"]
     revision: 0.1.0
@@ -235,7 +235,7 @@ requirements:
   - id: GW_AUDIT_0005
     title: Audit export cursor replay
     significance: shall
-    description: "The system shall allow an administrator to set an audit export sink's position to any earlier ledger sequence, after which the entries following that sequence are delivered to the sink again, reaching in every case only those entries the ledger still holds."
+    description: "The system shall allow an administrator to set an audit export sink's position to any earlier ledger sequence, after which the entries following that sequence are delivered to the sink again, reaching in every case only those entries the ledger still holds. The system shall export no ledger entry whose sequence is past one still being written."
     rationale: "A consumer that lost or corrupted its copy of the ledger needs the gateway to re-send history; expressing replay as a position reset keeps one delivery path instead of a separate replay mode. Replay cannot outrun retention: trimming removes only entries every enabled sink has already taken (GW_RETENTION_0009), so rewinding an existing sink can only ask again for what that sink was handed, while a sink registered later and starting at zero begins at the oldest surviving entry rather than at the beginning of time."
     categories: ["functional-suitability", "reliability"]
     revision: 0.2.0
@@ -644,7 +644,7 @@ requirements:
   - id: GW_APPROVAL_0004
     title: The minimum release age is a self-clearing control anchored to the gateway's own clock
     significance: shall
-    description: "The system shall let an operator configure a global minimum age a snapshot must reach before it can be approved, as a control anchored to a clock the gateway alone controls and that needs no scheduled process to enforce or to lift: the answer changes correctly over time from data already recorded, and agrees for every path that consults it — the approval attempt itself, the eligibility report a reviewer reads first, and the ledger entry the decision leaves behind."
+    description: "The system shall let an operator configure a global minimum age a snapshot must reach before it can be approved, as a control anchored to a clock the gateway alone controls and that needs no scheduled process to enforce or to lift: the answer changes correctly over time from data already recorded, and agrees for every path that consults it — the approval attempt itself, the eligibility report a reviewer reads first, and the ledger entry the decision leaves behind. A manual pass of one marketplace shall be refused while one is running and within a minute of the last."
     rationale: "A compromised release is usually noticed by the wider world within hours of being published, so adopting a commit the moment it lands forfeits the cheapest detection window there is. Stating the control as self-clearing and self-consistent, rather than as a list of unrelated behaviours, is what makes it trustworthy: a gate that a report could disagree with, or that needed a scheduler to open, would be a control whose state nobody could be sure of at the moment a reviewer relies on it. Each of the five guarantees below states one part of that trustworthiness that can be verified, and can regress, on its own."
     categories: ["security", "functional-suitability"]
     revision: 0.1.0
@@ -1542,7 +1542,7 @@ requirements:
   - id: GW_INGEST_0025
     title: Address, redirect and transport policy for source resolution
     significance: shall
-    description: "The system shall, for every outbound request it makes while resolving an external plugin source, including every request that follows a redirect, resolve the target host to addresses and refuse the request unless every resolved address is permitted. The system shall always refuse a link-local, multicast, unspecified, broadcast or otherwise non-global-unicast address, and any address that encodes one of those within another address family, under every configuration; and shall refuse a loopback, private, carrier-grade-NAT or unique-local address unless its configuration explicitly permits private networks. The system shall apply the same checks to every redirect target, and shall additionally refuse a redirect that leaves the host originally requested, a redirect from a secure to an insecure scheme, a redirect to a scheme outside the gateway's URL scheme allowlist, a target carrying embedded credentials, a target naming a port the system does not permit, and a redirect chain longer than the configured maximum. The system shall bound the time it will wait to establish a connection and the time it will wait for data."
+    description: "The system shall, for every outbound request it makes while resolving an external plugin source, including every request that follows a redirect, resolve the target host to addresses and refuse the request unless every resolved address is permitted. The system shall always refuse a link-local, multicast, unspecified, broadcast or otherwise non-global-unicast address, and any address that encodes one of those within another address family, under every configuration; and shall refuse a loopback, private, carrier-grade-NAT or unique-local address unless its configuration explicitly permits private networks. The system shall apply the same checks to every redirect target, and shall additionally refuse a redirect that leaves the host originally requested, a redirect from a secure to an insecure scheme, a redirect to a scheme outside the gateway's URL scheme allowlist, a target carrying embedded credentials, a target naming a port the system does not permit, and a redirect chain longer than the configured maximum. The system shall bound the time it will wait to establish a connection and the time it will wait for data. Over HTTPS without a proxy, the system shall end the handshake unless the address connected to is one it checked."
     rationale: "Once resolution exists, upstream manifest content — data the gateway does not control — decides where the gateway sends requests, which is the classic server-side request forgery shape: the exposure is not what comes back but what an internal address will answer to a request that appears to originate inside the perimeter, and a cloud metadata endpoint answering with credentials is the worst case. Validating after name resolution, and doing it again for every request rather than once per fetch, is what keeps a host from passing the check on one request and being reached on another. Re-validating every redirect closes the equivalent gap one hop later, and refusing a host change, a scheme downgrade and embedded credentials removes the ways a redirect can be used to reach or authenticate to something the first hop was never checked against. Making the link-local class unconditional, separately from the private class an operator may permit for a development topology, is what keeps a legitimate loopback configuration from also unlocking the metadata endpoint. None of this is the primary control: network egress isolation is, and this layer is defence in depth behind it."
     categories: ["security"]
     revision: 0.1.0
@@ -1702,7 +1702,7 @@ requirements:
   - id: GW_RETENTION_0009
     title: Audit ledger read entries are trimmed only behind every sink's export position
     significance: shall
-    description: "The system shall, while retention is enabled and a ledger maximum age is configured, remove during its scheduled hard-delete compaction pass those append-only audit ledger entries that record a read the gateway served — a facade ref advertisement or pack send, or an MCP skill listing, skill retrieval, file read or directory listing — whose timestamp is older than that maximum age and whose ledger position is at or below the lowest export position held by any enabled audit export sink; shall remove nothing while no enabled sink exists or no maximum age is configured; shall bound each pass by a fixed work budget and resume on the next pass rather than exceed it; and shall report per pass how many entries it removed and which sink holds the position that bounded it."
+    description: "The system shall, while retention is enabled and a ledger maximum age is configured, remove during its scheduled hard-delete compaction pass those append-only audit ledger entries that record a read the gateway served — a facade ref advertisement or pack send, or an MCP skill listing, skill retrieval, file read or directory listing — whose timestamp is older than that maximum age and whose ledger position is at or below the lowest position up to which every enabled audit export sink has been delivered the ledger, without counting a batch not yet delivered or entries a cursor write skipped over; shall remove nothing while no enabled sink exists or no maximum age is configured; shall bound each pass by a fixed work budget and resume on the next pass rather than exceed it; and shall report per pass how many entries it removed and which sink holds the position that bounded it."
     rationale: "Nothing else bounds the one table that grows with every client poll, and an operator under a retention obligation has no mechanism at all today. The export position required by GW_AUDIT_0004 is the only evidence the gateway has that some other system now holds an entry, so trimming behind it is the one deletion that destroys no record; a deployment that exports nothing is deliberately left unbounded rather than silently stripped of its only copy of the evidence, which makes registering a destination the stated price of bounding the table rather than a surprise. The work budget exists because the pass shares a lease with compaction and must not hold it indefinitely on the first run against a table years deep."
     references:
       requirement_ids: ["GW_AUDIT_0004"]
@@ -1722,7 +1722,7 @@ requirements:
   - id: GW_RETENTION_0011
     title: Delivered and failed webhook deliveries are removed after a bounded age
     significance: shall
-    description: "The system shall, during its scheduled hard-delete compaction pass while retention is enabled, remove webhook deliveries that are in the delivered or failed state and were last updated more than thirty days ago, at most one configured batch per pass; shall never remove a delivery that is still pending, whatever its age; and shall record one ledger entry naming the number removed for each pass that removed any."
+    description: "The system shall, during its scheduled hard-delete compaction pass while retention is enabled, remove webhook deliveries that are in the delivered or failed state and were last updated more than thirty days ago, at most one configured batch per pass; shall never remove a delivery that is still pending, whatever its age, nor a failed audit export batch, which holds the ledger trim until it is delivered or replayed; and shall record one ledger entry naming the number removed for each pass that removed any."
     rationale: "A delivery row exists so an operator can troubleshoot a receiver over days, and for an audit export sink its payload is a copy of the exported ledger batch, so keeping every row forever grows a second copy of the ledger that nothing bounds. The ledger already holds the audit record of the event itself. The age is fixed rather than configurable and is not the ledger maximum age, which is compliance policy and would couple two unrelated retentions; a pending delivery is excluded because it has not yet done its job. Running inside the existing pass adds no scheduled sweep."
     references:
       requirement_ids: ["GW_RETENTION_0009"]
@@ -1732,7 +1732,7 @@ requirements:
   - id: GW_RETENTION_0012
     title: The ledger trim keeps each identity's latest delivery
     significance: shall
-    description: "The system shall, when trimming audit ledger read entries, keep for each identity and marketplace the most recent pack-send entry that records a delivered commit, and for each identity, marketplace and commit the most recent MCP entry that delivered that commit's content (a skill listing, skill retrieval, load or file read), whatever their age and whatever the export positions permit."
+    description: "The system shall, when trimming audit ledger read entries, keep for each identity, marketplace and commit the most recent pack-send entry that records that commit, and for each identity, marketplace and commit the most recent MCP entry that delivered that commit's content (a skill listing, skill retrieval, load or file read), whatever their age and whatever the export positions permit."
     rationale: "The staleness and presence reports say what an identity holds from its most recent fetch of a marketplace. A trim that took that entry would drop the identity from both, and the identities whose latest fetch is oldest are the ones a recall most needs to find. An MCP client holds no clone whose commit a later fetch replaces: each commit it was served reached its context, so the entry that names it to a revocation is kept per commit, not per marketplace. Keeping one entry per identity and marketplace, and one per identity and served commit over MCP, leaves the table bounded by the estate's size and its approvals rather than by its traffic."
     references:
       requirement_ids: ["GW_RETENTION_0009", "GW_OBSERVABILITY_0002", "GW_OBSERVABILITY_0006", "GW_VETTING_0016"]
@@ -3034,12 +3034,12 @@ requirements:
   - id: GW_INGEST_0045
     title: The snapshot inventory lists every component a plugin declares
     significance: shall
-    description: "The system shall expose, for each plugin of a snapshot's content inventory, beside its skills, the commands, agents, hooks, MCP servers and LSP servers the plugin provides, read from the plugin's default component locations and from what its plugin manifest and its marketplace entry declare; shall give each hook its trigger event, its matcher when it has one, its handler type, what it runs, and the path:line at which it is declared, including a hook declared in the frontmatter of a skill or an agent; and shall leave out a component whose declaration cannot be read rather than fail the inventory."
+    description: "The system shall expose, for each plugin of a snapshot's content inventory, beside its skills, the commands, agents, hooks, MCP servers and LSP servers the plugin provides, read from the plugin's default component locations and from what its plugin manifest and its marketplace entry declare; shall give each hook its trigger event, its matcher when it has one, its handler type, what it runs, and the path:line at which it is declared, including a hook declared in the frontmatter of a skill, a command or an agent; and shall leave out a component whose declaration cannot be read rather than fail the inventory."
     references:
       requirement_ids: ["GW_INGEST_0008"]
     rationale: "A trial deployment reviewed a plugin with one skill, four agents and three hooks, and the inventory showed the skill. The hooks were the part that ran code on every session, every edit and every turn. A reviewer approves what the inventory shows them, so an inventory that stops at skills hides exactly the components that execute. The inventory feeds the policy gate's facts too, so one malformed declaration must cost the listing of that component, not the whole inventory."
     categories: ["security", "functional-suitability"]
-    revision: 0.3.0
+    revision: 0.7.0
 
   - id: GW_INGEST_0046
     title: The portal inventory shows each plugin's components as expandable counts
@@ -3054,12 +3054,12 @@ requirements:
   - id: GW_VETTING_0047
     title: Hooks that run automatically are flagged with their trigger
     significance: shall
-    description: "The system shall provide a built-in vetter, enabled by default and switchable like every other vetter, that raises a medium-severity finding for every hook a plugin of the snapshot declares, whether in the plugin's default hook file, in hook files or inline hook configuration its plugin manifest or any of its marketplace entries declares, including several entries that name the same source, or in the frontmatter of one of its skills or agents; each finding shall name the hook's trigger event and matcher and what it runs, located at the path:line of its declaration."
+    description: "The system shall provide a built-in vetter, enabled by default and switchable like every other vetter, that raises a medium-severity finding for every hook a plugin of the snapshot declares, whether in the plugin's default hook file, in hook files or inline hook configuration its plugin manifest or any of its marketplace entries declares, including several entries that name the same source, or in the frontmatter of one of its skills, commands or agents; each finding shall name the hook's trigger event and matcher and what it runs, located at the path:line of its declaration."
     references:
       requirement_ids: ["GW_VETTING_0001"]
     rationale: "A hook runs code without anyone invoking it: at session start, after every edit, at the end of every turn. That is legitimate plugin behaviour, so on its own it warns rather than blocks; blocking every hook would teach reviewers to waive them unread. It still has to be in front of the reviewer, with its trigger, because the approval is also an approval of what runs unattended."
     categories: ["security"]
-    revision: 0.4.0
+    revision: 0.7.0
 
   - id: GW_VETTING_0048
     title: Code a hook fetches at run time is a high-severity finding
@@ -3214,7 +3214,7 @@ requirements:
   - id: GW_INGEST_0070
     title: A snapshot whose tree holds a symbolic link or a submodule entry is rejected
     significance: shall
-    description: "The system shall record rejected, carrying a violation naming the entry's path and kind, a snapshot whose served tree — the upstream commit or a composite with grafted external content — holds any entry other than a regular or executable file, including a symbolic link and a submodule entry, and shall hold one whose tree holds only regular and executable files as before."
+    description: "The system shall record rejected, carrying a violation naming the entry's path and kind, a snapshot whose served tree — the upstream commit or a composite with grafted external content — holds any entry other than a regular or executable file, including a symbolic link and a submodule entry, or a file name ending in a colon and digits, which a finding's location cannot carry, and shall hold one whose tree holds only regular and executable files as before."
     rationale: "Vetting reads each file's bytes at the path it appears under, but a git client checks a symbolic link out as a link to wherever it points and a submodule as another repository, so the content a reviewer was shown and the content a consumer installs could differ. Refusing those entries keeps what was vetted and what is served the same set of bytes."
     categories: ["security"]
     revision: 0.6.0
@@ -3858,7 +3858,7 @@ requirements:
   - id: GW_FACADE_0041
     title: Skills MCP cannot carry as approved are withheld
     significance: shall
-    description: "The system shall withhold from MCP, whole, any skill it cannot serve as approved, including one whose directory exceeds the Skills extension's per-skill limits of 512 files or 16 MiB in total, shall never serve such a skill truncated or repaired, and shall report each withheld skill with its marketplace and the reason it is withheld to administrators."
+    description: "The system shall withhold from MCP, whole, any skill it cannot serve as approved, including one whose directory exceeds the Skills extension's per-skill limits of 512 files or 16 MiB in total, and any skill past one commit's limit of 1000 skills or 256 MiB of distinct files, shall never serve such a skill truncated or repaired, and shall report each withheld skill with its marketplace and the reason it is withheld to administrators."
     rationale: "A truncated or repaired skill verifies against digests that describe something other than what was approved, and a client cannot tell. Withholding it and saying so is the only answer that keeps a load equal to the approved content. The reasons beyond the limits are properties of the extension and of JSON, so they are documented with the surface rather than enumerated here."
     references:
       requirement_ids: ["GW_FACADE_0037"]
@@ -3884,6 +3884,16 @@ requirements:
       requirement_ids: ["GW_FACADE_0003", "GW_FACADE_0004", "GW_FACADE_0031", "GW_FACADE_0032", "GW_AUTH_0082", "GW_AUTH_0094"]
     categories: ["security", "functional-suitability"]
     revision: 0.6.0
+
+  - id: GW_FACADE_0045
+    title: Only approved commits are reachable from the facade
+    significance: shall
+    description: "The system shall serve, in place of an approved upstream commit, a commit of its own with the same tree, author, committer and message, without the upstream parents or signature, whose only parent is a commit it served before, so that no upstream commit that was not approved is reachable from a served reference; shall keep refs/snapshots/<upstream commit> naming it and record in the ledger the upstream commit; shall answer the revocation check for the served commit ID as for the upstream one; shall, when a snapshot is revoked, remove its served commit from the history of everything still served; and shall rewrite what was published before before it serves again."
+    rationale: "Copying the upstream ancestry made commits that were never approved, were rejected or were revoked fetchable by anyone who could clone."
+    references:
+      requirement_ids: ["GW_FACADE_0011", "GW_FACADE_0015", "GW_FACADE_0031"]
+    categories: ["security"]
+    revision: 0.11.0
 
   - id: GW_AUTH_0092
     title: MCP authentication and marketplace scope
@@ -3964,3 +3974,165 @@ requirements:
       requirement_ids: ["GW_FACADE_0037"]
     categories: ["functional-suitability"]
     revision: 0.6.0
+
+  - id: GW_AUTH_0095
+    title: Revoking a principal ends their browser sessions
+    significance: shall
+    description: "The system shall, when an administrator revokes a principal's personal tokens, also end every browser session signed in as that principal, on every instance, so that none of them can be used again or mint a new token."
+    rationale: "A surviving session is a live credential that can issue fresh tokens, which makes revoking the tokens alone no revocation at all."
+    references:
+      requirement_ids: ["GW_AUTH_0055", "GW_AUTH_0053"]
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_AUTH_0096
+    title: A browser session has an absolute lifetime
+    significance: shall
+    description: "The system shall end a signed-in browser session a configured time after it began, 12 hours by default, however recently it was used."
+    rationale: "An idle timeout never ends a session in use, and roles derived from identity-provider claims are read only at sign-in, so without a ceiling a removed membership or a stolen session lasts indefinitely."
+    references:
+      requirement_ids: ["GW_AUTH_0015.1", "GW_AUTH_0053"]
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_INGEST_0078
+    title: Plugin components of one tree are bounded
+    significance: shall
+    description: "The system shall read each declared component path and declaration file at most once per plugin, and shall stop reading a snapshot's plugin components, hook modules and declaration files past fixed bounds on their number and size, reporting that the content could not be read rather than treating it as absent."
+    rationale: "A small repository can declare the same files over and over, or alias one string many times, and every copy is held in the memory all marketplaces share, before any approval."
+    references:
+      requirement_ids: ["GW_INGEST_0072", "GW_INGEST_0074"]
+    categories: ["security", "reliability"]
+    revision: 0.7.0
+
+  - id: GW_INGEST_0079
+    title: Frontmatter mapping keys are scalars
+    significance: shall
+    description: "The system shall treat frontmatter that keys any mapping, at any depth, with a list or a mapping as malformed, and shall decide so before constructing the document."
+    rationale: "Building such a key hashes and prints a graph that aliases make exponentially large, so a few hundred bytes can hang or exhaust the gateway."
+    references:
+      requirement_ids: ["GW_INGEST_0072", "GW_INGEST_0074"]
+    categories: ["security", "reliability"]
+    revision: 0.7.0
+
+  - id: GW_INGEST_0080
+    title: Reads of a snapshot are bounded as its ingestion is
+    significance: shall
+    description: "The system shall apply its tree bounds, including a bound on path length, to every read of a snapshot's tree, rejected snapshots included, and shall refuse a plugin name longer than a fixed bound."
+    rationale: "A rejected snapshot stays readable, so a bound applied only at ingestion is applied too late; a long name or path is copied into every record that mentions it."
+    references:
+      requirement_ids: ["GW_INGEST_0072", "GW_INGEST_0074"]
+    categories: ["security", "reliability"]
+    revision: 0.7.0
+
+  - id: GW_VETTING_0083
+    title: A doubt about content never clears a decision
+    significance: shall
+    description: "The system shall keep objecting to an external vetter's declared fail or pending that nothing waived, shall treat characters that render as nothing as hidden text and as no difference between names, shall not approve automatically over unread instruction files, shall read frontmatter and tool declarations without expanding them, shall bound the findings and text it keeps, and shall never quote a connector credential."
+    rationale: "Each of these let an unread or unexplained part of a snapshot clear a gate or reach an approver unmarked."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_VETTING_0084
+    title: What the client runs is listed, scanned or reported
+    significance: shall
+    description: "The system shall read, list and scan every command a client runs by itself from a plugin, including wrapped hook commands, inline Markdown commands, header helpers and status lines, and shall report a component it cannot read or does not apply instead of treating it as absent."
+    rationale: "A surface the gateway silently skips reaches a developer's machine with a verdict that says nothing is there."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_INGEST_0081
+    title: Reads of hostile content stay bounded
+    significance: shall
+    description: "The system shall bound the time and memory spent measuring, locating, listing, diffing, converting and evaluating snapshot content, shall reuse an object-store health result, and shall run each scheduled sweep on its own thread."
+    rationale: "Content far smaller than the work it causes must not stop the gateway or its sweeps for other marketplaces."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_APPROVAL_0048
+    title: Withdrawn content stays withdrawn
+    significance: shall
+    description: "The system shall turn automatic approval off when a person withdraws a snapshot and shall not let the estate declaration turn it on again, shall record that a re-vetting quarantine left a marketplace serving nothing, shall remove at reconciliation a revoked commit served by a marketplace that serves nothing by choice, shall stop serving a catalog it cannot rebuild after a withdrawal, shall let the mirror follow a marketplace that serves nothing by choice, and shall refuse or replace characters that would stop a decision or startup from being recorded."
+    rationale: "A withdrawal made during an incident must not be undone or lost by a later push, restart, storage rollback or failed rebuild."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_APPROVAL_0049
+    title: Automatic approval rests on a grant for the current upstream
+    significance: shall
+    description: "The system shall turn automatic approval off and revoke its exemption when a marketplace's upstream URL changes, and shall not automatically approve a snapshot whose name-collision check relies on a waiver."
+    rationale: "A grant given for one upstream, or a waiver written by one person, must not publish content no second person accepted."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_INGEST_0082
+    title: The reviewer is shown everything
+    significance: shall
+    description: "The system shall show the text on Markdown fence lines in the preview, offer the source of every Markdown file, not report a skill of a repeated plugin name as unchanged, and connect the deployed database with TLS by default."
+    rationale: "A reviewer can only judge what the portal shows."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_AUDIT_0012
+    title: Targets, ledger and reads do not mislead
+    significance: shall
+    description: "The system shall refuse a delivery target that embeds a credential and a ledger position past the head, shall name delivery targets on the ledger, shall export no entry past one that has not settled, shall keep upstream text and credentials out of logs, and shall refuse a bearer token that never expires."
+    rationale: "The ledger and logs are evidence, and must neither leak nor lose entries."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_AUTH_0097
+    title: Machine credential rotation honours the lifetime cap
+    significance: shall
+    description: "Where a maximum token lifetime is configured, rotation of a machine credential that never expires or outlives it SHALL be refused."
+    rationale: "Rotation would otherwise carry an uncapped grant over for good."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_FACADE_0044
+    title: The held-content question is bounded before parsing
+    significance: shall
+    description: "A held-content request body over 256 KiB SHALL be refused before it is parsed."
+    rationale: "The pair limit applies only after the whole body has been read."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_INGEST_0083
+    title: A new upstream starts without the old one's exceptions
+    significance: shall
+    description: "When a marketplace URL is changed, its active waivers SHALL be revoked and its disabled vetter toggles removed."
+    rationale: "What was accepted or switched off for one upstream says nothing about another."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_APPROVAL_0050
+    title: A name-collision waiver covers only the pairs it accepted
+    significance: shall
+    description: "A waiver on the plugin name collision rule SHALL cover only the pairs of colliding plugin name and incumbent marketplace that existed when it was created."
+    rationale: "A collision that arrives after a waiver was made has not been looked at by the person who made it."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_AUTH_0098
+    title: Self-minted tokens stay within the caller's marketplace reach
+    significance: shall
+    description: "Where the identity provider marketplace table is in force, a token a signed-in person creates or rescopes SHALL name only marketplaces their claims reach, and a request without names SHALL receive exactly those."
+    rationale: "A token must not read further than the person who made it."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_VETTING_0085
+    title: Inline and case-variant component content is not missed
+    significance: shall
+    description: "The vetters SHALL read command bodies written inside a manifest, and a component directory that differs from a known one only in case SHALL be reported."
+    rationale: "Content that a client loads and no rule reads is approved unseen."
+    categories: ["security"]
+    revision: 0.7.0
+
+  - id: GW_AUTH_0099
+    title: Stored roles do not follow a reassigned name
+    significance: shall
+    description: "Where the principal name a person signs in with is not the subject identifier, the system shall record the subject that first uses a name's stored or configured roles at an issuer, shall apply those roles to no other subject of that issuer until the name is granted a role again, and shall apply none to a person signing in with a machine credential's principal name."
+    rationale: "A name claim such as preferred_username can pass to another person."
+    categories: ["security"]
+    revision: 0.7.0

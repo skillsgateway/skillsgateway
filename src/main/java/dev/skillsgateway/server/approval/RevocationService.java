@@ -67,6 +67,7 @@ public class RevocationService {
     /** A rollback target that was withdrawn before it could be returned to service (GW_APPROVAL_0032). */
     public static final String EVENT_ROLLBACK_UNAVAILABLE = "snapshot-rollback-unavailable";
 
+    private final AutoApprovalSettingService autoApprovalSettingService;
     private final GitStorage storage;
     private final PublicationLock publicationLock;
     private final SnapshotRepository snapshotRepository;
@@ -77,6 +78,7 @@ public class RevocationService {
     private final ApplicationEventPublisher events;
 
     public RevocationService(
+            AutoApprovalSettingService autoApprovalSettingService,
             GitStorage storage,
             SnapshotRepository snapshotRepository,
             MarketplaceRepository marketplaceRepository,
@@ -85,6 +87,7 @@ public class RevocationService {
             WebhookService webhookService,
             ApplicationEventPublisher events,
             PublicationLock publicationLock) {
+        this.autoApprovalSettingService = autoApprovalSettingService;
         this.storage = storage;
         this.publicationLock = publicationLock;
         this.snapshotRepository = snapshotRepository;
@@ -159,6 +162,7 @@ public class RevocationService {
         if (reason == null || reason.isBlank()) {
             throw new MissingRevocationReasonException(snapshotId);
         }
+        ApprovalService.requireStorable(reason);
         Snapshot current =
                 snapshotRepository.findById(snapshotId).orElseThrow(() -> new SnapshotNotFoundException(snapshotId));
         if (!Snapshot.APPROVED.equals(current.state())) {
@@ -188,6 +192,9 @@ public class RevocationService {
                     .revoke(snapshotId, administrator, reason, Snapshot.REVOKED_ADMINISTRATIVELY)
                     .orElseThrow(() -> new NotApprovedException(snapshotId, Snapshot.REVOKED));
             auditLogger.record(administrator, marketplace, EVENT_REVOKED, revoked.sha(), reason);
+            // Left on, the next push would publish the withdrawn content again with nobody deciding
+            // (GW_APPROVAL_0048).
+            autoApprovalSettingService.turnOffAfterWithdrawal(marketplace, administrator, "withdrawn: " + reason);
             boolean stoppedServing = unpublish(marketplace, revoked, administrator);
             // Re-read inside the lock (GW_APPROVAL_0032): the target was chosen before it, and another
             // administrator may have withdrawn it since.
@@ -203,7 +210,8 @@ public class RevocationService {
             // Serving nothing by choice, or because nothing approved was left to return to, is a
             // decision the startup reconciler must not undo (GW_APPROVAL_0033). A rollback whose
             // publication failed is not: the predecessor is still meant to be served.
-            if (stoppedServing && returnable.isEmpty()) {
+            // Another call may have taken the tip off already; the choice still has to be recorded.
+            if (returnable.isEmpty() && (stoppedServing || servesNothing(marketplace.name()))) {
                 marketplaceRepository.suspendServing(marketplace.id());
             }
             return new Withdrawal(revoked, stoppedServing, served);
@@ -212,7 +220,7 @@ public class RevocationService {
         boolean stoppedServing = withdrawal.stoppedServing();
         Optional<Snapshot> served = withdrawal.served();
 
-        catalogService.rebuildQuietly();
+        catalogService.rebuildAfterWithdrawal();
         events.publishEvent(new ServedContentChangedEvent(marketplace.name(), EVENT_REVOKED));
         webhookService.emit(
                 WebhookEvent.SNAPSHOT_REVOKED,
@@ -231,6 +239,16 @@ public class RevocationService {
     }
 
     /** Takes the revoked snapshot off the wire, reporting a failure rather than raising it. */
+    /** Whether nothing is on the wire; a repository that cannot be read counts as still serving. */
+    private boolean servesNothing(String name) {
+        try (var served = storage.publishedIfServing(name).orElse(null)) {
+            return served == null;
+        } catch (IOException e) {
+            log.warn("could not read the published repository of '{}'", name, e);
+            return false;
+        }
+    }
+
     private boolean unpublish(Marketplace marketplace, Snapshot revoked, String administrator) {
         boolean stoppedServing = false;
         try {

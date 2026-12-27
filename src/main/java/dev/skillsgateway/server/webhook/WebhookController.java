@@ -1,8 +1,10 @@
 package dev.skillsgateway.server.webhook;
 
 import dev.skillsgateway.server.admin.AdminAuditLogger;
+import dev.skillsgateway.server.auth.MachineApiAuthentication;
 import dev.skillsgateway.server.persistence.WebhookDelivery;
 import dev.skillsgateway.server.persistence.WebhookSubscriber;
+import dev.skillsgateway.server.persistence.WebhookSubscriberRepository;
 import dev.skillsgateway.server.roles.RoleService;
 import io.github.reqstool.annotations.Requirements;
 import io.swagger.v3.oas.annotations.Operation;
@@ -12,8 +14,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,6 +41,9 @@ public class WebhookController {
     private final WebhookService webhookService;
     private final AdminAuditLogger auditLogger;
     private final RoleService roleService;
+
+    @Autowired
+    private WebhookSubscriberRepository subscribers;
 
     public WebhookController(WebhookService webhookService, AdminAuditLogger auditLogger, RoleService roleService) {
         this.webhookService = webhookService;
@@ -82,7 +89,16 @@ public class WebhookController {
                     description = "The audit export sink this subscriber is the delivery channel of; absent for a"
                             + " lifecycle subscriber. Such a subscriber is removed only with its sink.",
                     nullable = true)
-            String auditSink) {}
+            String auditSink) {
+
+        /** The receiver's scheme and host only: the rest of a URL can be its credential. */
+        SubscriberView masked() {
+            int authority = url.indexOf("://");
+            int path = url.indexOf('/', authority + 3);
+            String shown = authority < 0 || path < 0 ? url : url.substring(0, path) + "/…";
+            return new SubscriberView(id, name, shown, events, enabled, createdAt, auditSink);
+        }
+    }
 
     @PostMapping
     @Tag(name = "Webhooks")
@@ -99,6 +115,9 @@ public class WebhookController {
         roleService.requireAdmin(authentication);
         WebhookService.CreatedSubscriber created = webhookService.register(
                 request.name(), request.url(), request.events(), null, authentication.getName());
+        if (authentication instanceof MachineApiAuthentication machine) {
+            subscribers.attribute(created.id(), machine.token().id());
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -112,7 +131,17 @@ public class WebhookController {
         Map<Long, String> sinks = webhookService.sinkNamesByChannel();
         return webhookService.listSubscribers().stream()
                 .map(subscriber -> view(subscriber, sinks.get(subscriber.id())))
+                .map(view -> isAdmin(authentication) ? view : view.masked())
                 .toList();
+    }
+
+    private boolean isAdmin(Authentication authentication) {
+        try {
+            roleService.requireAdmin(authentication);
+            return true;
+        } catch (AccessDeniedException e) {
+            return false;
+        }
     }
 
     /**
@@ -219,10 +248,11 @@ public class WebhookController {
     @Requirements({"GW_WEBHOOK_0011"})
     public ResponseEntity<Void> delete(@PathVariable long id, Authentication authentication) {
         roleService.requireAdmin(authentication);
+        String deleted = webhookService.describe(id);
         if (!webhookService.deleteSubscriber(id)) {
             return ResponseEntity.notFound().build();
         }
-        auditLogger.record(authentication.getName(), NO_MARKETPLACE, "webhook-subscriber-deleted", null);
+        auditLogger.record(authentication.getName(), NO_MARKETPLACE, "webhook-subscriber-deleted", null, deleted);
         return ResponseEntity.noContent().build();
     }
 
@@ -237,7 +267,11 @@ public class WebhookController {
             @RequestParam(required = false, defaultValue = "" + DEFAULT_DELIVERY_LIMIT) int limit,
             Authentication authentication) {
         roleService.requireAuditor(authentication);
-        return webhookService.listDeliveries(Math.clamp(limit, 1, MAX_DELIVERY_LIMIT));
+        // An export delivery's body is a page of the ledger, which this listing is not the way to read.
+        return webhookService.listDeliveries(Math.clamp(limit, 1, MAX_DELIVERY_LIMIT)).stream()
+                .map(delivery ->
+                        WebhookEvent.AUDIT_EXPORT.equals(delivery.event()) ? delivery.withoutPayload() : delivery)
+                .toList();
     }
 
     private static SubscriberView view(WebhookSubscriber subscriber, String auditSink) {

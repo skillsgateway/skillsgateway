@@ -235,7 +235,7 @@ class SyncTests extends AbstractGatewayTest {
 
         Path clone = newWorkDir("clone");
         assertThat(gitClone(facadeUrl(name, newPat()), clone).exitCode()).isZero();
-        assertThat(headSha(clone)).isEqualTo(approvedSha);
+        assertThat(approvedHeadSha(clone)).isEqualTo(approvedSha);
 
         // Kill the upstream, then let both automated triggers attempt ingestion.
         String secret = enableWebhookMode(name);
@@ -251,7 +251,7 @@ class SyncTests extends AbstractGatewayTest {
                 .satisfies(snapshot -> assertThat(snapshot.state()).isEqualTo(Snapshot.APPROVED));
         Path cloneAfter = newWorkDir("clone-after");
         assertThat(gitClone(facadeUrl(name, newPat()), cloneAfter).exitCode()).isZero();
-        assertThat(headSha(cloneAfter)).isEqualTo(approvedSha);
+        assertThat(approvedHeadSha(cloneAfter)).isEqualTo(approvedSha);
     }
 
     @Test

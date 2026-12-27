@@ -16,6 +16,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
@@ -80,6 +82,8 @@ public class RoleService {
     /** Grant administration is not itself tied to a marketplace; the ledger column is NOT NULL. */
     private static final String NO_MARKETPLACE = "-";
 
+    private static final Logger log = LoggerFactory.getLogger(RoleService.class);
+
     private final SkillsGatewayProperties properties;
     private final RoleGrantRepository roleGrantRepository;
     private final SnapshotRepository snapshotRepository;
@@ -118,6 +122,8 @@ public class RoleService {
                     HttpStatus.UNPROCESSABLE_CONTENT, "role must be one of %s".formatted(ROLES));
         }
         Long marketplaceId = resolveScope(role, marketplace);
+        // Granting a name again is the administrator saying whose it is now.
+        roleGrantRepository.forgetSubjects(principal);
         RoleGrant grant = roleGrantRepository
                 .insert(principal, role, marketplaceId, actor)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -256,13 +262,39 @@ public class RoleService {
             EffectiveRole hatch = new EffectiveRole(RoleGrant.ADMIN, null, EffectiveRole.DEV_INSECURE_AUTH);
             roles.put(key(hatch), hatch);
         }
-        for (EffectiveRole role : rolesOf(authentication.getName())) {
-            roles.putIfAbsent(key(role), role);
+        List<EffectiveRole> stored = rolesOf(authentication.getName());
+        if (!stored.isEmpty() && holdsTheName(authentication)) {
+            for (EffectiveRole role : stored) {
+                roles.putIfAbsent(key(role), role);
+            }
         }
         for (EffectiveRole role : claimRoleMapper.rolesFrom(authentication)) {
             roles.putIfAbsent(key(role), role);
         }
         return List.copyOf(roles.values());
+    }
+
+    /**
+     * Whether whoever signed in is who the stored roles of this name were given to. A name claim can
+     * pass to another person, and the subject does not: it is recorded at the name's first use.
+     */
+    @Requirements({"GW_AUTH_0099"})
+    private boolean holdsTheName(Authentication authentication) {
+        if (!(authentication.getPrincipal() instanceof OidcUser user)
+                || user.getSubject() == null
+                || user.getSubject().equals(authentication.getName())) {
+            return true;
+        }
+        String name = authentication.getName();
+        String issuer = Objects.toString(user.getIdToken().getClaimAsString("iss"), "");
+        if (!roleGrantRepository.isMachinePrincipal(name)
+                && roleGrantRepository
+                        .bindSubject(name, issuer, user.getSubject())
+                        .equals(user.getSubject())) {
+            return true;
+        }
+        log.warn("'{}' signed in with a subject its stored roles do not belong to; they are not applied", name);
+        return false;
     }
 
     /** Whether the provider dropped the membership claim rather than the session having none. */

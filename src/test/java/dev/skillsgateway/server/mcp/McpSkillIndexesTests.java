@@ -41,6 +41,16 @@ class McpSkillIndexesTests {
     private record StandIn(Supplier<Optional<Repository>> serving) implements GitStorage {
 
         @Override
+        public boolean rewriteUpstreamHistory(String marketplace) {
+            throw new AssertionError("nothing is rewritten");
+        }
+
+        @Override
+        public void recordServedCommitsTo(dev.skillsgateway.server.storage.ServedCommitRecorder recorder) {
+            throw new AssertionError("nothing is recorded");
+        }
+
+        @Override
         public Set<String> marketplaces(Role role) {
             return Set.of();
         }
@@ -93,8 +103,8 @@ class McpSkillIndexesTests {
         McpSkillIndexes indexes = new McpSkillIndexes(new StandIn(() -> null));
         assertThatThrownBy(() -> indexes.served("acme")).isInstanceOf(UncheckedIOException.class);
         McpSkillIndex.SkillFile file = new McpSkillIndex.SkillFile(ObjectId.zeroId(), 0, "sha256:0");
-        McpSkillIndexes.Served served =
-                new McpSkillIndexes.Served("acme", ObjectId.zeroId().name(), null);
+        McpSkillIndexes.Served served = new McpSkillIndexes.Served(
+                "acme", ObjectId.zeroId().name(), ObjectId.zeroId().name(), null);
         assertThatThrownBy(() -> indexes.read(served, file)).isInstanceOf(UncheckedIOException.class);
     }
 
