@@ -2947,10 +2947,11 @@ registrations, MCP settings changes, token and sink lifecycle — the compliance
 low-volume one — survive every pass whatever their age. The admitted set is a
 closed allowlist, so a ledger event added to the gateway later is not trimmable
 until somebody deliberately admits it.</p>
-<p><strong>Each identity's latest pack send is kept.</strong> The
+<p><strong>Each identity's latest pack send of each commit is kept.</strong> The
 <a href="../../reference/api/adoption/">staleness and presence reports</a> say what an
 identity holds from its most recent <code>upload-pack</code> of a marketplace, so the trim
-leaves that one entry per identity and marketplace, however old.</p>
+leaves one entry per identity, marketplace and commit, however old, which also
+keeps a revoked commit's report naming who fetched it.</p>
 <p><strong>Each identity's latest MCP delivery of each commit is kept.</strong> An MCP client
 holds no clone that a later fetch replaces: each commit it was served reached
 it. So the trim also leaves, per identity, marketplace and commit, the latest

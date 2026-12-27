@@ -949,6 +949,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#what-is-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is refused
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2711,6 +2722,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#what-is-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is refused
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2927,10 +2949,15 @@ row, and only then advances the cursor. A crash between the two costs a
 <strong>duplicate</strong>, never a gap. De-duplicate on each entry's ledger <code>id</code>; the
 delivery-id header remains the transport-level de-duplication key.</p>
 <div class="admonition warning">
-<p class="admonition-title">A permanently failing sink stalls at its cursor</p>
-<p>If the dispatcher exhausts the attempt budget the delivery is marked
-<code>failed</code> and the exporter does <strong>not</strong> rewind — a poisoned batch would
-otherwise loop forever. Fix the receiver, then replay explicitly.</p>
+<p class="admonition-title">A failing sink pauses until it takes its batch</p>
+<p>While a batch has a failed attempt and is not delivered, the exporter queues
+nothing more for that sink. A batch whose attempt budget is exhausted is
+marked <code>failed</code>, then tried once more every hour (on an export pass) until
+it is delivered, so fixing the receiver is enough. Entries stay in the
+ledger and hold the <a href="../snapshot-retention/#7-bound-the-audit-ledger">ledger trim</a>
+meanwhile; watch <code>skills_gateway.ledger.export_lag_seconds</code>. If the batch
+itself cannot be accepted, for example because it is too large, lower the
+batch size and replay from before it, which discards the failed batch.</p>
 </div>
 <h2 id="replay">Replay<a class="headerlink" href="#replay" title="Permanent link">&para;</a></h2>
 <p>Replay is a cursor write, not a mode:</p>
@@ -2953,7 +2980,8 @@ the updated sink, <strong>404</strong> if the sink is unknown.</p>
 <p class="admonition-title">Replay reaches only what the ledger still holds</p>
 <p>If <a href="../snapshot-retention/#7-bound-the-audit-ledger">ledger retention</a> is
 enabled, trimming removes only entries <strong>every</strong> enabled sink has already
-taken. So rewinding an existing sink can never ask for something it was not
+been delivered: a batch still queued or failed holds the trim there, and so
+does a cursor moved forward past entries, until the cursor is moved back. So rewinding an existing sink can never ask for something it was not
 handed once — but a sink <strong>registered later</strong>, starting at position <code>0</code>,
 receives the ledger from the oldest surviving entry rather than from the
 beginning of time.</p>
@@ -2981,6 +3009,10 @@ Entry 101 can therefore become visible while 100 is still in flight; a naive
 single-statement inserts that commit in milliseconds, so the settling window has
 orders of magnitude of headroom, and the price is bounded staleness instead of a
 silently skipped entry.</p>
+<p>A transaction that holds a sequence for longer than the lag is covered too: before
+reading, the exporter takes a share lock on the ledger, which waits for writers in
+flight, and exports nothing past what was committed then. If a writer holds on for
+more than two seconds the pass exports nothing and tries again.</p>
 <div class="admonition warning">
 <p class="admonition-title">Do not tune the lag to zero</p>
 <p>A shorter lag narrows the settling window; zero removes it, and the export
@@ -2989,6 +3021,10 @@ hole in it is worse than one that is five seconds behind.</p>
 </div>
 <p>The rest of the exporter tuning — poll interval, batch size, page-size caps — is
 in <a href="../../reference/configuration/#audit-export">Configuration</a>.</p>
+<h2 id="what-is-refused">What is refused<a class="headerlink" href="#what-is-refused" title="Permanent link">&para;</a></h2>
+<p>A sink or webhook URL that embeds a credential (<code>user:password@</code>) is refused. A
+cursor past the ledger's head is refused. An export stops before an entry that has
+not yet settled, even if later ones have.</p>
 
 
 

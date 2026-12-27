@@ -808,6 +808,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#database-tls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Database TLS
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#behind-a-proxy-and-session-cookies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behind a proxy, and session cookies
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2989,6 +3011,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#database-tls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Database TLS
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#behind-a-proxy-and-session-cookies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behind a proxy, and session cookies
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3556,6 +3600,15 @@ alerting on, are in <a href="../../reference/observability/#from-the-helm-chart"
 together — see
 <a href="../backup-and-upgrade/">Backing up, restoring and upgrading</a>, which also covers what
 startup does to the schema and what a rollout does to an in-flight fetch.</p>
+<h2 id="database-tls">Database TLS<a class="headerlink" href="#database-tls" title="Permanent link">&para;</a></h2>
+<p>The chart connects with <code>postgresql.sslMode: require</code>. A PostgreSQL server without
+TLS is refused; set <code>disable</code> only when the path to it is trusted. <code>verify-full</code>
+also checks the server's identity and needs its CA certificate mounted, with
+<code>PGSSLROOTCERT</code> pointing at it.</p>
+<h2 id="behind-a-proxy-and-session-cookies">Behind a proxy, and session cookies<a class="headerlink" href="#behind-a-proxy-and-session-cookies" title="Permanent link">&para;</a></h2>
+<p>The session cookie is marked <code>Secure</code>. Set <code>SKILLS_GATEWAY_COOKIE_SECURE=false</code> only for plain HTTP
+on a local machine. Set the chart value <code>trustedProxies</code> to a pattern matching your proxy addresses,
+so that forwarded client addresses are taken from those proxies only.</p>
 
 
 

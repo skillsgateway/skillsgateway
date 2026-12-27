@@ -3288,7 +3288,8 @@ disabled vetter is not run at ingestion or re-vetting; the chain records a
 <code>DISABLED</code> verdict in its place, so the disablement is part of the run's
 evidence rather than a silently shorter chain. Because <code>DISABLED</code> never clears,
 disabling every vetter leaves a run blocked — the switch is not a blanket
-approval. The settings, the audit events and the endpoints are in
+approval. For the same reason no waiver changes a <code>DISABLED</code> verdict, and one
+on <code>vetter-not-run</code> or <code>vetter-not-reached</code> is refused. The settings, the audit events and the endpoints are in
 <a href="../../reference/api/marketplaces/#vetter-enabledisable">the API reference</a>.</p>
 <h3 id="stopping-the-chain-after-a-failure">Stopping the chain after a failure<a class="headerlink" href="#stopping-the-chain-after-a-failure" title="Permanent link">&para;</a></h3>
 <p>By default the chain runs every enabled vetter, whatever the ones before it
@@ -3728,7 +3729,7 @@ reported once, however many entries name it.</p>
 </tr>
 <tr>
 <td><code>hook-config-unreadable</code></td>
-<td>A hook file, a <code>plugin.json</code> or the manifest could not be parsed, so the hooks it declares could not be read; an MCP or LSP server file is over the scan size limit or not valid JSON, or a skill or agent file is over the limit, so the servers or frontmatter hooks it declares could not be read (GW_VETTING_0066 — MCP and LSP server files and skill or agent files the vetter cannot read are reported); or a hooks object holds a key the reader does not recognise, or a module path that leaves the plugin; or a skill's or agent's frontmatter <code>hooks</code> expands, through YAML aliases, past 10,000 values. The finding names the key</td>
+<td>A hook file, a <code>plugin.json</code> or the manifest could not be parsed, so the hooks it declares could not be read; an MCP or LSP server file is over the scan size limit or not valid JSON, or a skill, command or agent file is over the limit, so the servers or frontmatter hooks it declares could not be read (GW_VETTING_0066 — MCP and LSP server files and skill or agent files the vetter cannot read are reported); or a hooks object holds a key the reader does not recognise, or a module path that leaves the plugin; or a skill's, command's or agent's frontmatter <code>hooks</code> expands, through YAML aliases, past 10,000 values. The finding names the key</td>
 <td>medium: warns</td>
 </tr>
 <tr>

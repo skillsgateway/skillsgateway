@@ -2907,6 +2907,15 @@ or moves data says in its release notes what becomes of rows that violate it.
 Take the backup first all the same: a migration is not reversible by restarting
 the old image.</p>
 </div>
+<div class="admonition warning">
+<p class="admonition-title">The first start of 0.11.0 rewrites every published repository</p>
+<p>Before it accepts a request, the gateway replaces the upstream commits it was
+serving with <a href="../../reference/git-facade/#the-served-commits-are-the-gateways-own">its own</a>,
+which drops the upstream history. Take a backup first. If a repository cannot
+be rewritten the start fails. Tell the people with clones to run
+<code>git fetch</code> and <code>git reset --hard origin/main</code> once (or clone again). History
+they already downloaded cannot be recalled.</p>
+</div>
 <h3 id="the-procedure">The procedure<a class="headerlink" href="#the-procedure" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="gp"># </span><span class="m">1</span>.<span class="w"> </span>Take<span class="w"> </span>the<span class="w"> </span>backup<span class="w"> </span>above.<span class="w"> </span>Not<span class="w"> </span>optional:<span class="w"> </span>this<span class="w"> </span>is<span class="w"> </span>the<span class="w"> </span>rollback.
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="gp"># </span><span class="m">2</span>.<span class="w"> </span>Roll<span class="w"> </span>the<span class="w"> </span>image<span class="w"> </span>forward.

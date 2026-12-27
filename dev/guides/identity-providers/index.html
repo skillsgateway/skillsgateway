@@ -875,6 +875,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#tokens-a-person-mints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tokens a person mints
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2899,6 +2910,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#tokens-a-person-mints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tokens a person mints
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3164,7 +3186,14 @@ scope set above includes <code>profile</code>.</p>
 sign-in name changes, grant rows and <code>roles.admins</code> entries keyed on the old
 value stop matching, silently. That is an argument for mapping groups rather
 than granting principals — group membership follows the person, not the
-string. Where you need an identifier that never changes, <code>oid</code> is immutable and
+string.</p>
+<p>It is also <strong>reusable</strong>: if your directory gives a released sign-in name to another
+person, the gateway does not hand them the roles: it records the subject that first
+used a name's grants and <code>roles.admins</code> entry at your issuer, and applies them to no
+other subject until the name is granted a role again (GW_AUTH_0099 — Stored roles
+do not follow a reassigned name). A name is recorded at its first sign-in after this
+rule, so remove entries for names already released.</p>
+<p>Where you need an identifier that never changes, <code>oid</code> is immutable and
 unreadable; pick which cost you would rather pay, and be consistent.</p>
 <h3 id="4-which-claim-to-map">4. Which claim to map<a class="headerlink" href="#4-which-claim-to-map" title="Permanent link">&para;</a></h3>
 <ul>
@@ -3233,6 +3262,13 @@ failure is also logged at <code>WARN</code> with the registration and the code:<
 <p>Add yourself to <code>skills-gateway.roles.admins</code> and restart: that is configuration
 rather than a stored grant, so it cannot be revoked through the API
 and nothing is lost. Fix the mappings or the <code>admins</code> list, then re-enable.</p>
+<p>A bearer token without an <code>exp</code> claim is refused.</p>
+<h2 id="tokens-a-person-mints">Tokens a person mints<a class="headerlink" href="#tokens-a-person-mints" title="Permanent link">&para;</a></h2>
+<p>With the marketplace table in force, a token that a signed-in person creates, rotates into a session
+credential or rescopes can name only marketplaces their claims reach. A request that names none gets
+exactly those.</p>
+<p>Grants and <code>roles.admins</code> entries match the principal name. Keep the principal claim at <code>sub</code>, or at
+another value the provider never gives to a second person.</p>
 
 
 

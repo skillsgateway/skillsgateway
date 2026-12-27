@@ -3021,6 +3021,10 @@ marketplace per pass</strong> with the expiry set to now. It then runs the
 <a href="#abandoned-publication-staging-references">staging reference sweep</a> on the
 published side. The two halves are independent: a sweep that fails does not fail
 the pass, and the <code>{selected, acted}</code> counts are about snapshots only.</p>
+<p>On the <a href="../../guides/storage-backends/">object-store backend</a> the same pass
+visits every repository, and runs on this schedule even with retention off,
+where it does only that: it repacks, folds the write-ahead log and tombstones
+packs no manifest names, which are deleted no sooner than 24 hours later.</p>
 <div class="admonition warning">
 <p class="admonition-title">Compaction is irreversible</p>
 <p>After compaction the row is gone and the objects the deleted tip made
@@ -3191,7 +3195,7 @@ longer window.</p>
 </tr>
 <tr>
 <td><code>webhook-deliveries-swept:removed=&lt;n&gt;</code></td>
-<td>Each compaction pass that removed delivered or failed webhook deliveries last updated more than 30 days ago (at most <code>batch-size</code> per pass; pending deliveries are never removed).</td>
+<td>Each compaction pass that removed delivered or failed webhook deliveries last updated more than 30 days ago (at most <code>batch-size</code> per pass; pending deliveries and failed audit export batches are never removed).</td>
 </tr>
 <tr>
 <td><code>staging-refs-swept:count=&lt;n&gt;</code></td>

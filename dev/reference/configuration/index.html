@@ -4397,7 +4397,9 @@ for local development, Helm and ECS, is
   nothing, and a redirect off the registered URL's origin is refused whether
   or not a credential applies (GW_INGEST_0075 — An upstream listing or fetch
   never leaves the registered URL's origin). The forge metadata lookup and external plugin sources are always
-  anonymous.</li>
+  anonymous. An external source fetched over HTTPS without a proxy must be
+  connected at an address the gateway checked; over plain HTTP, or through a
+  proxy, the address is not held to the check.</li>
 <li><strong>Rotation is a restart.</strong> The list is read once, at startup. A GitHub App's
   installation tokens renew by themselves; its key is changed by a restart.</li>
 </ul>
@@ -6120,6 +6122,12 @@ provider exists — and a gateway with one configured refuses to start with
 <td>string</td>
 <td><em>(unset)</em></td>
 <td>ID-token issuer to require. <strong>Required once an identity provider is configured</strong>: the gateway refuses to start without it.</td>
+</tr>
+<tr>
+<td><code>skills-gateway.oidc.session-max-lifetime</code></td>
+<td>duration</td>
+<td><code>12h</code></td>
+<td>A signed-in browser session ends this long after it began, however active. Roles from identity-provider claims are read at sign-in, so this bounds how long a removed group membership lasts.</td>
 </tr>
 </tbody>
 </table>

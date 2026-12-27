@@ -3403,9 +3403,11 @@ An unknown principal lists nothing. Machine credentials are listed under
 <a href="#get-apiv1tokensmachine"><code>GET /api/v1/tokens/machine</code></a>.</p>
 <h3 id="delete-apiv1tokensprincipalsprincipal"><code>DELETE /api/v1/tokens/principals/{principal}</code><a class="headerlink" href="#delete-apiv1tokensprincipalsprincipal" title="Permanent link">&para;</a></h3>
 <p>Revokes every live personal access token and session credential of the
-principal, effective on each one's next request. Machine credentials are left
+principal and ends every browser session of theirs, effective on each one's next
+request. A principal the identity provider still admits can sign in again, so
+offboard them there first. Machine credentials are left
 alone; revoke those one by one under <code>/api/v1/tokens/machine</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"alice@example.com"</span><span class="p">,</span><span class="nt">"revokedTokenIds"</span><span class="p">:[</span><span class="mi">3</span><span class="p">,</span><span class="mi">9</span><span class="p">]}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span><span class="nt">"principal"</span><span class="p">:</span><span class="s2">"alice@example.com"</span><span class="p">,</span><span class="nt">"revokedTokenIds"</span><span class="p">:[</span><span class="mi">3</span><span class="p">,</span><span class="mi">9</span><span class="p">],</span><span class="nt">"endedSessions"</span><span class="p">:</span><span class="mi">1</span><span class="p">}</span>
 </code></pre></div>
 <p>The revocation is recorded on the ledger as <code>principal-tokens-revoked</code>, with
 the ids it revoked, including when there were none.</p>
@@ -3817,7 +3819,9 @@ actions to and what a role grant names.</p>
 <p>The cap is <code>skills-gateway.tokens.max-ttl</code> when set, and otherwise a built-in
 <strong>1 year</strong>; see <a href="../../configuration/">Configuration</a>. The cleartext is returned
 exactly once. A rotation keeps the grant exactly, so a credential that never
-expires still does not after it is rotated.</p>
+expires still does not after it is rotated. Where <code>max-ttl</code> is set, a credential
+that never expires or that outlives the cap is not rotated (<strong>409</strong>): issue a new
+one.</p>
 <h3 id="get-apiv1tokensmachine"><code>GET /api/v1/tokens/machine</code><a class="headerlink" href="#get-apiv1tokensmachine" title="Permanent link">&para;</a></h3>
 <p>Every machine credential, whoever provisioned it, never a secret. Deliberately
 not scoped to the caller: a machine credential's principal is not an identity

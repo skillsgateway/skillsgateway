@@ -2134,6 +2134,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="What is served">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-served-commits-are-the-gateways-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The served commits are the gateway's own
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2235,6 +2252,17 @@
     <span class="md-ellipsis">
       
         Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transfer-and-reading-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Transfer and reading limits
       
     </span>
   </a>
@@ -2734,6 +2762,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="What is served">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-served-commits-are-the-gateways-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The served commits are the gateway's own
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2835,6 +2880,17 @@
     <span class="md-ellipsis">
       
         Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transfer-and-reading-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Transfer and reading limits
       
     </span>
   </a>
@@ -3037,7 +3093,24 @@ them up succeeded.</p>
 <code>refs/heads/main</code> resolves. A marketplace that has been registered and ingested
 but never approved therefore returns <strong>404</strong>: there is nothing to serve, and the
 quarantine repository is not reachable from here by any code path.</p>
-<p>The served SHA changes only when a reviewer approves a snapshot.</p>
+<p>The served SHA changes only when a reviewer approves or revokes a snapshot.</p>
+<h3 id="the-served-commits-are-the-gateways-own">The served commits are the gateway's own<a class="headerlink" href="#the-served-commits-are-the-gateways-own" title="Permanent link">&para;</a></h3>
+<p>For each approved snapshot the gateway serves a commit of its own: the same
+files, author, committer and message as the upstream commit, without its parents
+or signature, plus a <code>gateway-upstream</code> header naming it. Its parent is the
+commit served before, so <code>git pull</code> works and a clone holds approved commits
+only. Nothing else in the upstream history is reachable, whether it was never
+approved, was rejected or was revoked.</p>
+<ul>
+<li>The served commit ID differs from the upstream one. <code>refs/snapshots/&lt;sha&gt;</code>
+  keeps the upstream ID in its name, the ledger and the API record the upstream
+  ID, and the <a href="#checking-content-you-already-hold">revocation check</a> accepts
+  either. Checking out an upstream commit ID in a clone does not work; fetch
+  <code>refs/snapshots/&lt;sha&gt;</code> instead.</li>
+<li>Revoking a snapshot removes its commit from the history of the ones approved
+  after it, which get new IDs. A clone then needs <code>git fetch</code> and
+  <code>git reset --hard origin/main</code>. History already downloaded cannot be recalled.</li>
+</ul>
 <div class="admonition note">
 <p class="admonition-title">Revocation removes both refs</p>
 <p>Because a snapshot is fetchable by name as well as through <code>main</code>, taking one
@@ -3142,7 +3215,7 @@ cookie is honoured, and none is set.</p>
 </tr>
 <tr>
 <td><code>holdings</code></td>
-<td>At most <strong>256</strong> pairs per request.</td>
+<td>At most <strong>256</strong> pairs per request. A body over 256 KiB is answered <strong>413</strong> unread.</td>
 </tr>
 </tbody>
 </table>
@@ -3264,6 +3337,9 @@ in and that some are still holding withdrawn content.</p>
 </tr>
 </tbody>
 </table>
+<h2 id="transfer-and-reading-limits">Transfer and reading limits<a class="headerlink" href="#transfer-and-reading-limits" title="Permanent link">&para;</a></h2>
+<p>A transfer from an upstream over HTTP stops at 2 GiB or after 15 minutes. A clone URL with a query
+or fragment is refused.</p>
 
 
 

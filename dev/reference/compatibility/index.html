@@ -3256,6 +3256,12 @@ would make it differ from the build on every commit.</p>
 </tr>
 </tbody>
 </table>
+<div class="admonition warning">
+<p class="admonition-title">Running the jar on your own JDK</p>
+<p>Use JDK 25.0.5.1 or later, or start the JVM with <code>-XX:-UseBASE64Intrinsics</code>.
+Older Java 25 builds on x86-64 CPUs with AVX-512 VBMI can corrupt memory while
+decoding Base64, which a client reaches before signing in.</p>
+</div>
 
 
 

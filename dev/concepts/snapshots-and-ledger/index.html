@@ -3179,8 +3179,8 @@ grows forever, and it could not be — <code>info-refs</code> is appended on eve
 poll, so the ledger is the one table whose size is set by how often developers
 run <code>git fetch</code> rather than by how much the organisation does.</p>
 <p>What bounds it is deliberately narrow. Only the two facade <strong>read</strong> events are
-ever removable, and only once <strong>every enabled export sink has already taken
-them</strong>; the administrative half — who approved, rejected, revoked, registered —
+ever removable, and only once <strong>every enabled export sink has been delivered
+them</strong> (a queued, failed or skipped batch does not count); the administrative half — who approved, rejected, revoked, registered —
 is never removable at any age. Nothing is removed at all unless an operator
 configures a maximum age, and nothing is removed in a deployment with no export
 sink, because then the gateway's own copy is the only copy and deleting it would

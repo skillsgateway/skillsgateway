@@ -4253,6 +4253,9 @@ now in effect is the one the <a href="../../../guides/approving-snapshots/">four
 keeps from approving its content. The ledger records
 <code>marketplace-url-changed</code> with the previous and the new URL. A URL identical to
 the stored one is answered <code>200</code> as it stands, and nothing is recorded.</p>
+<p>The change also revokes the marketplace's active waivers and removes its
+switched-off vetters: what was accepted for the old upstream says nothing about
+the new one.</p>
 <table>
 <thead>
 <tr>
@@ -4716,7 +4719,9 @@ because reviewing must not require serving.</p>
 <a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="w">             </span><span class="nt">"mcpServers"</span><span class="p">:[{</span><span class="nt">"name"</span><span class="p">:</span><span class="s2">"tickets"</span><span class="p">,</span><span class="nt">"path"</span><span class="p">:</span><span class="s2">"plugins/acme-tools/.mcp.json:3"</span><span class="p">}],</span>
 <a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="w">             </span><span class="nt">"lspServers"</span><span class="p">:[{</span><span class="nt">"name"</span><span class="p">:</span><span class="s2">"go"</span><span class="p">,</span><span class="nt">"path"</span><span class="p">:</span><span class="s2">"plugins/acme-tools/.lsp.json:2"</span><span class="p">}]}]}</span>
 </code></pre></div>
-<p>Every list is present and empty when the plugin has none.</p>
+<p>Every list is present and empty when the plugin has none. A plugin whose source
+an earlier entry already listed has no skills of its own; <code>skillsListedBy</code> names
+that entry, else it is <code>null</code>.</p>
 <ul>
 <li><strong>Commands and agents</strong> come from <code>commands/</code> and <code>agents/</code>, or from the
   paths <code>plugin.json</code> declares instead.</li>
@@ -6103,6 +6108,10 @@ and the individual <code>results</code>.</p>
 <tr>
 <td>404</td>
 <td>Unknown marketplace.</td>
+</tr>
+<tr>
+<td>409</td>
+<td>A pass of this marketplace is running, or ran by request within the last minute.</td>
 </tr>
 </tbody>
 </table>

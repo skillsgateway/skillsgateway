@@ -1334,6 +1334,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#what-a-rule-reads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a rule reads
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2755,6 +2766,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#what-a-rule-reads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a rule reads
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2963,6 +2985,8 @@ marketplace.</p>
 <p>It names principals, not teams: the gateway knows who authenticated, and mapping
 a principal to a team is the identity provider's knowledge. Direct per-team
 notification is a follow-on; what exists today is the list an operator acts on.</p>
+<p>When a quarantine leaves a marketplace serving nothing, it stays that way until an
+approval publishes again.</p>
 <h2 id="getting-a-revoked-snapshot-back">Getting a revoked snapshot back<a class="headerlink" href="#getting-a-revoked-snapshot-back" title="Permanent link">&para;</a></h2>
 <p>There is no un-revoke. The route back is the ordinary
 <a href="../approving-snapshots/#re-approving-a-snapshot-re-vetting-revoked">approve</a> endpoint,
@@ -3037,6 +3061,11 @@ deletable by an administrator and by the <code>superseded</code> criterion, neve
 <code>held-max-age</code>, and always subject to the <code>min-idle</code> veto — which is what keeps
 it around while the consumers that fetched it before the revocation are recent.</p>
 <p>See <a href="../../reference/retention/">Snapshot retention</a>.</p>
+<h2 id="what-a-rule-reads">What a rule reads<a class="headerlink" href="#what-a-rule-reads" title="Permanent link">&para;</a></h2>
+<p>Command bodies written inline in <code>plugin.json</code> or the marketplace manifest are read like command
+files. A skill script that cannot be read is reported as <code>skill-script-unscanned</code>, a server bundle as
+<code>server-target-unscanned</code>, and either keeps the snapshot out of automatic approval. A <code>commands</code>,
+<code>agents</code>, <code>skills</code> or <code>hooks</code> directory that differs only in case is reported.</p>
 
 
 
