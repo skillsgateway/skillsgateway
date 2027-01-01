@@ -256,8 +256,8 @@ importers:
         specifier: 1.65.2
         version: 1.65.2
       '@reqstool/reqstool-typescript-tags':
-        specifier: 1.0.0
-        version: 1.0.0
+        specifier: 1.0.1
+        version: 1.0.1
       '@storybook/addon-a11y':
         specifier: 11.0.3
         version: 11.0.3(storybook@11.0.3(@types/react@19.3.3)(react@19.3.1))
@@ -1381,8 +1381,8 @@ packages:
     resolution: {integrity: sha512-f4X045YvM+H2q7C3yyeyNSxBXtAipqA0PVDztV5/TgBTIrvi2HwHxZB4XK19Yuc+q6Vpkx47ejFNODGmSd631g==}
     engines: {node: '>=18.17.0', npm: '>=9.5.0'}
 
-  '@reqstool/reqstool-typescript-tags@1.0.0':
-    resolution: {integrity: sha512-8e9dOs4Z+FKWsZlrFUX0lKE3G/QEjImctNkrazoNPdp9+hiKTRoRRaqNetbpF6DCVTR3IyKWGK+Ig2jd4MVodg==}
+  '@reqstool/reqstool-typescript-tags@1.0.1':
+    resolution: {integrity: sha512-6Ce1kxyVxIvNyhDs12Z67pKT7bO4bFbpOBpIrsOncSdRDHaxepnlPZ6Vv6tIco5bMpwGop7h2jrt4GnwdI6n6Q==}
     hasBin: true
 
   '@rolldown/binding-android-arm-eabi@1.6.0':
@@ -2298,8 +2298,8 @@ packages:
     resolution: {integrity: sha512-H+y0Jo/T1RZ9qPP4Eh1pkcQcLRglraJaSLoyOtHxu6AapkjWVCy2Sit1QQ4x3Dng8qDlSsZEet7g5Pq06MvTgw==}
     engines: {node: '>=20'}
 
-  commander@15.0.0:
-    resolution: {integrity: sha512-z67u4ZhzCL/Tydu1lJARtEZYWbWaN7oYLHbsuzocr6y4N6WZAagG3RQ4FW61V1/0+jImpj293XfrcYnd1qxtPg==}
+  commander@15.1.0:
+    resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
     engines: {node: '>=22.12.0'}
 
   compress-commons@6.0.2:
@@ -2924,8 +2924,8 @@ packages:
     resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
-  js-yaml@5.5.0:
-    resolution: {integrity: sha512-paNr4LFIFPjeeSmwNYdrb8FafLLG/Cr2Af3GjbsHJ5CxIjH4r0c2emlmRdAtpPAieP1gRVzk6buBbVP5gBMGAg==}
+  js-yaml@5.6.1:
+    resolution: {integrity: sha512-4JvNA7WykflevZVCbqF7eXF6rlAf6MJnjaHtglP4ZL5IILblKtqDvlrQPoGZ9UayRXn+C8SRMCMj7YV7YJlPrw==}
     hasBin: true
 
   jsdom@31.3.0:
@@ -5012,11 +5012,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@reqstool/reqstool-typescript-tags@1.0.0':
+  '@reqstool/reqstool-typescript-tags@1.0.1':
     dependencies:
-      commander: 15.0.0
+      commander: 15.1.0
       fast-glob: 3.3.3
-      js-yaml: 5.5.0
+      js-yaml: 5.6.1
       typescript: 6.0.3
 
   '@rolldown/binding-android-arm-eabi@1.6.0':
@@ -5790,7 +5790,7 @@ snapshots:
 
   commander@14.0.3: {}
 
-  commander@15.0.0: {}
+  commander@15.1.0: {}
 
   compress-commons@6.0.2:
     dependencies:
@@ -6390,7 +6390,7 @@ snapshots:
     dependencies:
       argparse: 2.0.1
 
-  js-yaml@5.5.0:
+  js-yaml@5.6.1:
     dependencies:
       argparse: 3.0.5
 
