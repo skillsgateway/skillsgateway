@@ -1,0 +1,5 @@
+# <mutant>	<grep -E pattern every errored test in that mutant's run must match>
+# A mutant not listed here must not error at all: an error in its run stops the runner.
+01-every-path-is-plain	IllegalArgumentException: Empty path not permitted
+04-control-character-allowed	invalid byte sequence for encoding "UTF8": 0x00
+05-admission-skips-the-path	IllegalArgumentException: Empty path not permitted

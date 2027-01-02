@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java b/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java
+index 5cd9f9e2..d89dadbd 100644
+--- a/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java
++++ b/src/main/java/dev/skillsgateway/server/ingestion/PluginSource.java
+@@ -146,7 +146,7 @@ public sealed interface PluginSource {
+                 if (segment.isEmpty()) {
+                     return "the path has an empty segment";
+                 }
+-                if (".".equals(segment) || "..".equals(segment)) {
++                if (".".equals(segment)) {
+                     return "the path has a '%s' segment".formatted(segment);
+                 }
+             }

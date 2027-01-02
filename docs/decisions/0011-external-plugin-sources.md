@@ -167,7 +167,8 @@ for.
 | Hardening the resolution path: post-DNS and per-request address validation, redirect policy, inflation and size budgets, global deadline | GW_INGEST_0025, GW_INGEST_0026 | Shipped |
 | The closure as a queryable domain object: `snapshots.upstream_sha`, closure and member rows written with the snapshot, the closure in provenance and in the policy facts, and a closure-completeness gate ahead of every other approval gate | GW_INGEST_0030, GW_APPROVAL_0013 | Shipped |
 | The blast-radius re-vetting the closure query enables (wiring `snapshotsContaining` into `RevetService`) | to be assigned | #17, next |
-| `git` and `git-subdir`, declared `ref`/`sha` pinning, the egress proxy, connect-time address pinning, the negative cache, the origin badge on the marketplace detail page | to be assigned | #17, after |
+| Resolution of the `git-subdir` type: the named subdirectory alone grafted and measured, its path validated before any fetch and recorded in the closure | GW_INGEST_0077 | Shipped |
+| `git`, declared `ref`/`sha` pinning, the egress proxy, connect-time address pinning, the negative cache, the origin badge on the marketplace detail page | to be assigned | #17, after |
 
 ### Three deviations from this ADR, recorded rather than absorbed
 

@@ -118,6 +118,67 @@ final class GitHttpFixture implements AutoCloseable {
         return ownerRepo;
     }
 
+    /** One tree entry with an explicit mode: a file, a symbolic link (content is the target) or a gitlink. */
+    record Entry(String path, org.eclipse.jgit.lib.FileMode mode, String content) {
+
+        static Entry file(String path, String content) {
+            return new Entry(path, org.eclipse.jgit.lib.FileMode.REGULAR_FILE, content);
+        }
+
+        static Entry symlink(String path, String target) {
+            return new Entry(path, org.eclipse.jgit.lib.FileMode.SYMLINK, target);
+        }
+
+        /** A submodule entry; {@code commit} is the 40-hex commit it would point at. */
+        static Entry gitlink(String path, String commit) {
+            return new Entry(path, org.eclipse.jgit.lib.FileMode.GITLINK, commit);
+        }
+    }
+
+    /**
+     * Publishes exactly these entries as the next commit of {@code owner/repo}, with the modes given.
+     * Built in memory with a {@link org.eclipse.jgit.dircache.DirCacheBuilder} rather than through
+     * a work tree, because a work tree cannot hold a gitlink without a submodule and a symbolic link
+     * depends on the file system the build runs on.
+     */
+    String publishEntries(String ownerRepo, List<Entry> entries) throws IOException, GitAPIException {
+        if (!repositories.containsKey(ownerRepo)) {
+            publish(ownerRepo, Map.of(".keep", ""));
+        }
+        Repository repository = repositories.get(ownerRepo);
+        try (org.eclipse.jgit.lib.ObjectInserter inserter = repository.newObjectInserter()) {
+            org.eclipse.jgit.dircache.DirCache cache = org.eclipse.jgit.dircache.DirCache.newInCore();
+            org.eclipse.jgit.dircache.DirCacheBuilder builder = cache.builder();
+            for (Entry entry : entries) {
+                org.eclipse.jgit.dircache.DirCacheEntry dirEntry =
+                        new org.eclipse.jgit.dircache.DirCacheEntry(entry.path());
+                dirEntry.setFileMode(entry.mode());
+                dirEntry.setObjectId(
+                        entry.mode() == org.eclipse.jgit.lib.FileMode.GITLINK
+                                ? org.eclipse.jgit.lib.ObjectId.fromString(entry.content())
+                                : inserter.insert(
+                                        org.eclipse.jgit.lib.Constants.OBJ_BLOB,
+                                        entry.content().getBytes(StandardCharsets.UTF_8)));
+                builder.add(dirEntry);
+            }
+            builder.finish();
+            org.eclipse.jgit.lib.ObjectId tree = cache.writeTree(inserter);
+            PersonIdent ident = new PersonIdent("Forge", "forge@example.com");
+            org.eclipse.jgit.lib.CommitBuilder commit = new org.eclipse.jgit.lib.CommitBuilder();
+            commit.setTreeId(tree);
+            commit.setParentId(repository.resolve("refs/heads/main"));
+            commit.setAuthor(ident);
+            commit.setCommitter(ident);
+            commit.setMessage("publish entries " + ownerRepo + " " + System.nanoTime());
+            org.eclipse.jgit.lib.ObjectId id = inserter.insert(commit);
+            inserter.flush();
+            org.eclipse.jgit.lib.RefUpdate update = repository.updateRef("refs/heads/main");
+            update.setNewObjectId(id);
+            update.forceUpdate();
+        }
+        return ownerRepo;
+    }
+
     /** The commit {@code owner/repo} currently serves as its head: what a resolver should pin. */
     String headSha(String ownerRepo) throws IOException {
         Repository repository = repositories.get(ownerRepo);

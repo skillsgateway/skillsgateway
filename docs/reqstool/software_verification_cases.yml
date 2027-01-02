@@ -4512,6 +4512,56 @@ cases:
       THEN the fifty are answered by one ingest of the first, the second's ingest runs, and the later trigger queues and runs a new ingest
     revision: "0.1.0"
 
+  - id: SVC_GW_INGEST_0077
+    requirement_ids: ["GW_INGEST_0077"]
+    title: An admitted git-subdir source becomes a held composite serving only its subdirectory
+    verification: automated-test
+    description: |
+      GIVEN a gateway admitting git-subdir sources and an upstream repository holding a plugin in a subdirectory beside a root MCP configuration and source code
+      WHEN a marketplace whose manifest declares that repository and subdirectory as a git-subdir source is ingested
+      THEN the snapshot is held, its manifest points the plugin at its graft directory inside the gateway, the graft directory holds the subdirectory's content at its root, and neither the root MCP configuration nor any other content outside the subdirectory is in the snapshot
+    revision: "0.6.0"
+
+  - id: SVC_GW_INGEST_0077.1
+    requirement_ids: ["GW_INGEST_0077.1"]
+    title: A malformed git-subdir path is refused before any request is made
+    verification: automated-test
+    description: |
+      GIVEN a gateway admitting git-subdir sources
+      WHEN manifests are ingested whose git-subdir path is in turn empty, absolute, contains a backslash, contains a control character, has an empty segment, has a '.' segment, and has a '..' segment
+      THEN each snapshot is rejected with a violation naming the plugin and the path's defect, and the upstream repository receives no request
+    revision: "0.6.0"
+
+  - id: SVC_GW_INGEST_0077.2
+    requirement_ids: ["GW_INGEST_0077.2"]
+    title: The subdirectory alone is grafted and measured, and two paths into one repository graft separately
+    verification: automated-test
+    description: |
+      GIVEN an upstream repository whose content outside a small plugin subdirectory exceeds the object-count bound, and a manifest declaring two git-subdir plugins on that repository with different paths
+      WHEN the marketplace is ingested
+      THEN the snapshot is held, each plugin's graft directory holds exactly its own subdirectory, and the closure records each member's object count and decompressed size as those of its subdirectory
+    revision: "0.6.0"
+
+  - id: SVC_GW_INGEST_0077.3
+    requirement_ids: ["GW_INGEST_0077.3"]
+    title: An absent, non-directory, symlinked or submodule git-subdir path rejects with nothing grafted
+    verification: automated-test
+    description: |
+      GIVEN upstream repositories in which a git-subdir path is in turn absent, a file, a symbolic link to a directory, a directory reached through a symbolic link, and a submodule entry
+      WHEN a marketplace declaring each is ingested
+      THEN each snapshot is rejected at the upstream commit with a violation naming the plugin and the reason, and no composite commit, graft or scaffolding reference is left behind
+    revision: "0.6.0"
+
+  - id: SVC_GW_INGEST_0077.4
+    requirement_ids: ["GW_INGEST_0077.4"]
+    title: The path is recorded in the closure and the composite, and a github-only closure is unchanged
+    verification: automated-test
+    description: |
+      GIVEN a resolved git-subdir source, and separately two closures that differ only in a member's subdirectory path and a closure whose members are all github sources
+      WHEN the closure and the composite commit are recorded and the digests computed
+      THEN the closure member carries the path apart from the clone URL, the composite's provenance names the path, the two closures differing only in path have different digests, and the github-only closure's digest equals the digest computed before the path field existed
+    revision: "0.6.0"
+
   - id: SVC_GW_AUTH_0053
     requirement_ids: ["GW_AUTH_0053"]
     title: A sign-in started on one instance completes on another, and its session is honoured by both

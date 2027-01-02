@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java b/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
+index 2865408f..7cbd0375 100644
+--- a/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
++++ b/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
+@@ -275,7 +275,7 @@ public class ExternalSourceResolver {
+                                             .formatted(path, fetched.sha().name())));
+                         }
+                         FileMode mode = step.getFileMode(0);
+-                        if (mode == FileMode.SYMLINK) {
++                        if (mode == FileMode.SYMLINK && false) {
+                             return Selected.refused(refusal(
+                                     source,
+                                     "path '%s' is reached through a symbolic link at '%s'".formatted(path, prefix)));

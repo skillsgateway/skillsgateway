@@ -108,7 +108,19 @@ public class ManifestRewriter {
     }
 
     /** One external plugin's resolved content, ready to graft. */
-    public record Graft(String pluginName, String cloneUrl, ObjectId resolvedSha, ObjectId tree) {}
+    public record Graft(
+            String pluginName,
+            String cloneUrl,
+            /* The subdirectory a git-subdir source names, or null when the root is grafted. */
+            String path,
+            ObjectId resolvedSha,
+            ObjectId tree) {
+
+        /** A graft of a repository's root: every source type but git-subdir. */
+        public Graft(String pluginName, String cloneUrl, ObjectId resolvedSha, ObjectId tree) {
+            this(pluginName, cloneUrl, null, resolvedSha, tree);
+        }
+    }
 
     /** The synthesised commit, or the reason there is none. Exactly one is non-null. */
     public record Rewrite(ObjectId commit, String violation) {
@@ -285,6 +297,7 @@ public class ManifestRewriter {
      * what it resolved to, and which transformation produced this. It is also part of the commit,
      * so it is part of the identity — which is what makes the transformer version an input.
      */
+    @Requirements({"GW_INGEST_0077.4"})
     private String message(RevCommit upstream, List<Graft> grafts) {
         StringBuilder message = new StringBuilder("gateway composite snapshot\n\n");
         message.append("Upstream-Commit: ").append(upstream.name()).append('\n');
@@ -294,8 +307,14 @@ public class ManifestRewriter {
                     .append(' ')
                     .append(graft.cloneUrl())
                     .append(' ')
-                    .append(graft.resolvedSha().name())
-                    .append('\n');
+                    .append(graft.resolvedSha().name());
+            // Only git-subdir grafts carry a path, so every other composite's message, and with it
+            // its commit id, is byte-identical to the one this rewriter produced before paths
+            // existed (GW_INGEST_0077.4). Last on the line: a path may contain a space.
+            if (graft.path() != null) {
+                message.append(" path=").append(graft.path());
+            }
+            message.append('\n');
         }
         message.append("Transformer-Version: ").append(transformerVersion).append('\n');
         return message.toString();

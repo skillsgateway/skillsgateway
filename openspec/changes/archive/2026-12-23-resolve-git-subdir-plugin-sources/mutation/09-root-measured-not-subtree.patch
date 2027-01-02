@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java b/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
+index 2865408f..7464474e 100644
+--- a/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
++++ b/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
+@@ -296,7 +296,7 @@ public class ExternalSourceResolver {
+                     }
+                 }
+             }
+-            return new Selected(tree, measure(quarantine, tree, fetched.receivedBytes()), null);
++            return new Selected(tree, measure(quarantine, fetched.root(), fetched.receivedBytes()), null);
+         } catch (IOException e) {
+             return Selected.refused(refusal(source, "the fetched content could not be read (" + rootMessage(e) + ")"));
+         }

@@ -3277,6 +3277,56 @@ requirements:
     categories: ["reliability", "security"]
     revision: 0.5.0
 
+  - id: GW_INGEST_0077
+    title: An admitted git-subdir source resolves to the subdirectory it names
+    significance: shall
+    description: "The system shall resolve an admitted external plugin source that names a git repository and a subdirectory of it by fetching that repository into quarantine as it fetches every other admitted source, and shall graft into the snapshot only the content of the named subdirectory at the resolved commit, so that the plugin's root in the served snapshot is that subdirectory and no content of the repository outside it is served, vetted or approved as part of that plugin."
+    rationale: "A plugin kept beside the code it belongs to lives in a subdirectory of a larger repository, and the manifest format names that layout explicitly. Grafting the whole repository instead makes the repository root the plugin root, so files a plugin loader acts on there — a development MCP configuration, for one — are served to every installing client, and the whole repository is spent against resolution bounds meant for a plugin of a few files. Grafting only the subdirectory keeps what is vetted and approved identical to what the manifest asked clients to install. The behaviours are stated as sub-requirements because they can regress independently: a resolver that still grafts the subdirectory but no longer refuses a path that climbs out of it is a materially different gateway."
+    references:
+      requirement_ids: ["GW_INGEST_0023"]
+    categories: ["security", "functional-suitability"]
+    revision: 0.6.0
+
+  - id: GW_INGEST_0077.1
+    title: A git-subdir path is validated before anything is fetched
+    significance: shall
+    description: "The system shall refuse, as a manifest policy violation naming the plugin and before making any outbound request for that source, a git-subdir source whose subdirectory path is empty, is absolute, contains a backslash or a control character, or has an empty, '.' or '..' segment."
+    rationale: "The path decides which content of a repository the gateway did not write becomes the plugin; a path that is not a plain relative path inside the repository is either a mistake or an attempt to make that decision ambiguous, and refusing it costs nothing because no legitimate layout needs one. Refusing before the fetch keeps a refused manifest from causing traffic merely by being refused, which is the property admission already has."
+    references:
+      requirement_ids: ["GW_INGEST_0077"]
+    categories: ["security"]
+    revision: 0.6.0
+
+  - id: GW_INGEST_0077.2
+    title: Only the named subdirectory is grafted and measured
+    significance: shall
+    description: "The system shall graft, for a resolved git-subdir source, exactly the directory tree at its path in the resolved commit, and shall measure that tree, not the whole repository, against every resolution bound except the bound on bytes received; two sources naming the same repository with different paths shall each be grafted with their own subdirectory."
+    rationale: "The bounds on decompressed size, object count, largest file and tree depth exist to limit what one source contributes to a snapshot, and what a git-subdir source contributes is its subdirectory; measuring the whole repository would refuse a small plugin in a large repository for content the gateway never serves. The bytes received are spent on the whole fetch whatever is grafted, so that bound alone stays on the transfer."
+    references:
+      requirement_ids: ["GW_INGEST_0077"]
+    categories: ["security", "functional-suitability"]
+    revision: 0.6.0
+
+  - id: GW_INGEST_0077.3
+    title: A git-subdir path that is absent, not a directory, or reached through a link rejects the snapshot
+    significance: shall
+    description: "The system shall record the snapshot rejected, with a violation naming the plugin and the reason, when a git-subdir source's path does not exist in the resolved commit, names something other than a directory, or reaches its directory through a symbolic link or a submodule entry, and shall graft nothing for that manifest, as for every other failed resolution."
+    rationale: "Each of these is a manifest that does not describe the repository it names, and resolving it anyway would mean choosing content on the manifest's behalf. A symbolic link on the way to the subdirectory is refused rather than followed because following it lets the repository, rather than the manifest, decide which content becomes the plugin."
+    references:
+      requirement_ids: ["GW_INGEST_0077"]
+    categories: ["security"]
+    revision: 0.6.0
+
+  - id: GW_INGEST_0077.4
+    title: The subdirectory path is recorded with the resolved source
+    significance: shall
+    description: "The system shall record, for a resolved git-subdir source, its subdirectory path as a field of its closure member separate from the clone URL, include it in that member's contribution to the closure digest, and record it in the synthesised commit's provenance beside the source's clone URL and resolved commit; it shall leave the closure digest and the synthesised commit of a manifest declaring no git-subdir source unchanged."
+    rationale: "A clone URL and a commit do not say which content of the repository was served once only part of it is grafted, so without the path the ledger cannot answer where a grafted plugin came from. Keeping it a separate field rather than folding it into the declared source keeps the blast-radius query by clone URL exact, and leaving every other closure and composite unchanged keeps re-ingesting an unchanged marketplace from producing a new snapshot."
+    references:
+      requirement_ids: ["GW_INGEST_0077", "GW_INGEST_0030.1", "GW_INGEST_0024.5"]
+    categories: ["security", "maintainability"]
+    revision: 0.6.0
+
   - id: GW_AUTH_0053
     title: A browser session does not depend on which instance answers
     significance: shall

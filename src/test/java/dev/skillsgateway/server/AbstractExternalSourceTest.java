@@ -52,7 +52,7 @@ import org.springframework.test.context.TestPropertySource;
 @TestPropertySource(
         properties = {
             "skills-gateway.ingestion.external-sources.enabled=true",
-            "skills-gateway.ingestion.external-sources.allowed-types=github",
+            "skills-gateway.ingestion.external-sources.allowed-types=github,git-subdir",
             "skills-gateway.ingestion.external-sources.allow-private-networks=true",
             // Small enough that the fixture can exceed them, large enough for real fixture repos.
             // Declared here rather than only where they are exercised: a subclass that repeated

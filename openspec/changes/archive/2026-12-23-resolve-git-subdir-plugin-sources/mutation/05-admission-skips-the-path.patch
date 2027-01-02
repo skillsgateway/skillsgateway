@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceAdmission.java b/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceAdmission.java
+index 13ee5beb..43d012a9 100644
+--- a/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceAdmission.java
++++ b/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceAdmission.java
+@@ -116,7 +116,7 @@ public record ExternalSourceAdmission(
+                     "the manifest declares more than the configured maximum of %d external sources"
+                             .formatted(maxSources));
+         }
+-        if (source instanceof PluginSource.GitSubdir subdir && !subdir.isPlainRelativePath()) {
++        if (source instanceof PluginSource.GitSubdir subdir && false) {
+             return refuse(pluginName, "a git-subdir path that is not a plain relative path: " + subdir.pathDefect());
+         }
+         if (cloneUrl == null) {

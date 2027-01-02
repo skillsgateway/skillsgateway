@@ -57,7 +57,7 @@ public class SnapshotClosureRepository {
      * {@link SnapshotRepository#create(long, String, String, String, String, String,
      * SnapshotClosure)} — so a snapshot and its closure exist together or not at all.
      */
-    @Requirements({"GW_INGEST_0030.1", "GW_INGEST_0030.3"})
+    @Requirements({"GW_INGEST_0030.1", "GW_INGEST_0030.3", "GW_INGEST_0077.4"})
     public Closure record(long snapshotId, SnapshotClosure closure) {
         long id = jdbc.sql("INSERT INTO snapshot_closures (snapshot_id, digest, upstream_sha, transformer_version,"
                         + " created_at) VALUES (:snapshotId, :digest, :upstreamSha, :transformerVersion, :now)"
@@ -71,16 +71,17 @@ public class SnapshotClosureRepository {
                 .single();
         for (SnapshotClosure.Member member : closure.members()) {
             jdbc.sql("INSERT INTO snapshot_closure_members (closure_id, plugin_name, source_type, declared_source,"
-                            + " declared_ref, declared_sha, clone_url, resolved_sha, tree_sha, graft_path,"
+                            + " declared_ref, declared_sha, declared_path, clone_url, resolved_sha, tree_sha, graft_path,"
                             + " object_count, inflated_bytes) VALUES (:closureId, :pluginName, :sourceType,"
-                            + " :declaredSource, :declaredRef, :declaredSha, :cloneUrl, :resolvedSha, :treeSha,"
-                            + " :graftPath, :objectCount, :inflatedBytes)")
+                            + " :declaredSource, :declaredRef, :declaredSha, :declaredPath, :cloneUrl,"
+                            + " :resolvedSha, :treeSha, :graftPath, :objectCount, :inflatedBytes)")
                     .param("closureId", id)
                     .param("pluginName", member.pluginName())
                     .param("sourceType", member.sourceType())
                     .param("declaredSource", member.declaredSource())
                     .param("declaredRef", member.declaredRef())
                     .param("declaredSha", member.declaredSha())
+                    .param("declaredPath", member.declaredPath())
                     .param("cloneUrl", member.cloneUrl())
                     .param("resolvedSha", member.resolvedSha())
                     .param("treeSha", member.treeSha())

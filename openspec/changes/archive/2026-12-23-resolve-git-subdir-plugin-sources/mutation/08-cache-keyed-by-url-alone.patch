@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java b/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
+index 2865408f..ba84d905 100644
+--- a/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
++++ b/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
+@@ -137,7 +137,7 @@ public class ExternalSourceResolver {
+                     return Resolution.refused(expired);
+                 }
+                 String path = source.source() instanceof PluginSource.GitSubdir subdir ? subdir.path() : null;
+-                List<String> key = java.util.Arrays.asList(source.cloneUrl(), path);
++                List<String> key = java.util.Arrays.asList(source.cloneUrl(), null);
+                 Resolved already = bySource.get(key);
+                 if (already != null) {
+                     resolved.add(new Resolved(

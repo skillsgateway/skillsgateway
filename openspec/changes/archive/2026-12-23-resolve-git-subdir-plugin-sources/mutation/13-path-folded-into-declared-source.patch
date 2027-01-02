@@ -1,0 +1,13 @@
+diff --git a/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java b/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
+index 2865408f..78c6136b 100644
+--- a/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
++++ b/src/main/java/dev/skillsgateway/server/ingestion/ExternalSourceResolver.java
+@@ -382,7 +382,7 @@ public class ExternalSourceResolver {
+             case PluginSource.GitHub github -> github.ownerRepo();
+             case PluginSource.GitUrl url -> url.url();
+             // The path is its own field (GW_INGEST_0077.4), so the declared source stays the URL.
+-            case PluginSource.GitSubdir subdir -> subdir.url();
++            case PluginSource.GitSubdir subdir -> subdir.url() + " " + subdir.path();
+             default -> source.toString();
+         };
+     }
